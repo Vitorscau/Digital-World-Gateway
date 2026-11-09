@@ -13,6 +13,7 @@ public class MapDigimon : MonoBehaviour
     private void OnMouseDown()
     {
         if (GetComponent<WildDigimon>() != null) return; // o WildDigimon cuida do encontro
+        if (ToqueUI.Bloqueado()) return;
 
         if (GameManager.Instance != null)
         {

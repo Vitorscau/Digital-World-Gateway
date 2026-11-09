@@ -13,6 +13,8 @@ using UnityEngine.UI;
 /// 3. as silhuetas da forma antiga e da nova se alternam cada vez mais rápido, crescendo;
 /// 4. explosão branca com faíscas e o novo Digimon aparece com o nome em destaque.
 /// Ao terminar, a espécie do parceiro já mudou.
+/// O título e as colunas de código usam a fonte Digicode (letras digitais), e a palavra "digivolução" passa
+/// flutuando no fundo em vários idiomas (fontes em Resources/Fontes, veja o LEIA-ME de lá).
 /// </summary>
 public class TelaDigivolucao : TelaFigma
 {
@@ -27,6 +29,7 @@ public class TelaDigivolucao : TelaFigma
     private TMP_Text _texto, _nome;
     private readonly List<(RectTransform rt, Image img, float atraso)> _aneis = new List<(RectTransform, Image, float)>();
     private readonly List<(RectTransform rt, TMP_Text txt, float vel)> _codigo = new List<(RectTransform, TMP_Text, float)>();
+    private readonly List<(RectTransform rt, TMP_Text txt, float vel, float alfa)> _palavras = new List<(RectTransform, TMP_Text, float, float)>();
     private Color _corElemento = Color.cyan;
     private float _intensidade; // 0 = sem efeitos, 1 = digivolução a todo vapor
     private float _inicioEfeito;
@@ -60,6 +63,7 @@ public class TelaDigivolucao : TelaFigma
         _raiosA = Centralizada("RaiosA", Formas.Raios(), 2400f, CentroY);
         _raiosB = Centralizada("RaiosB", Formas.Raios(), 1700f, CentroY);
         for (var i = 0; i < 26; i++) Coluna(i);
+        MontarPalavras();
         for (var i = 0; i < 4; i++)
         {
             var anel = Centralizada("Anel", Formas.Anel(), 300f, CentroY);
@@ -73,7 +77,10 @@ public class TelaDigivolucao : TelaFigma
         _imagem.rectTransform.pivot = new Vector2(0.5f, 0.5f);
         _imagem.rectTransform.anchoredPosition += new Vector2(350f, -350f);
 
-        FigmaUI.TextoEm(Raiz, 0, 140f, FigmaUI.Largura, 90f, "Digivolution", 80f, FigmaUI.Peso.Negrito);
+        var titulo = FigmaUI.TextoEm(Raiz, 0, 110f, FigmaUI.Largura, 110f, "DIGIVOLUTION", 96f, FigmaUI.Peso.Negrito);
+        var digicode = Fonte("digicode_bold");
+        if (digicode != null) titulo.font = digicode;
+        FigmaUI.TextoEm(Raiz, 0, 225f, FigmaUI.Largura, 60f, "Digivolution", 44f, FigmaUI.Peso.Negrito);
         _texto = FigmaUI.TextoEm(Raiz, 60f, 1260f, 909f, 140f, "", 54f, FigmaUI.Peso.Negrito);
         _texto.textWrappingMode = TextWrappingModes.Normal;
         _nome = FigmaUI.TextoEm(Raiz, 0, 1400f, FigmaUI.Largura, 150f, "", 110f, FigmaUI.Peso.Negrito);
@@ -98,13 +105,70 @@ public class TelaDigivolucao : TelaFigma
         return FigmaUI.Imagem(rt, s);
     }
 
-    private const string Glifos = "0123456789ABCDEF<>/\\|=+*#";
+    // Com a fonte Digicode, cada letra vira uma letra digital.
+    private const string Glifos = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+    // ------------------------------------------------------------ Fontes e "digivolução" em vários idiomas
+
+    private static readonly Dictionary<string, TMP_FontAsset> _fontes = new Dictionary<string, TMP_FontAsset>();
+
+    /// <summary>Fonte de Resources/Fontes como fonte do TextMeshPro (criada uma vez, dinâmica).</summary>
+    private static TMP_FontAsset Fonte(string nome)
+    {
+        if (_fontes.TryGetValue(nome, out var f) && f != null) return f;
+        var ttf = Resources.Load<Font>("Fontes/" + nome);
+        f = ttf != null ? TMP_FontAsset.CreateFontAsset(ttf) : null;
+        _fontes[nome] = f;
+        return f;
+    }
+
+    /// <summary>A palavra e a fonte que tem as letras dela.</summary>
+    private static readonly (string texto, string fonte)[] Palavras =
+    {
+        ("DIGIVOLUTION", null),               // inglês (Lato)
+        ("DIGIVOLUTION", "digicode_bold"),    // letras digitais
+        ("進化", "noto_jp_digivolucao"),       // japonês
+        ("デジモン進化", "noto_jp_digivolucao"),
+        ("进化", "noto_sc_digivolucao"),       // chinês
+        ("数码进化", "noto_sc_digivolucao"),
+        ("진화", "noto_kr_digivolucao"),       // coreano
+        ("DIGIVOLUÇÃO", "noto_latin_digivolucao"),     // português
+        ("DIGIEVOLUCIÓN", "noto_latin_digivolucao"),   // espanhol
+        ("ЭВОЛЮЦИЯ", "noto_latin_digivolucao"),        // russo
+        ("ΕΞΕΛΙΞΗ", "noto_latin_digivolucao"),         // grego
+    };
+
+    /// <summary>Faixas com a palavra "digivolução" em vários idiomas, cruzando o fundo para os dois lados.</summary>
+    private void MontarPalavras()
+    {
+        for (var i = 0; i < 14; i++)
+        {
+            var (texto, nomeFonte) = Palavras[i % Palavras.Length];
+            var tamanho = UnityEngine.Random.Range(48f, 120f);
+            var y = 300f + i * 115f + UnityEngine.Random.Range(-30f, 30f);
+            var t = FigmaUI.TextoEm(_efeitos, 0f, y, 1400f, tamanho * 1.3f, texto, tamanho, FigmaUI.Peso.Negrito, TextAlignmentOptions.MidlineLeft, false);
+            t.textWrappingMode = TextWrappingModes.NoWrap;
+            if (nomeFonte != null)
+            {
+                var f = Fonte(nomeFonte);
+                if (f != null) t.font = f;
+            }
+            var rt = t.rectTransform;
+            var p = rt.anchoredPosition;
+            p.x = UnityEngine.Random.Range(-900f, FigmaUI.Largura);
+            rt.anchoredPosition = p;
+            var vel = UnityEngine.Random.Range(60f, 160f) * (i % 2 == 0 ? 1f : -1f);
+            _palavras.Add((rt, t, vel, UnityEngine.Random.Range(0.18f, 0.4f)));
+        }
+    }
 
     private void Coluna(int i)
     {
         var x = (i + 0.5f) * FigmaUI.Largura / 26f - 20f;
         var t = FigmaUI.TextoEm(_efeitos, x, -400f, 40f, 1400f, TextoAleatorio(18), 34f, FigmaUI.Peso.Negrito, TextAlignmentOptions.Top, false);
         t.textWrappingMode = TextWrappingModes.Normal;
+        var digicode = Fonte("digicode_bold");
+        if (digicode != null) t.font = digicode;
         t.lineSpacing = -20f;
         _codigo.Add((t.rectTransform, t, UnityEngine.Random.Range(250f, 700f)));
     }
@@ -134,6 +198,18 @@ public class TelaDigivolucao : TelaFigma
         var t = Time.unscaledTime - _inicioEfeito;
         var dt = Time.unscaledDeltaTime;
         var cor = _corElemento;
+
+        // "Digivolução" em vários idiomas cruzando a tela (some de um lado e volta do outro).
+        foreach (var (rt, txt, vel, alfa) in _palavras)
+        {
+            var p = rt.anchoredPosition;
+            p.x += vel * dt * (0.5f + _intensidade);
+            var largura = txt.preferredWidth;
+            if (vel > 0f && p.x > FigmaUI.Largura + 50f) p.x = -largura - 50f;
+            if (vel < 0f && p.x < -largura - 50f) p.x = FigmaUI.Largura + 50f;
+            rt.anchoredPosition = p;
+            txt.color = new Color(Mathf.Lerp(cor.r, 1f, 0.55f), Mathf.Lerp(cor.g, 1f, 0.55f), Mathf.Lerp(cor.b, 1f, 0.55f), alfa * _intensidade);
+        }
 
         _raiosA.rectTransform.localEulerAngles = new Vector3(0, 0, t * 25f);
         _raiosB.rectTransform.localEulerAngles = new Vector3(0, 0, -t * 40f);

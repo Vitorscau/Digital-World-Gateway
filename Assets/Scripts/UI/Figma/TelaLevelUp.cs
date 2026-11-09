@@ -48,8 +48,7 @@ public class TelaLevelUp : TelaFigma
 
         // Prêmio no canto de cima: ícone do Meat com cantos de mira e "1x".
         var janela = FigmaUI.Ret(Raiz, "Premio", 845f, 41f, 122f, 122f);
-        janela.gameObject.AddComponent<UnityEngine.UI.RectMask2D>();
-        FigmaUI.Imagem(FigmaUI.Local(janela, "Imagem", -0.176f * 122f, -0.1646f * 122f, 1.3232f * 122f, 1.4286f * 122f), Itens.Icone(Itens.Meat));
+        TelaBag.IconeRecortado(janela, Itens.Meat);
         var a = FigmaUI.S("levelup_canto_a");
         var b = FigmaUI.S("levelup_canto_b");
         Canto(838f, 34f, b, 180f, false);

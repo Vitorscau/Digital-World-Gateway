@@ -38,20 +38,30 @@ public class WildDigimon : MonoBehaviour
         Habitat = habitat;
         Ficha = ficha;
         Modelo = modelo;
+        CorDificuldade.Aplicar(this); // anel do chão verde (fácil) a vermelho (difícil), comparado com o parceiro
+    }
+
+    /// <summary>
+    /// Pés no chão: a animação de alguns modelos (ex.: Agumon_Black) mexe na posição da raiz e afundava o Digimon no
+    /// mapa. Roda depois do Animator e devolve ao chão (y 0 da camada).
+    /// </summary>
+    private void LateUpdate()
+    {
+        var p = transform.localPosition;
+        if (p.y < 0f) transform.localPosition = new Vector3(p.x, 0f, p.z);
     }
 
     private void OnMouseDown()
     {
-        // Toque em cima de um botão da HUD não conta.
-        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
-        if (Input.touchCount > 0 && EventSystem.current != null &&
-            EventSystem.current.IsPointerOverGameObject(Input.GetTouch(0).fingerId)) return;
+        // Toque em cima da interface (ou com uma tela aberta) não conta.
+        if (ToqueUI.Bloqueado()) return;
         TentarEncontro();
     }
 
     /// <summary>Começa a batalha se o jogador estiver perto; senão mostra um aviso.</summary>
     public void TentarEncontro()
     {
+        if (TransicaoEncontro.Acontecendo) return; // já indo para uma batalha
         if (!PodeEncontrar)
         {
             var raio = _spawner != null ? _spawner.RaioEncontroMetros : 40f;

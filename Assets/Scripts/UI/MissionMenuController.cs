@@ -108,6 +108,7 @@ public class MissionMenuController : MonoBehaviour
         menuMissionsContainer.gameObject.SetActive(true);
         StartCoroutine(Animar(menuMissionsContainer, visiblePos));
         TrocarMenu(historyMenu);
+        Tutoriais.Mostrar("menu_missoes"); // explica as missões na primeira vez
     }
 
     // Botões dentro do popup

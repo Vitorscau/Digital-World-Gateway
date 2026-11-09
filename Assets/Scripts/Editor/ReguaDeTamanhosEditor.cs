@@ -59,8 +59,23 @@ public static class ReguaDeTamanhosMenu
                 // O anel do mapa (Ripple) atrapalha a comparação.
                 foreach (var ps in modelo.GetComponentsInChildren<ParticleSystem>(true))
                     if (ps.name.StartsWith("Ripple")) ps.gameObject.SetActive(false);
+                PoseParado(f, modelo);
                 itens.Add((f, caixa, modelo, Limites(modelo)));
             }
+
+            // Modelos antigos importados sem escala (Agumon, Gabumon, Veemon...) ficam ~1000x menores que os outros:
+            // a régua aumenta esses para o tamanho padrão do estágio, como o importador faz com os modelos novos.
+            var referencia = AlturaReferencia(itens.Select(i => (i.ficha, i.b.size.y)));
+            for (var k = 0; k < itens.Count; k++)
+            {
+                var it = itens[k];
+                if (referencia <= 0f || it.b.size.y <= 0f || it.b.size.y >= referencia * 0.05f) continue;
+                it.modelo.transform.localScale *= referencia * PadraoDoEstagio(it.ficha.Stage) / it.b.size.y;
+                itens[k] = (it.ficha, it.caixa, it.modelo, Limites(it.modelo));
+                Debug.Log($"[Régua de tamanhos] {it.ficha.name}: modelo sem escala, aumentado para o tamanho padrão de {it.ficha.Stage}.");
+            }
+
+            SalvarAlturas(itens.Select(i => (i.ficha, i.b.size.y)));
 
             // 2) Um grupo por estágio (nível de digivolução): todos do grupo sobrepostos no mesmo ponto, para ver
             //    quem sai do tamanho dos outros. Os grupos ficam lado a lado em X, cada um com o nome do estágio em
@@ -86,12 +101,10 @@ public static class ReguaDeTamanhosMenu
                     var (ficha, caixa, modelo, b) = lista[n];
                     caixa.transform.SetParent(pasta.transform, false);
                     caixa.transform.localPosition = Vector3.zero;
-                    // Pés no chão e centralizado no ponto do grupo.
+                    // (os pés vão para o chão do grupo no Aplicar do ajuste, já com o tamanho ajustado)
                     var bm = Limites(modelo);
-                    var centro = caixa.transform.position;
-                    var ajusteCentro = new Vector3(centro.x - bm.center.x, centro.y - bm.min.y, centro.z - bm.center.z);
-                    if (DigimonVisual.Finito(bm) && bm.size.y > 0f) modelo.transform.position += ajusteCentro;
-                    else Debug.LogWarning($"[Régua de tamanhos] {ficha.name}: modelo sem limites válidos (malha com NaN?). Confira o prefab.");
+                    if (!DigimonVisual.Finito(bm) || bm.size.y <= 0f)
+                        Debug.LogWarning($"[Régua de tamanhos] {ficha.name}: modelo sem limites válidos (malha com NaN?). Confira o prefab.");
 
                     var rotulo = Rotulo(caixa.transform, fonte, ficha.name, linha * 0.8f);
                     rotulo.anchor = TextAnchor.UpperLeft;
@@ -140,18 +153,91 @@ public static class ReguaDeTamanhosMenu
         return tm;
     }
 
+    /// <summary>Limites da malha na pose atual (deformada pelos ossos), como o jogo mede.</summary>
     private static Bounds Limites(GameObject go)
     {
-        var ok = false;
-        var b = new Bounds(go.transform.position, Vector3.zero);
-        foreach (var r in go.GetComponentsInChildren<Renderer>())
+        var b = DigimonVisual.LimitesDaPose(go, out var ok);
+        return ok ? b : new Bounds(go.transform.position, Vector3.zero);
+    }
+
+    /// <summary>
+    /// Deixa o modelo no primeiro quadro do idle, a pose em que ele aparece no jogo
+    /// (na pose de importação muitos ficam com os pés acima ou abaixo do chão).
+    /// </summary>
+    private static void PoseParado(DigimonBase ficha, GameObject modelo)
+    {
+        var animator = modelo.GetComponentInChildren<Animator>();
+        if (animator == null) return;
+        var ctrl = animator.runtimeAnimatorController;
+        if (ctrl == null && ficha.Animator != null) ctrl = ficha.Animator.runtimeAnimatorController;
+        if (ctrl == null) return;
+        AnimationClip idle = null;
+        foreach (var c in ctrl.animationClips)
         {
-            if (!(r is MeshRenderer) && !(r is SkinnedMeshRenderer)) continue;
-            if (!DigimonVisual.Finito(r.bounds)) continue; // malha com valores inválidos (NaN)
-            if (!ok) { b = r.bounds; ok = true; }
-            else b.Encapsulate(r.bounds);
+            if (c == null) continue;
+            if (c.name.Equals("idle", System.StringComparison.OrdinalIgnoreCase)) { idle = c; break; }
+            if (idle == null && c.name.ToLowerInvariant().Contains("idle")) idle = c;
         }
-        return b;
+        if (idle == null) return;
+        var pos = modelo.transform.localPosition;
+        var giro = modelo.transform.localRotation;
+        idle.SampleAnimation(animator.gameObject, 0f);
+        // O idle pode mexer na raiz: o lugar e o giro continuam os da régua.
+        modelo.transform.localPosition = pos;
+        modelo.transform.localRotation = giro;
+    }
+
+    // ------------------------------------------------------------ Alturas da régua
+
+    public const string CaminhoAlturas = "Assets/Resources/Digimons/altura_regua.txt";
+    private const string Referencia = "Palmon"; // o modelo de referência do importador (tamanho 1)
+
+    /// <summary>
+    /// Grava a altura de cada modelo como aparece na régua (pose idle, escala do prefab, sem o Ajuste).
+    /// O mapa e a batalha usam altura / referência x Ajuste: o tamanho da régua.
+    /// </summary>
+    /// <summary>Altura do tamanho 1: a do Palmon (ou, sem ele, a mediana dos Rookies).</summary>
+    private static float AlturaReferencia(IEnumerable<(DigimonBase ficha, float altura)> medidas)
+    {
+        var validas = medidas.Where(m => m.altura > 0.0001f && !float.IsNaN(m.altura) && !float.IsInfinity(m.altura)).ToList();
+        if (validas.Count == 0) return 0f;
+        var refItem = validas.FirstOrDefault(m => m.ficha.name == Referencia);
+        if (refItem.ficha != null) return refItem.altura;
+        var rookies = validas.Where(m => m.ficha.Stage == DigimonStage.Rookie).Select(m => m.altura).OrderBy(a => a).ToList();
+        if (rookies.Count == 0) rookies = validas.Select(m => m.altura).OrderBy(a => a).ToList();
+        return rookies[rookies.Count / 2];
+    }
+
+    /// <summary>Tamanho padrão por estágio do importador de modelos (só para modelos antigos sem escala).</summary>
+    private static float PadraoDoEstagio(DigimonStage e)
+    {
+        switch (e)
+        {
+            case DigimonStage.Fresh: return 0.55f;
+            case DigimonStage.InTraining: return 0.7f;
+            case DigimonStage.Rookie: return 1f;
+            case DigimonStage.Champion: case DigimonStage.Armor: return 1.3f;
+            case DigimonStage.Ultimate: return 1.6f;
+            default: return 1.9f;
+        }
+    }
+
+    private static void SalvarAlturas(IEnumerable<(DigimonBase ficha, float altura)> medidas)
+    {
+        var validas = medidas.Where(m => m.altura > 0.0001f && !float.IsNaN(m.altura) && !float.IsInfinity(m.altura)).ToList();
+        if (validas.Count == 0) return;
+        var referencia = AlturaReferencia(validas);
+        var linhas = new List<string>
+        {
+            "# Altura de cada Digimon na régua de tamanhos (pose idle, escala do prefab, sem o Ajuste).",
+            "# Gerado por Tools > Digimon Nexus > Régua de tamanhos. Não edite: ajuste o tamanho na régua (ajuste_tamanho.txt).",
+            "# Tamanho no jogo = altura / _referencia x Ajuste.",
+            "_referencia=" + referencia.ToString("0.#####", CultureInfo.InvariantCulture)
+        };
+        linhas.AddRange(validas.OrderBy(m => m.ficha.name, System.StringComparer.OrdinalIgnoreCase)
+            .Select(m => $"{m.ficha.name}={m.altura.ToString("0.#####", CultureInfo.InvariantCulture)}"));
+        File.WriteAllText(CaminhoAlturas, string.Join("\n", linhas) + "\n");
+        AssetDatabase.ImportAsset(CaminhoAlturas);
     }
 
     // ------------------------------------------------------------ Arquivo de ajustes

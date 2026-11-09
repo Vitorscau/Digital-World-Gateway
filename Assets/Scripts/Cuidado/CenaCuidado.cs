@@ -10,12 +10,21 @@ using UnityEngine.XR.ARFoundation;
 /// <summary>
 /// Cena de cuidado do parceiro: um V-Pet em 3D e AR.
 /// - Toque no chão para chamar o Digimon (no AR, ele aparece no chão de verdade; sem AR, num chão virtual).
-/// - Alimentar (Meat da Bag), Treinar (minigame), Dormir/Acordar, Limpar, e carinho tocando nele.
+/// - Alimentar (Meat da Bag), Treinar (minigame), Limpar e carinho tocando nele. Ele dorme sozinho das 23h às 8h.
 /// - Barras de Fome, Energia, Humor e Amizade. Tudo fica salvo no perfil.
 /// Aberta ao tocar na foto do parceiro na HUD do mapa.
 /// </summary>
+[DefaultExecutionOrder(-1000)] // o Awake desliga o AR antes da sessão de AR ligar
 public class CenaCuidado : MonoBehaviour
 {
+    private bool _semAR; // cenário 3D comum (Settings: AR Care desligado)
+
+    private void Awake()
+    {
+        _semAR = !PerfilJogador.Atual.cuidadoAR;
+        if (_semAR) DesligarAR();
+    }
+
     [Tooltip("Altura (metros) de um Digimon Rookie no AR. Os outros estágios são proporcionais.")]
     [SerializeField] private float alturaRookieMetros = 0.4f;
 
@@ -29,7 +38,7 @@ public class CenaCuidado : MonoBehaviour
 
     // UI
     private RectTransform _raiz;
-    private TMP_Text _dica, _titulo, _amizadeTxt, _rotuloDormir, _rotuloComida;
+    private TMP_Text _dica, _titulo, _amizadeTxt, _rotuloComida;
     private readonly Dictionary<string, (RectTransform fundo, RectTransform cheio, TMP_Text valor)> _barras =
         new Dictionary<string, (RectTransform, RectTransform, TMP_Text)>();
     private RectTransform _balao;
@@ -61,11 +70,51 @@ public class CenaCuidado : MonoBehaviour
         TelaSettings.AplicarSom();
         MontarUI();
         if (_ficha == null) { _dica.text = "No partner chosen."; return; }
+        StartCoroutine(TutorialCuidado());
+        if (_semAR) { MontarCenarioSemAR(); return; }
         _dica.text = $"Point at the ground and tap to call {Nome}.";
         StartCoroutine(VerificarAR());
     }
 
     private string Nome => _ficha != null ? _ficha.Name.Trim() : "Digimon";
+
+    // ------------------------------------------------------------ Sem AR (cenário 3D)
+
+    /// <summary>Desliga a sessão de AR, a imagem da câmera e o rastreio do celular (a câmera fica parada).</summary>
+    private static void DesligarAR()
+    {
+        foreach (var s in FindObjectsByType<ARSession>(FindObjectsInactive.Include, FindObjectsSortMode.None)) s.enabled = false;
+        foreach (var b in FindObjectsByType<Behaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (b == null) continue;
+            var nome = b.GetType().Name;
+            if (nome.Contains("TrackedPoseDriver") || nome.StartsWith("ARCamera") || nome.Contains("MeshManager") ||
+                nome.Contains("OcclusionManager") || nome.Contains("ARMesh"))
+                b.enabled = false;
+        }
+    }
+
+    /// <summary>Monta o cenário no visual do mapa, coloca o Digimon no meio e a câmera olhando para ele.</summary>
+    private void MontarCenarioSemAR()
+    {
+        _cam.transform.SetPositionAndRotation(new Vector3(0f, 0.85f, -2.0f), Quaternion.identity);
+        _cam.transform.LookAt(new Vector3(0f, 0.22f, 0.2f));
+        _cam.fieldOfView = 40f;
+        _cam.nearClipPlane = 0.05f;
+        CenarioDigital.Ambiente(_cam, 3f, 10f);
+        CenarioDigital.Chao(Vector3.zero, 1.9f, 3f, new Vector2(12f, 12f));
+        CenarioDigital.Particulas(Vector3.zero, 2.5f, 0.5f);
+        Colocar(Vector3.zero);
+        _dica.text = $"Tap {Nome} to pet it. Tap the ground to call it.";
+    }
+
+    /// <summary>Primeira vez na área de cuidado: o Jijimon explica as necessidades e a digivolução.</summary>
+    private IEnumerator TutorialCuidado()
+    {
+        yield return new WaitForSeconds(_semAR ? 0.8f : 3f);
+        while (_treino != null || TelaFigma.AlgumaAberta) yield return null;
+        Tutoriais.Mostrar("cuidado");
+    }
 
     /// <summary>Sem AR (editor ou aparelho sem suporte): monta um chão virtual e coloca o Digimon na frente.</summary>
     private IEnumerator VerificarAR()
@@ -172,12 +221,12 @@ public class CenaCuidado : MonoBehaviour
         }
     }
 
-    /// <summary>Montinho em espiral feito de três esferas marrons.</summary>
+    /// <summary>Montinho em espiral feito de três esferas rosas.</summary>
     private static GameObject Coco(Vector3 pos, float tamanho)
     {
         var raiz = new GameObject("Coco");
         raiz.transform.position = pos;
-        var mat = Formas.MaterialSemLuz(new Color(0.45f, 0.28f, 0.15f));
+        var mat = Formas.MaterialSemLuz(new Color(1f, 0.5f, 0.78f));
         for (var i = 0; i < 3; i++)
         {
             var s = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -223,8 +272,9 @@ public class CenaCuidado : MonoBehaviour
         {
             _proximaDigivolucao = Time.time + 3f;
             var nova = Digivolucao.Verificar(_parceiro);
-            if (nova != null) TelaDigivolucao.Abrir(_parceiro, nova, TrocarModelo);
+            if (nova != null) TelaDigivolucao.Abrir(_parceiro, nova, f => { TrocarModelo(f); Tutoriais.Agendar("digivolucao"); });
         }
+        if (_treino == null && !TelaFigma.AlgumaAberta) Tutoriais.MostrarAgendado();
         if (Time.time > _proximoSalvar)
         {
             _proximoSalvar = Time.time + 15f;
@@ -320,7 +370,7 @@ public class CenaCuidado : MonoBehaviour
         switch (CuidadoDigimon.Alimentar(_perfil, _parceiro))
         {
             case CuidadoDigimon.ResultadoComida.SemComida:
-                AvisoNaTela.Mostrar("No Meat in your Bag. Win battles or decode Encrypted Data to get more.");
+                AvisoNaTela.Mostrar("No food in your Bag. Win battles or decode Encrypted Data to get more.");
                 break;
             case CuidadoDigimon.ResultadoComida.Cheio:
                 _pet.RecusarComida();
@@ -346,14 +396,6 @@ public class CenaCuidado : MonoBehaviour
             _treino = null;
             _perfil.Salvar();
         });
-    }
-
-    private void DormirOuAcordar()
-    {
-        if (!PetPronto()) return;
-        if (_pet.Dormindo) _pet.Acordar(true);
-        else if (_parceiro.energia > 90f) _pet.Balao("I'm not sleepy!");
-        else StartCoroutine(_pet.Dormir());
     }
 
     private void Limpar()
@@ -433,9 +475,10 @@ public class CenaCuidado : MonoBehaviour
         _amizadeTxt.enableAutoSizing = true;
         _amizadeTxt.fontSizeMin = 20f;
         _amizadeTxt.fontSizeMax = 32f;
-        Barra("Hunger", 195f, new Color(1f, 0.6f, 0.25f));
-        Barra("Energy", 270f, new Color(0.35f, 0.85f, 0.4f));
-        Barra("Mood", 345f, new Color(1f, 0.85f, 0.3f));
+        Barra("HP", 180f, new Color(0.95f, 0.3f, 0.3f));
+        Barra("Hunger", 240f, new Color(1f, 0.6f, 0.25f));
+        Barra("Energy", 300f, new Color(0.35f, 0.85f, 0.4f));
+        Barra("Mood", 360f, new Color(1f, 0.85f, 0.3f));
         Barra("Friendship", 420f, new Color(1f, 0.45f, 0.65f));
 
         _dica = FigmaUI.TextoEm(_raiz, 60f, 540f, 909f, 140f, "", 38f, FigmaUI.Peso.Negrito);
@@ -457,8 +500,8 @@ public class CenaCuidado : MonoBehaviour
         var e = (FigmaUI.Largura - 2f * 430f - 30f) / 2f;
         _rotuloComida = Rotulo(FigmaUI.BotaoBack(_raiz, e, 1720f, Alimentar, "Feed", 430f / 395f));
         Rotulo(FigmaUI.BotaoBack(_raiz, e + 460f, 1720f, Treinar, "Train", 430f / 395f));
-        _rotuloDormir = Rotulo(FigmaUI.BotaoBack(_raiz, e, 1880f, DormirOuAcordar, "Sleep", 430f / 395f));
-        Rotulo(FigmaUI.BotaoBack(_raiz, e + 460f, 1880f, Limpar, "Clean", 430f / 395f));
+        // (sem botão de dormir: ele dorme sozinho quando o Tamer dorme, das 23h às 8h)
+        Rotulo(FigmaUI.BotaoBack(_raiz, (FigmaUI.Largura - 430f) / 2f, 1880f, Limpar, "Clean", 430f / 395f));
         FigmaUI.BotaoBack(_raiz, (FigmaUI.Largura - 300f) / 2f, 2050f, Voltar, "Back", 300f / 395f);
     }
 
@@ -476,8 +519,8 @@ public class CenaCuidado : MonoBehaviour
     private void AtualizarUI()
     {
         if (_parceiro == null) return;
-        _titulo.text = $"{Nome}  <size=36>Lv {_parceiro.nivel}</size>";
-        var jeito = new Digimon(_ficha, Mathf.Max(1, _parceiro.nivel)).Personalidade;
+        _titulo.text = $"{Nome}  <size=36>DP {CrescimentoDigimon.DP(_parceiro)}</size>";
+        var jeito = new Digimon(_ficha, 1).Personalidade;
         _amizadeTxt.text = $"{CuidadoDigimon.NivelAmizade(_parceiro.amizade)} · {jeito} nature · {Digivolucao.Dica(_parceiro)}" +
                            (_parceiro.cocos > 0 ? $" · poop: {_parceiro.cocos}" : "");
         void B(string n, float v)
@@ -486,12 +529,13 @@ public class CenaCuidado : MonoBehaviour
             FigmaUI.AtualizarBarra(fundo, cheio, v / 100f);
             valor.text = Mathf.RoundToInt(v).ToString();
         }
+        B("HP", _parceiro.vida * 100f); // o que sobrou da última luta (cura com itens da Bag)
+        _barras["HP"].valor.text = $"{CuidadoDigimon.HpAtual(_parceiro)}/{CuidadoDigimon.HpMaximo(_parceiro)}";
         B("Hunger", _parceiro.fome);
         B("Energy", _parceiro.energia);
         B("Mood", _parceiro.humor);
         B("Friendship", _parceiro.amizade);
-        _rotuloComida.text = $"Feed ({_perfil.Quantidade(Itens.Meat)})";
-        _rotuloDormir.text = _pet != null && _pet.Dormindo ? "Wake up" : "Sleep";
+        _rotuloComida.text = $"Feed ({CuidadoDigimon.ComidasNaBag(_perfil)})";
 
         if (_balao.gameObject.activeSelf)
         {
@@ -500,6 +544,9 @@ public class CenaCuidado : MonoBehaviour
             {
                 var tela = _cam.WorldToScreenPoint(_pet.Topo);
                 _balao.gameObject.SetActive(tela.z > 0);
+                // Digimon grande: a cabeça fica lá em cima e o balão sumia atrás do painel de cima. Limita a altura
+                // (o painel ocupa ~23% de cima da tela; o balão tem ~5%).
+                tela.y = Mathf.Min(tela.y, Screen.height * 0.68f);
                 _balao.position = tela + Vector3.up * 20f * _raiz.lossyScale.x;
             }
         }

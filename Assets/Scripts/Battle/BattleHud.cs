@@ -10,7 +10,7 @@ public class BattleHud : MonoBehaviour
     public void SetData(Digimon digimon)
     {
         nameText.text = digimon.Base.Name;
-        levelText.text = "Lv." + digimon.Level;
+        levelText.text = "DP " + CrescimentoDigimon.DP(digimon);
         hpBar.SetMaxHP(digimon.MaxHp);
         hpBar.SetHP(digimon.HP);
     }

@@ -5,9 +5,9 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Treino do V-Pet: escolhe o status (Offense, Defense, Speed, Brains) e faz 5 rodadas de
-/// "toque quando o anel encostar no círculo". Cada acerto vira pontos de treino no status escolhido
-/// (que deixam o parceiro mais forte na batalha). O Digimon faz o golpe de cada rodada no AR.
+/// Treino do V-Pet: escolhe o treino (Physical, Wisdom, Offense, Defense, Mental, Resolve, Agility) e faz 5 rodadas de
+/// "toque quando o anel encostar no círculo". Cada acerto vira pontos de treino: o status escolhido sobe e o vizinho
+/// sobe a metade (estilo academia do Next Order; CrescimentoDigimon), até o teto do estágio. O Digimon faz o golpe de cada rodada no AR.
 /// </summary>
 public class TreinoMinigame : MonoBehaviour
 {
@@ -51,18 +51,41 @@ public class TreinoMinigame : MonoBehaviour
         _escolhas = new GameObject("Escolhas", typeof(RectTransform));
         _escolhas.transform.SetParent(_raiz, false);
         FigmaUI.Esticar((RectTransform)_escolhas.transform);
-        Escolha(StatusTreino.Offense, 107f, 800f);
-        Escolha(StatusTreino.Defense, 527f, 800f);
-        Escolha(StatusTreino.Speed, 107f, 960f);
-        Escolha(StatusTreino.Brains, 527f, 960f);
+        // Um treino para cada status, na ordem da tela de status: Physical (HP), Wisdom (SP), Offense (ATK),
+        // Defense (DEF), Mental (INT), Resolve (SPI) e Agility (SPD, no meio da última fileira).
+        Escolha(StatusTreino.Physical, 107f, 780f);
+        Escolha(StatusTreino.Wisdom, 527f, 780f);
+        Escolha(StatusTreino.Offense, 107f, 940f);
+        Escolha(StatusTreino.Defense, 527f, 940f);
+        Escolha(StatusTreino.Brains, 107f, 1100f);
+        Escolha(StatusTreino.Spirit, 527f, 1100f);
+        Escolha(StatusTreino.Speed, (FigmaUI.Largura - 395f) / 2f, 1260f);
         FigmaUI.BotaoBack(_escolhas.transform, (FigmaUI.Largura - 300f) / 2f, 1440f, Fechar, "Cancel", 300f / 395f);
     }
 
+    /// <summary>
+    /// Botão de um treino no formato do botão Back, pintado com a cor do treino: fundo na cor, borda branca por cima
+    /// e o contorno de fora num tom mais claro da mesma cor.
+    /// </summary>
     private void Escolha(StatusTreino s, float x, float y)
     {
-        var b = FigmaUI.BotaoBack(_escolhas.transform, x, y, () => StartCoroutine(Treinar(s)),
-            $"{CuidadoDigimon.Nome(s)} ({CuidadoDigimon.Treino(_d, s)})", 395f / 395f);
-        b.GetComponentInChildren<TMP_Text>().fontSize = 34f;
+        var cor = CuidadoDigimon.Cor(s);
+        var rt = FigmaUI.Ret(_escolhas.transform, "Treino_" + s, x, y, 395f, 133.5f);
+        var fundo = FigmaUI.Local(rt, "Fundo", 5f, 9f, 382f, 119.5f);
+        FigmaUI.Imagem(fundo, FigmaUI.S("botao_back_fundo_branco"), cor);
+        FigmaUI.Imagem(FigmaUI.Local(rt, "Borda", 5f, 9f, 382f, 119.5f), FigmaUI.S("botao_back_traco"));
+        var claro = Color.Lerp(cor, Color.white, 0.45f);
+        FigmaUI.Imagem(FigmaUI.Local(rt, "Contorno", 0, 0, 395f, 133.5f), FigmaUI.S("botao_back_contorno_branco"), claro);
+
+        // Fundo claro (amarelo): texto escuro e sem sombra, para dar para ler.
+        var claroDemais = cor.r * 0.3f + cor.g * 0.59f + cor.b * 0.11f > 0.6f;
+        var valor = CrescimentoDigimon.NaLuta(_d, CrescimentoDigimon.DoTreino(s));
+        var rotulo = CuidadoDigimon.NoTeto(_d, s) ? $"{CuidadoDigimon.Nome(s)} (MAX)" : $"{CuidadoDigimon.Nome(s)} ({valor})";
+        var t = FigmaUI.Texto(rt, rotulo, 34f, FigmaUI.Peso.Normal,
+            TextAlignmentOptions.Center, sombra: !claroDemais);
+        FigmaUI.Esticar(t.rectTransform);
+        if (claroDemais) t.color = new Color(0.12f, 0.12f, 0.16f);
+        FigmaUI.BotaoEm(rt, () => StartCoroutine(Treinar(s)));
     }
 
     private IEnumerator Treinar(StatusTreino s)
@@ -112,15 +135,16 @@ public class TreinoMinigame : MonoBehaviour
         Destroy(botao);
         Destroy(_anel.gameObject);
         Destroy(_alvo.gameObject);
-        var ganho = CuidadoDigimon.Treinar(_d, _status, pontos);
-        var total = CuidadoDigimon.Treino(_d, _status);
+        var antes = CuidadoDigimon.Treinar(_d, _status, pontos);
+        var ganhos = CrescimentoDigimon.TextoGanhos(_d, antes, "   ");
         var nivel = perfeitos == Rodadas ? "Perfect training!" : pontos >= 6 ? "Great training!" : pontos >= 3 ? "Good training." : "Weak training...";
         _titulo.text = nivel;
         _retorno.text = "";
-        _texto.text = ganho > 0
-            ? $"{CuidadoDigimon.Nome(_status)} +{ganho}  (total {total})\nEXP +{5 + pontos * 2}"
+        var estagio = _d.Ficha != null ? CrescimentoDigimon.NomeEstagio(_d.Ficha.Stage) : "this stage";
+        _texto.text = ganhos.Length > 0
+            ? ganhos + (CuidadoDigimon.NoTeto(_d, _status) ? $"\n{CuidadoDigimon.Sigla(_status)} reached the {estagio} limit!" : "")
             : pontos > 0
-                ? $"{CuidadoDigimon.Nome(_status)} is already maxed out for level {_d.nivel}.\nLevel up to train more."
+                ? $"{CuidadoDigimon.Sigla(_status)} is at the {estagio} limit.\nDigivolve to grow more."
                 : "No points this time. Try again!";
         _texto.rectTransform.sizeDelta = new Vector2(_texto.rectTransform.sizeDelta.x, 300f);
         if (pontos >= 6) _pet.Comemorar();

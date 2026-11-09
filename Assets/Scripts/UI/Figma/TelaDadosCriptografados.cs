@@ -17,15 +17,25 @@ public class TelaDadosCriptografados : TelaFigma
     private const int XpPrimeiraVez = 250;
     private const float ChanceScan = 0.35f;
     private const int PontosScan = 5;
+    private const double ChanceOvo = 0.15;
 
     private PontoDados _ponto;
+    private CategoriaDados _categoria = CategoriaDados.Geral;
     private TMP_Text _estado;
     private Button _botao;
     private CanvasGroup _grupoBotao;
     private Image _qr;
     private float _proximoRelogio;
 
-    public static TelaDadosCriptografados Abrir(PontoDados ponto)
+    /// <summary>Abre o ponto. Se ele tem uma raid agora, abre a raid (com um botão para voltar aos dados).</summary>
+    public static TelaFigma Abrir(PontoDados ponto)
+    {
+        var raid = Raids.NoPonto(ponto.Chave, ponto.Nome);
+        if (raid != null) return TelaRaid.Abrir(raid, ponto);
+        return AbrirSemRaid(ponto);
+    }
+
+    public static TelaDadosCriptografados AbrirSemRaid(PontoDados ponto)
     {
         var tela = Abrir<TelaDadosCriptografados>();
         tela.Preencher(ponto);
@@ -44,8 +54,11 @@ public class TelaDadosCriptografados : TelaFigma
         nome.enableAutoSizing = true;
         nome.fontSizeMin = 34f;
         nome.fontSizeMax = 56f;
-        FigmaUI.TextoEm(Raiz, 87f, 365f, 855f, 50f, TipoLegivel(ponto.Tipo), 34f, FigmaUI.Peso.Normal)
-            .color = new Color(1, 1, 1, 0.8f);
+        // Tipo do lugar e o que ele costuma dar (mercado = comida, farmácia = cura...), na cor da categoria.
+        _categoria = CategoriaDados.De(ponto.Tipo);
+        var subtitulo = _categoria == CategoriaDados.Geral ? TipoLegivel(ponto.Tipo) : $"{TipoLegivel(ponto.Tipo)}  ·  {_categoria.Dica}";
+        FigmaUI.TextoEm(Raiz, 87f, 365f, 855f, 50f, subtitulo, 34f, FigmaUI.Peso.Normal)
+            .color = _categoria == CategoriaDados.Geral ? new Color(1, 1, 1, 0.8f) : Color.Lerp(_categoria.Cor, Color.white, 0.35f);
 
         // Os dados "criptografados": o QR do Scan dentro dos cantos de mira.
         const float lado = 560f;
@@ -75,7 +88,7 @@ public class TelaDadosCriptografados : TelaFigma
         var disponivel = _ponto.Disponivel;
         _botao.interactable = disponivel;
         _grupoBotao.alpha = disponivel ? 1f : 0.45f;
-        _qr.color = disponivel ? Color.white : new Color(0.72f, 0.45f, 1f, 0.8f);
+        _qr.color = disponivel ? Color.Lerp(Color.white, _categoria.Cor, 0.55f) : new Color(0.72f, 0.45f, 1f, 0.8f);
 
         var distancia = CoverageManager.Instancia != null ? CoverageManager.Instancia.DistanciaAte(_ponto) : 0;
         if (disponivel)
@@ -100,12 +113,13 @@ public class TelaDadosCriptografados : TelaFigma
         var perfil = PerfilJogador.Atual;
         var rnd = new System.Random();
 
-        // Itens: 3 (às vezes 4), mais Meat do que Bandage.
+        // Itens: 3 (às vezes 4), sorteados pela chance de cada um (Itens.Sortear).
         var itens = new Dictionary<string, int>();
         var quantos = rnd.NextDouble() < 0.15 ? 4 : 3;
         for (var i = 0; i < quantos; i++)
         {
-            var id = rnd.NextDouble() < 0.6 ? Itens.Meat : Itens.Bandage;
+            // Os primeiros itens combinam com o lugar; o resto é sorteio geral.
+            var id = i < CategoriaDados.ItensTipicos ? _categoria.SortearTipico(rnd, perfil.nivel) : Itens.Sortear(rnd, perfil.nivel);
             itens[id] = itens.TryGetValue(id, out var n) ? n + 1 : 1;
             perfil.AdicionarItem(id);
         }
@@ -113,6 +127,7 @@ public class TelaDadosCriptografados : TelaFigma
         var primeiraVez = perfil.MarcarPontoUsado(_ponto.Chave, gerente != null ? gerente.RecargaSegundos : 300);
         var xp = XpPorDecifrar + (primeiraVez ? XpPrimeiraVez : 0);
         perfil.GanharXp(xp);
+        if (_categoria.BitsExtra > 0) perfil.bits += _categoria.BitsExtra;
 
         // Às vezes os dados são de um Digimon: soma no Scan dele.
         string linhaScan = null;
@@ -127,6 +142,17 @@ public class TelaDadosCriptografados : TelaFigma
                 linhaScan = total >= 100
                     ? $"{ficha.Name.Trim()} data complete! Open Scan."
                     : $"+{PontosScan}% {ficha.Name.Trim()} data ({total}%)";
+            }
+        }
+
+        // Às vezes vem um ovo (se ainda couber na bolsa de ovos).
+        if (rnd.NextDouble() < ChanceOvo)
+        {
+            var ovo = Ovos.Ganhar(perfil, Ovos.SortearKm(rnd), rnd);
+            if (ovo != null)
+            {
+                var linhaOvo = $"You found a {ovo.km} km egg!";
+                linhaScan = linhaScan == null ? linhaOvo : linhaScan + "\n" + linhaOvo;
             }
         }
 
@@ -163,6 +189,7 @@ public class TelaDadosCriptografados : TelaFigma
         }
 
         var linhas = $"+{xp} EXP" + (primeiraVez ? "  (first time here!)" : "");
+        if (_categoria.BitsExtra > 0) linhas += $"   +{_categoria.BitsExtra} BIT";
         if (linhaScan != null) linhas += "\n" + linhaScan;
         var t = FigmaUI.TextoEm(Raiz, 107f, 1660f, 815f, 190f, linhas, 36f, FigmaUI.Peso.Normal);
         t.textWrappingMode = TextWrappingModes.Normal;

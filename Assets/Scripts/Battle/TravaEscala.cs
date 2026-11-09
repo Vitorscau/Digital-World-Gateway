@@ -29,11 +29,20 @@ public class TravaEscala : MonoBehaviour
             if (r is SkinnedMeshRenderer s)
                 foreach (var b in s.bones) if (b != null) ossos.Add(b);
         foreach (var r in renderers)
-            for (var t = r.transform; t != null; t = t.parent)
-            {
-                if (!ossos.Contains(t) && !_alvos.Contains(t)) { _alvos.Add(t); _escalas.Add(t.localScale); }
-                if (t == transform) break;
-            }
+            Subir(r.transform, ossos);
+        // Grupos acima dos ossos (ex.: "GRP_joint"): no golpe de alguns Digimon (Garurumon, Starmon) a escala
+        // deles mudava e o esqueleto inteiro encolhia ou crescia junto.
+        foreach (var o in ossos)
+            if (o.IsChildOf(transform)) Subir(o.parent, ossos);
+    }
+
+    private void Subir(Transform inicio, HashSet<Transform> ossos)
+    {
+        for (var t = inicio; t != null; t = t.parent)
+        {
+            if (!ossos.Contains(t) && !_alvos.Contains(t)) { _alvos.Add(t); _escalas.Add(t.localScale); }
+            if (t == transform) break;
+        }
     }
 
     private void LateUpdate()

@@ -30,24 +30,21 @@ public class _DigimonGOP : MonoBehaviour
     [Header("Pontos de spawn")]
     [Tooltip("Tamanho da célula da grade (metros no equador; ~70 m no sul do Brasil).")]
     [SerializeField] private float tamanhoCelula = 80f;
-    [Tooltip("Quantos pontos de spawn uma célula pode ter, no máximo.")]
-    [Range(1, 6)] [SerializeField] private int pontosPorCelula = 3;
-    [Tooltip("Chance de cada um desses pontos existir. Controla a densidade de spawns.")]
-    [Range(0f, 1f)] [SerializeField] private float chanceDePonto = 0.35f;
     [Tooltip("Muda todos os pontos e sorteios do mundo. Todos os jogadores precisam usar o mesmo valor.")]
     [SerializeField] private int sementeDoMundo = 2024;
 
+    // Densidade, tempo e raio visível vêm da ConfigSpawn (Tools/Digimon Nexus/Controle de Spawn).
+    private static int pontosPorCelula => Mathf.Clamp(ConfigSpawn.Atual.pontosPorCelula, 1, 6);
+    private static float chanceDePonto => Mathf.Clamp01(ConfigSpawn.Atual.chanceDePonto);
+    private static int cicloMinutos => Mathf.Max(1, ConfigSpawn.Atual.cicloMinutos);
+    private static int duracaoMinutos => Mathf.Clamp(ConfigSpawn.Atual.duracaoMinutos, 1, cicloMinutos);
+    private static float raioVisivelMetros => Mathf.Max(20f, ConfigSpawn.Atual.raioVisivelMetros);
+
     [Header("Tempo")]
-    [Tooltip("De quantos em quantos minutos cada ponto volta a gerar um Digimon.")]
-    [SerializeField] private int cicloMinutos = 60;
-    [Tooltip("Por quantos minutos o Digimon fica no mapa.")]
-    [SerializeField] private int duracaoMinutos = 30;
     [SerializeField] private int horaInicioDoDia = 6;
     [SerializeField] private int horaFimDoDia = 18;
 
     [Header("Distâncias")]
-    [Tooltip("Raio em volta do jogador em que os Digimons aparecem no mapa.")]
-    [SerializeField] private float raioVisivelMetros = 200f;
     [Tooltip("Se ligado, só dá para batalhar com Digimons dentro do raio de encontro. Desligado: qualquer Digimon visível.")]
     [SerializeField] private bool exigirDistanciaParaBatalhar = false;
     [Tooltip("Distância máxima para tocar no Digimon e começar o encontro (se a opção acima estiver ligada).")]
@@ -108,19 +105,28 @@ public class _DigimonGOP : MonoBehaviour
     // ------------------------------------------------------------------ Tabela (cena + fichas)
 
     [Header("Todos os Digimon com ficha")]
-    [Tooltip("Também sorteia os Digimon que têm ficha em Resources/Digimons mas não estão na tabela acima " +
-             "(raridade, habitat, horário e nível vêm do estágio e do elemento de cada um).")]
+    [Tooltip("Também sorteia os Digimon que têm ficha em Resources/Digimons mas não estão na tabela acima.")]
     [SerializeField] private bool incluirTodasAsFichas = true;
-    [Tooltip("Multiplica a chance de todos esses Digimon extras juntos.")]
-    [SerializeField] private float pesoFichasExtras = 1f;
 
     private readonly List<GameObjectProbability> _tabela = new List<GameObjectProbability>();
 
-    /// <summary>A tabela da cena mais uma entrada para cada ficha que ainda não está nela.</summary>
+    /// <summary>
+    /// A tabela da cena mais uma entrada para cada ficha que ainda não está nela. Peso, habitat, período e nível de
+    /// todas vêm da ConfigSpawn (Tools/Digimon Nexus/Controle de Spawn); a tabela da cena só diz que camada
+    /// coloca o modelo.
+    /// </summary>
     private void MontarTabela()
     {
         _tabela.Clear();
-        _tabela.AddRange(digimonLayers);
+        var cfg = ConfigSpawn.Atual;
+        foreach (var e in digimonLayers)
+        {
+            if (e == null) continue;
+            var ficha = e.digimon != null ? e.digimon : e.gameObjectPlacement != null ? CatalogoDigimon.Buscar(e.gameObjectPlacement.Name) : null;
+            if (ficha == null) continue; // camada sem ficha (genérica): não sorteia
+            cfg.Aplicar(e, ficha);
+            _tabela.Add(e);
+        }
         if (!incluirTodasAsFichas) return;
 
         // Uma camada da cena serve de "anfitriã" para colocar os modelos no mapa.
@@ -142,44 +148,22 @@ public class _DigimonGOP : MonoBehaviour
         {
             if (f == null || f.Prefab == null || !vistas.Add(f)) continue;
             if (naTabela.Contains(CatalogoDigimon.Normalizar(f.name)) || naTabela.Contains(CatalogoDigimon.Normalizar(f.Name ?? ""))) continue;
-            _tabela.Add(EntradaDaFicha(f, anfitria));
+            var e = new GameObjectProbability { gameObjectPlacement = anfitria, digimon = f, modeloExtra = f.Prefab, probability = 1f };
+            cfg.Aplicar(e, f);
+            _tabela.Add(e);
         }
     }
 
-    private GameObjectProbability EntradaDaFicha(DigimonBase f, LayerGameObjectPlacement anfitria)
+    /// <summary>Relê a ConfigSpawn (a ferramenta chama quando algo muda com o jogo rodando).</summary>
+    public void RecarregarTabela() => MontarTabela();
+
+    /// <summary>Tira todos os Digimon do mapa para sortear de novo com as regras atuais.</summary>
+    public void RespawnarTudo()
     {
-        var e = new GameObjectProbability
-        {
-            gameObjectPlacement = anfitria,
-            digimon = f,
-            modeloExtra = f.Prefab,
-            bonusHabitat = 2f
-        };
-        switch (f.Stage)
-        {
-            case DigimonStage.Fresh: e.probability = 0.02f; e.nivel = new Vector2Int(1, 3); break;
-            case DigimonStage.InTraining: e.probability = 0.025f; e.nivel = new Vector2Int(1, 5); break;
-            case DigimonStage.Rookie: e.probability = 0.02f; e.nivel = new Vector2Int(3, 12); break;
-            case DigimonStage.Champion:
-            case DigimonStage.Armor: e.probability = 0.008f; e.nivel = new Vector2Int(10, 22); e.tamerMinimo = 3; break;
-            case DigimonStage.Ultimate: e.probability = 0.003f; e.nivel = new Vector2Int(20, 35); e.tamerMinimo = 8; break;
-            default: e.probability = 0.001f; e.nivel = new Vector2Int(35, 50); e.tamerMinimo = 15; break;
-        }
-        e.probability *= Mathf.Max(0f, pesoFichasExtras);
-        switch (f.Atribute)
-        {
-            case DigimonAttribute.Water: e.habitats = HabitatDigimon.Agua; break;
-            case DigimonAttribute.Plant: e.habitats = HabitatDigimon.Parque; break;
-            case DigimonAttribute.Earth:
-            case DigimonAttribute.Wind: e.habitats = HabitatDigimon.Parque | HabitatDigimon.Urbano; break;
-            case DigimonAttribute.Fire:
-            case DigimonAttribute.Electric: e.habitats = HabitatDigimon.Urbano; break;
-            default: e.habitats = HabitatDigimon.Todos; break;
-        }
-        e.periodo = f.Atribute == DigimonAttribute.Dark ? PeriodoDoDia.Noite
-            : f.Atribute == DigimonAttribute.Light ? PeriodoDoDia.Dia
-            : PeriodoDoDia.Sempre;
-        return e;
+        _remover.Clear();
+        _remover.AddRange(_ativos.Keys);
+        foreach (var id in _remover) Remover(id);
+        _proximaAtualizacao = 0f;
     }
 
     private void OnDestroy()
@@ -217,12 +201,11 @@ public class _DigimonGOP : MonoBehaviour
     }
 
     [Header("Caminhada")]
-    [Tooltip("A cada tantos metros andados na vida real, o Tamer e o parceiro ganham EXP.")]
+    [Tooltip("A cada tantos metros andados na vida real, o Tamer ganha EXP.")]
     [SerializeField] private int metrosPorRecompensa = 100;
     [SerializeField] private int xpTamerPorRecompensa = 10;
-    [SerializeField] private int xpParceiroPorRecompensa = 5;
 
-    /// <summary>Andar na vida real dá EXP ao Tamer e ao parceiro (como os ovos/doces do Pokémon GO).</summary>
+    /// <summary>Andar na vida real dá EXP ao Tamer (o parceiro não tem EXP: cresce com treino e batalhas).</summary>
     private void GanharXpAndando(int metros)
     {
         var perfil = PerfilJogador.Atual;
@@ -231,13 +214,8 @@ public class _DigimonGOP : MonoBehaviour
         if (vezes <= 0) return;
         perfil.metrosParaXp -= vezes * metrosPorRecompensa;
         var xpTamer = xpTamerPorRecompensa * vezes;
-        var xpParceiro = xpParceiroPorRecompensa * vezes;
         perfil.GanharXp(xpTamer);
-        var parceiro = perfil.Parceiro;
-        var subiu = PerfilJogador.GanharXp(parceiro, xpParceiro);
-        var nome = parceiro?.Ficha != null ? parceiro.Ficha.Name.Trim() : "Partner";
-        AvisoNaTela.Mostrar($"Walk: +{xpTamer} EXP Tamer, +{xpParceiro} EXP {nome}" +
-                            (subiu > 0 ? $"  ({nome} reached level {parceiro.nivel}!)" : ""));
+        AvisoNaTela.Mostrar($"Walk: +{xpTamer} EXP Tamer");
         if (!TelaFigma.AlgumaAberta) TelaLevelUp.MostrarSePreciso();
     }
 
@@ -297,27 +275,11 @@ public class _DigimonGOP : MonoBehaviour
             var entrada = Sortear(habitat, ehDia, U(Hash(ix, iy, s, 4, cicloAtual)));
             if (entrada == null) continue;
 
-            var nivelMin = Mathf.Min(entrada.nivel.x, entrada.nivel.y);
-            var nivelMax = Mathf.Max(entrada.nivel.x, entrada.nivel.y);
-            var nivel = nivelMin + (int)(Hash(ix, iy, s, 5, cicloAtual) % (ulong)(nivelMax - nivelMin + 1));
-            // No começo (parceiro bebê) os selvagens não passam muito do nível dele.
-            var nivelParceiro = PerfilJogador.Atual.Parceiro?.nivel ?? 1;
-            nivel = Mathf.Clamp(nivel, 1, Mathf.Max(nivelMin, nivelParceiro + 4));
-            var giro = Quaternion.Euler(0f, (float)(U(Hash(ix, iy, s, 6, cicloAtual)) * 360.0), 0f);
             var fim = DateTime.UnixEpoch.AddMinutes(cicloAtual * ciclo + inicio + duracao);
-
-            // Entradas das fichas trazem o próprio modelo; as da cena usam o da camada.
-            var modelo = entrada.modeloExtra != null ? entrada.modeloExtra : entrada.gameObjectPlacement.Prefab;
-            var especie = entrada.modeloExtra != null && entrada.digimon != null ? entrada.digimon.name : entrada.gameObjectPlacement.Name;
-            var go = entrada.gameObjectPlacement.PlaceInstance(modelo, local, giro, $"{especie}_{id}");
-            if (go == null) continue;
-            var wild = go.GetComponent<WildDigimon>();
-            if (wild == null) wild = go.AddComponent<WildDigimon>();
-            var ficha = entrada.digimon != null ? entrada.digimon : CatalogoDigimon.Buscar(especie);
-            go.transform.localScale *= DigimonVisual.Ajuste(ficha); // ajuste_tamanho.txt
-            wild.Configurar(this, id, especie, nivel, fim, local, habitat, ficha, modelo);
-            _ativos[id] = new Ativo { Wild = wild, Layer = entrada.gameObjectPlacement, Fim = fim, Visto = true };
+            Instanciar(id, local, habitat, entrada, Hash(ix, iy, s, 5, cicloAtual), Hash(ix, iy, s, 6, cicloAtual), fim);
         }
+
+        AtualizarDigilure(agoraUtc, centro, ehDia);
 
         // 4) Some com o que saiu do raio, acabou o tempo ou já foi encontrado.
         _remover.Clear();
@@ -325,6 +287,126 @@ public class _DigimonGOP : MonoBehaviour
             if (!kv.Value.Visto || kv.Value.Fim <= agoraUtc || kv.Value.Wild == null || _vistos.ContainsKey(kv.Key))
                 _remover.Add(kv.Key);
         foreach (var id in _remover) Remover(id);
+    }
+
+    // ------------------------------------------------------------------ Digilure
+
+    // Com o Digilure ativo, a cada 90 s surge um Digimon a 12-40 m do jogador, que fica 6 min (~4 ao mesmo tempo).
+    private const int LureIntervaloSeg = 90, LureDuracaoSeg = 6 * 60;
+    private readonly Dictionary<string, LatLng> _locaisLure = new Dictionary<string, LatLng>();
+
+    /// <summary>Quantos Digimon do Digilure estão no mapa agora.</summary>
+    public int DigimonsDoLure
+    {
+        get { var n = 0; foreach (var k in _ativos.Keys) if (k.StartsWith("lure_")) n++; return n; }
+    }
+
+    private void AtualizarDigilure(DateTime agoraUtc, LatLng centro, bool ehDia)
+    {
+        var fimLure = PerfilJogador.Atual.digilureAte;
+        if (fimLure <= 0) return;
+        var inicioLure = fimLure - Itens.DigilureSegundos;
+        var agora = (long)(agoraUtc - DateTime.UnixEpoch).TotalSeconds;
+        if (agora < inicioLure || agora >= fimLure + LureDuracaoSeg) return;
+
+        var ultimo = (Math.Min(agora, fimLure - 1) - inicioLure) / LureIntervaloSeg;
+        for (var k = Math.Max(0, ultimo - LureDuracaoSeg / LureIntervaloSeg); k <= ultimo; k++)
+        {
+            var nasce = inicioLure + k * LureIntervaloSeg;
+            var some = nasce + LureDuracaoSeg;
+            if (nasce > agora || some <= agora) continue;
+            var id = $"lure_{fimLure}_{k}";
+            if (_vistos.ContainsKey(id)) continue;
+            if (_ativos.TryGetValue(id, out var existente)) { existente.Visto = true; continue; }
+
+            // O lugar é sorteado em volta de onde o jogador está quando ele surge (e fica ali).
+            if (!_locaisLure.TryGetValue(id, out var local))
+            {
+                var ang = U(Hash(fimLure, k, 77, 1)) * Math.PI * 2.0;
+                var dist = 12.0 + U(Hash(fimLure, k, 77, 2)) * 28.0;
+                var cosLat = Math.Max(0.05, Math.Cos(centro.Latitude * Math.PI / 180.0));
+                local = new LatLng(centro.Latitude + Math.Sin(ang) * dist / 111320.0,
+                                   centro.Longitude + Math.Cos(ang) * dist / (111320.0 * cosLat));
+                _locaisLure[id] = local;
+            }
+            if (LightshipMapView.DistanceMeters(centro, local) > raioVisivelMetros) continue;
+
+            var superficie = lightshipMapView.GetSurface(local);
+            var habitat = superficie == MapSurface.Water ? HabitatDigimon.Agua
+                : superficie == MapSurface.Park ? HabitatDigimon.Parque
+                : HabitatDigimon.Urbano;
+            var entrada = Sortear(habitat, ehDia, U(Hash(fimLure, k, 77, 3)));
+            if (entrada == null) entrada = Sortear(HabitatDigimon.Urbano, ehDia, U(Hash(fimLure, k, 77, 3)));
+            if (entrada == null) continue;
+            var fim = DateTime.UnixEpoch.AddSeconds(some);
+            if (Instanciar(id, local, habitat, entrada, Hash(fimLure, k, 77, 4), Hash(fimLure, k, 77, 5), fim))
+                EfeitoSurgirLure(_ativos[id].Wild.transform.position);
+        }
+    }
+
+    /// <summary>Brilho roxo onde um Digimon do Digilure aparece.</summary>
+    private static void EfeitoSurgirLure(Vector3 pos)
+    {
+        var go = new GameObject("SurgirLure");
+        go.transform.position = pos + Vector3.up * 0.2f;
+        var ps = go.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var main = ps.main;
+        main.duration = 0.6f;
+        main.loop = false;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.6f, 1.1f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(1.5f, 4f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.25f, 0.6f);
+        main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.75f, 0.35f, 1f), new Color(1f, 0.7f, 1f));
+        main.gravityModifier = -0.3f;
+        main.stopAction = ParticleSystemStopAction.Destroy;
+        var em = ps.emission;
+        em.rateOverTime = 0f;
+        em.SetBursts(new[] { new ParticleSystem.Burst(0f, 40) });
+        var forma = ps.shape;
+        forma.shapeType = ParticleSystemShapeType.Sphere;
+        forma.radius = 0.5f;
+        var r = go.GetComponent<ParticleSystemRenderer>();
+        r.material = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default"));
+        r.material.SetColor("_BaseColor", Color.white);
+        ps.Play();
+    }
+
+    /// <summary>Coloca um Digimon selvagem no mapa (pontos da grade e do Digilure). Retorna false se não deu.</summary>
+    private bool Instanciar(string id, LatLng local, HabitatDigimon habitat, GameObjectProbability entrada, ulong hashNivel, ulong hashGiro, DateTime fim)
+    {
+        {
+            var nivelMin = Mathf.Min(entrada.nivel.x, entrada.nivel.y);
+            var nivelMax = Mathf.Max(entrada.nivel.x, entrada.nivel.y);
+            var nivel = nivelMin + (int)(hashNivel % (ulong)(nivelMax - nivelMin + 1));
+            var giro = Quaternion.Euler(0f, (float)(U(hashGiro) * 360.0), 0f);
+
+            // Entradas das fichas trazem o próprio modelo; as da cena usam o da camada.
+            var modelo = entrada.modeloExtra != null ? entrada.modeloExtra : entrada.gameObjectPlacement.Prefab;
+            var especie = entrada.modeloExtra != null && entrada.digimon != null ? entrada.digimon.name : entrada.gameObjectPlacement.Name;
+            var go = entrada.gameObjectPlacement.PlaceInstance(modelo, local, giro, $"{especie}_{id}");
+            if (go == null) return false;
+            var wild = go.GetComponent<WildDigimon>();
+            if (wild == null) wild = go.AddComponent<WildDigimon>();
+            var ficha = entrada.digimon != null ? entrada.digimon : CatalogoDigimon.Buscar(especie);
+            // Modelos que vêm direto do FBX (Agumon, Gabumon, Veemon, Yokomon...) não têm controlador: usa o da ficha,
+            // como a batalha e a tela de cuidado já fazem.
+            var anim = go.GetComponentInChildren<Animator>();
+            if (anim != null && anim.runtimeAnimatorController == null && ficha != null && ficha.Animator != null)
+                anim.runtimeAnimatorController = ficha.Animator.runtimeAnimatorController;
+            // "Nível" do selvagem = quanto ele já cresceu no estágio (sem nível visível, estilo Next Order). No começo
+            // os selvagens não passam muito da força do parceiro (comparada na curva do estágio do selvagem).
+            var parceiro = PerfilJogador.Atual.Parceiro;
+            if (parceiro != null && ficha != null)
+                nivel = Mathf.Clamp(nivel, 1, Mathf.Max(nivelMin, CrescimentoDigimon.NivelNoEstagio(parceiro, ficha.Stage) + 4));
+            // Mesmo tamanho do parceiro: régua de tamanhos (altura do modelo x Ajuste). Sem parceiro ainda no mapa,
+            // fica só o Ajuste sobre o tamanho do prefab.
+            if (DigimonController.AlturaMundoReferencia > 0f) DigimonController.AjustarAlturaSelvagem(go, ficha);
+            else { go.transform.localScale *= DigimonVisual.Ajuste(ficha); DigimonVisual.AjustarRipple(go, ficha); }
+            wild.Configurar(this, id, especie, nivel, fim, local, habitat, ficha, modelo);
+            _ativos[id] = new Ativo { Wild = wild, Layer = entrada.gameObjectPlacement, Fim = fim, Visto = true };
+            return true;
+        }
     }
 
     /// <summary>Para testes: sorteia como no mapa (sorteio de 0 a 1).</summary>
@@ -339,15 +421,9 @@ public class _DigimonGOP : MonoBehaviour
         if (_tabela.Count == 0) MontarTabela();
         foreach (var e in _tabela)
         {
-            if (e == null || e.gameObjectPlacement == null || e.probability <= 0f) continue;
-            if ((e.habitats & habitat) == 0) continue;
-            if (e.periodo == PeriodoDoDia.Dia && !ehDia) continue;
-            if (e.periodo == PeriodoDoDia.Noite && ehDia) continue;
-            var peso = e.probability;
-            // Especialistas (que não vivem em todo lugar) aparecem mais no habitat deles.
-            if (e.habitats != HabitatDigimon.Todos) peso *= Mathf.Max(1f, e.bonusHabitat);
-            // Estágios fortes vão aparecendo conforme o Tamer sobe de nível (quase nunca antes disso).
-            if (e.tamerMinimo > 0) peso *= Mathf.Clamp((nivelTamer - e.tamerMinimo + 1) / 3f, 0.02f, 1f);
+            if (e == null || e.gameObjectPlacement == null) continue;
+            var peso = ConfigSpawn.Peso(e, habitat, ehDia, nivelTamer); // mesma regra da prévia da ferramenta
+            if (peso <= 0f) continue;
             _candidatos.Add(e);
             _pesos.Add(peso);
             total += peso;
@@ -449,7 +525,6 @@ public class _DigimonGOP : MonoBehaviour
 
     private void OnValidate()
     {
-        duracaoMinutos = Mathf.Clamp(duracaoMinutos, 1, Mathf.Max(1, cicloMinutos));
-        raioEncontroMetros = Mathf.Min(raioEncontroMetros, raioVisivelMetros);
+        raioEncontroMetros = Mathf.Max(1f, raioEncontroMetros);
     }
 }

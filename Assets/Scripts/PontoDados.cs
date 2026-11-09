@@ -44,8 +44,10 @@ public class PontoDados : MonoBehaviour
         Tipo = tipo;
         Local = local;
 
+        if (UsarPassagemDeTrem) TrocarPorPassagemDeTrem();
         foreach (var r in GetComponentsInChildren<Renderer>())
         {
+            if (!r.enabled) continue;
             var cores = new Color[r.sharedMaterials.Length];
             for (var i = 0; i < cores.Length; i++)
             {
@@ -57,6 +59,64 @@ public class PontoDados : MonoBehaviour
         foreach (var rot in GetComponentsInChildren<Rotator>()) _giros.Add((rot, rot.rotationSpeed));
         CriarAreaDeToque();
         AtualizarVisual();
+        if (GetComponent<MarcadorRaid>() == null) gameObject.AddComponent<MarcadorRaid>(); // chefe de raid em cima, quando houver
+    }
+
+    // ------------------------------------------------------------ Modelo de teste: passagem de trem
+
+    /// <summary>
+    /// Teste: no lugar do cubo do Encrypted Data, uma passagem de trem abandonada (decoração do Digimon Links,
+    /// em Resources/Mapa/PassagemTrem). false = volta ao modelo original.
+    /// </summary>
+    public static bool UsarPassagemDeTrem = false;
+    private const float EscalaPassagem = 1f; // altura em relação ao modelo original (~1,4 Digimon)
+    private static Material _matPassagem;
+
+    private void TrocarPorPassagemDeTrem()
+    {
+        var prefab = Resources.Load<GameObject>("Mapa/PassagemTrem/farm_item_08");
+        if (prefab == null) return;
+        // Tamanho e base do modelo original (para a passagem ocupar o mesmo lugar).
+        var ok = false;
+        var limites = new Bounds();
+        foreach (var r in GetComponentsInChildren<Renderer>())
+        {
+            if (!ok) { limites = r.bounds; ok = true; }
+            else limites.Encapsulate(r.bounds);
+            r.enabled = false;
+        }
+        foreach (var rot in GetComponentsInChildren<Rotator>()) rot.enabled = false; // a passagem não gira
+        var altura = ok ? Mathf.Max(limites.size.y, 0.01f) : 10f;
+        var baseY = ok ? limites.min.y : transform.position.y;
+
+        var passagem = Instantiate(prefab, transform);
+        passagem.name = "PassagemTrem";
+        passagem.transform.rotation = prefab.transform.rotation; // mantém a rotação de importação do FBX (Z para cima)
+        // Material sem luz do jogo com a textura do modelo em versão mais clara e saturada (a original é apagada e o
+        // material importado do FBX saía todo preto).
+        if (_matPassagem == null)
+            _matPassagem = Formas.MaterialSemLuz(Color.white, Resources.Load<Texture2D>("Mapa/PassagemTrem/farm_item_08_vibrante")
+                ?? Resources.Load<Texture2D>("Mapa/PassagemTrem/farm_item_08"));
+        foreach (var r in passagem.GetComponentsInChildren<Renderer>())
+        {
+            r.sharedMaterials = new[] { _matPassagem };
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+        passagem.transform.localScale = Vector3.one;
+        var b = Limites(passagem);
+        var k = altura * EscalaPassagem / Mathf.Max(0.0001f, b.size.y);
+        passagem.transform.localScale = Vector3.one * k; // b já é medido no mundo (com a escala do ponto)
+        b = Limites(passagem);
+        passagem.transform.position += new Vector3(transform.position.x - b.center.x, baseY - b.min.y, transform.position.z - b.center.z);
+    }
+
+    private static Bounds Limites(GameObject go)
+    {
+        var rs = go.GetComponentsInChildren<Renderer>();
+        if (rs.Length == 0) return new Bounds(go.transform.position, Vector3.zero);
+        var b = rs[0].bounds;
+        for (var i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
+        return b;
     }
 
     /// <summary>Caixa de toque em volta do modelo inteiro (o modelo não tem collider).</summary>
@@ -97,7 +157,10 @@ public class PontoDados : MonoBehaviour
             for (var i = 0; i < cores.Length; i++)
             {
                 r.GetPropertyBlock(_bloco, i);
-                _bloco.SetColor(CorBase, disponivel ? cores[i] : cores[i] * Roxo);
+                // Disponível: tingido com a cor da categoria do lugar (mercado verde, farmácia ciano...). Recarregando: roxo.
+                var cat = CategoriaDados.De(Tipo);
+                var tinta = cat == CategoriaDados.Geral ? Color.white : Color.Lerp(Color.white, cat.Cor, UsarPassagemDeTrem ? 0.3f : 0.7f); // tinta leve: não apaga as cores
+                _bloco.SetColor(CorBase, disponivel ? cores[i] * tinta : cores[i] * Roxo);
                 r.SetPropertyBlock(_bloco, i);
             }
         }
@@ -107,10 +170,8 @@ public class PontoDados : MonoBehaviour
 
     private void OnMouseDown()
     {
-        // Toque em cima de um botão da HUD não conta.
-        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
-        if (Input.touchCount > 0 && EventSystem.current != null &&
-            EventSystem.current.IsPointerOverGameObject(Input.GetTouch(0).fingerId)) return;
+        // Toque em cima da interface (ou com uma tela aberta) não conta.
+        if (ToqueUI.Bloqueado()) return;
         if (_gerente != null) _gerente.Tocar(this);
     }
 }

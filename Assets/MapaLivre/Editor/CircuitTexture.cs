@@ -12,13 +12,30 @@ using UnityEngine;
 public static class CircuitTexture
 {
     private const int Grade = 32;           // espaço entre trilhas (px)
-    private const float MeiaLargura = 2f;   // trilha de 4 px
+    private static float MeiaLargura = 2f;  // trilha de 4 px (muda com a espessura escolhida no tema)
     private const float RaioAnel = 7.5f;
     private const int Tentativas = 1600;
 
-    public static Texture2D Create(string assetPath, Color baseColor, Color lineColor, int size = 1024, int seed = 7)
+    public static Texture2D Create(string assetPath, Color baseColor, Color lineColor, int size = 1024, int seed = 7) =>
+        Create(assetPath, baseColor, lineColor, 2f, size, seed);
+
+    // Último desenho gerado: trocar só as cores não precisa refazer as trilhas.
+    private static float[] _cache;
+    private static (int, int, float) _chaveCache;
+
+    /// <param name="espessura">Meia largura das trilhas em pixels (2 = trilha de 4 px).</param>
+    public static Texture2D Create(string assetPath, Color baseColor, Color lineColor, float espessura, int size = 1024, int seed = 7)
     {
-        var cobertura = Gerar(size, seed);
+        espessura = Mathf.Clamp(espessura, 0.5f, 4f);
+        var chave = (size, seed, espessura);
+        if (_cache == null || _chaveCache != chave)
+        {
+            MeiaLargura = espessura;
+            _cache = Gerar(size, seed);
+            _chaveCache = chave;
+            MeiaLargura = 2f;
+        }
+        var cobertura = _cache;
         var px = new Color[size * size];
         for (var i = 0; i < px.Length; i++) px[i] = Color.Lerp(baseColor, lineColor, cobertura[i] * lineColor.a);
 

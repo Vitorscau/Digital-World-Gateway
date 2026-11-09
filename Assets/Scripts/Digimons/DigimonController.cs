@@ -34,7 +34,7 @@ public class DigimonController : MonoBehaviour
     {
         return digimon;
     }
-    [Tooltip("Altura do parceiro no mapa (metros). Os modelos têm escalas diferentes; todos são ajustados para esta altura.")]
+    [Tooltip("Altura no mapa de um Digimon de tamanho de referência da régua (tamanho 1). Os outros ficam proporcionais ao tamanho da régua de tamanhos.")]
     [SerializeField]
     private float alturaNoMapa = 14f;
 
@@ -109,28 +109,46 @@ public class DigimonController : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Altura no mundo de um Digimon de tamanho 1 da régua. Os selvagens usam a mesma
+    /// medida, para ficarem do mesmo tamanho que o parceiro da mesma espécie. 0 = ainda sem parceiro no mapa.
+    /// </summary>
+    public static float AlturaMundoReferencia
+    {
+        get
+        {
+            // Os selvagens podem nascer antes do parceiro: lê direto do controlador da cena.
+            if (_alturaReferencia <= 0f)
+            {
+                var c = FindFirstObjectByType<DigimonController>();
+                if (c != null) _alturaReferencia = c.alturaNoMapa;
+            }
+            return _alturaReferencia;
+        }
+        private set => _alturaReferencia = value;
+    }
+    private static float _alturaReferencia;
+
     /// <summary>Deixa o modelo com a altura definida, com os pés no ponto de spawn.</summary>
     private void AjustarAltura(GameObject go)
     {
+        CorDificuldade.PrepararMapa(go); // anel por cima das construções, o parceiro por cima do anel
         if (alturaNoMapa <= 0f) return;
+        AlturaMundoReferencia = alturaNoMapa; // (h abaixo é medido no mundo: a altura final também é no mundo)
+        DigimonVisual.AjustarRipple(go, digimon);
         var h = DigimonVisual.Altura(go);
         if (h <= 0.0001f) return;
-        // A altura vale para um Rookie; bebês ficam menores e estágios fortes, maiores.
-        go.transform.localScale *= alturaNoMapa * Proporcao(digimon != null ? digimon.Stage : DigimonStage.Rookie) / h
-                                   * DigimonVisual.Ajuste(digimon);
+        // O tamanho vem só da régua de tamanhos (altura do modelo x Ajuste), sem diferença por estágio.
+        go.transform.localScale *= AlturaMundoReferencia * DigimonVisual.TamanhoRegua(digimon) / h;
     }
 
-    public static float Proporcao(DigimonStage e)
+    /// <summary>Deixa um Digimon do mapa (selvagem) do tamanho da régua, na mesma medida do parceiro.</summary>
+    public static void AjustarAlturaSelvagem(GameObject go, DigimonBase ficha)
     {
-        switch (e)
-        {
-            case DigimonStage.Fresh: return 0.5f;
-            case DigimonStage.InTraining: return 0.65f;
-            case DigimonStage.Rookie: return 1f;
-            case DigimonStage.Champion:
-            case DigimonStage.Armor: return 1.25f;
-            case DigimonStage.Ultimate: return 1.45f;
-            default: return 1.6f;
-        }
+        if (go == null || AlturaMundoReferencia <= 0f) return;
+        DigimonVisual.AjustarRipple(go, ficha);
+        var h = DigimonVisual.Altura(go);
+        if (h <= 0.0001f) return;
+        go.transform.localScale *= AlturaMundoReferencia * DigimonVisual.TamanhoRegua(ficha) / h;
     }
 }

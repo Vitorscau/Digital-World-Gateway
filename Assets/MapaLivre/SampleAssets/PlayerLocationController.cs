@@ -30,10 +30,18 @@ namespace Niantic.Lightship.Maps.SampleAssets.Player
         private LatLng? _gpsTarget;
         private bool _gpsRunning;
 
+        // Direção do Digimon: andando = para onde anda; parado = para onde o celular aponta.
+        private const float VelocidadeAndando = 0.4f; // m/s
+        private const float TempoAposParar = 0.6f;    // s
+        private const float TremidoGps = 1.5f;        // m
+        private Vector3 _direcaoAndando;
+        private float _ultimoPasso = -999f;
+
         public bool IsGpsActive => _gpsRunning;
 
         private void Start()
         {
+            DirecaoCelular.Ligar();
             if (_lightshipMapView == null) _lightshipMapView = FindFirstObjectByType<LightshipMapView>();
             if (_camera == null) _camera = Camera.main;
             if (_model == null) _model = GetComponentInChildren<PlayerModel>();
@@ -89,6 +97,7 @@ namespace Niantic.Lightship.Maps.SampleAssets.Player
             if (_lightshipMapView == null) return;
 
             var move = Vector3.zero;
+            var distanciaGps = 0f; // metros até o último ponto do GPS
 
             if (_gpsRunning)
             {
@@ -102,6 +111,7 @@ namespace Niantic.Lightship.Maps.SampleAssets.Player
                 var target = _lightshipMapView.LatLngToScene(_gpsTarget.Value) - _lightshipMapView.SceneOrigin;
                 target.y = 0f;
                 var meters = target.magnitude / Mathf.Max(0.0001f, _lightshipMapView.UnitsPerMeter);
+                distanciaGps = meters;
                 if (meters > _teleportDistanceMeters)
                 {
                     _lightshipMapView.SetMapCenter(_gpsTarget.Value);
@@ -129,12 +139,24 @@ namespace Niantic.Lightship.Maps.SampleAssets.Player
             }
 
             var moving = move.sqrMagnitude > 1e-8f;
-            if (moving)
+            if (moving) _lightshipMapView.OffsetMapCenter(move);
+            // Andando: o Digimon olha para onde anda. Parado: olha para onde o celular aponta (bússola).
+            // Só conta como andando acima de uma velocidade mínima (o GPS treme alguns centímetros parado),
+            // e a direção da caminhada vale mais um pouquinho depois de parar (não vira a cada passo).
+            var metrosPorSeg = moving ? move.magnitude / Mathf.Max(Time.deltaTime, 1e-4f) / Mathf.Max(0.0001f, _lightshipMapView.UnitsPerMeter) : 0f;
+            // Com GPS, pulinhos de poucos metros são o sinal tremendo (parado), não caminhada.
+            if (metrosPorSeg > VelocidadeAndando && (!_gpsRunning || distanciaGps > TremidoGps))
             {
-                _lightshipMapView.OffsetMapCenter(move);
-                var look = Quaternion.LookRotation(new Vector3(move.x, 0f, move.z));
-                transform.rotation = Quaternion.Slerp(transform.rotation, look, 1f - Mathf.Exp(-_turnSpeed * Time.deltaTime));
+                _direcaoAndando = new Vector3(move.x, 0f, move.z);
+                _ultimoPasso = Time.time;
             }
+            Quaternion? paraOnde = null;
+            if (Time.time - _ultimoPasso < TempoAposParar && _direcaoAndando.sqrMagnitude > 1e-10f)
+                paraOnde = Quaternion.LookRotation(_direcaoAndando);
+            else if (DirecaoCelular.Disponivel)
+                paraOnde = Quaternion.Euler(0f, DirecaoCelular.Graus, 0f);
+            if (paraOnde.HasValue)
+                transform.rotation = Quaternion.Slerp(transform.rotation, paraOnde.Value, 1f - Mathf.Exp(-_turnSpeed * Time.deltaTime));
 
             if (_model != null)
                 _model.UpdatePlayerState(moving, moving ? move.magnitude / Mathf.Max(Time.deltaTime, 1e-4f) : 0f);

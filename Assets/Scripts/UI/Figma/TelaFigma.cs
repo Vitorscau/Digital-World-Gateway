@@ -22,6 +22,7 @@ public abstract class TelaFigma : MonoBehaviour
         tela.Raiz = FigmaUI.Tela(go.transform, "Canvas", 200);
         tela.Construir();
         PerfilJogador.Mudou += tela.AoMudarPerfil;
+        Tutoriais.AoAbrirTela(tela); // explica o menu na primeira vez
         return tela;
     }
 

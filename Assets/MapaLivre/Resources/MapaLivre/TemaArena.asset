@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 19ba6f4b1a27e6c4593000018b9b6001, type: 3}
+  m_Name: TemaArena
+  m_EditorClassIdentifier: Niantic.Lightship.Maps::Niantic.Lightship.Maps.MapaLivreTheme
+  Ground: {fileID: 2100000, guid: c1662362f47b6084d8c7d599bc42d575, type: 2}
+  Park: {fileID: 2100000, guid: fd81765bad71172498c129f6b5a7a070, type: 2}
+  Forest: {fileID: 2100000, guid: 1d2557cefa976234eb5f4dfd148e1d3b, type: 2}
+  Sand: {fileID: 2100000, guid: 321a092bb4710a8478376568d0cc52fa, type: 2}
+  Water: {fileID: 2100000, guid: b164350c1d6c4614ba8a0304545770d9, type: 2}
+  Special: {fileID: 2100000, guid: 03b06bbc076ec5f4a952e4bd2d7172b0, type: 2}
+  MajorRoad: {fileID: 2100000, guid: d3b6c7a038d2f66448ccefe18e7faf00, type: 2}
+  MinorRoad: {fileID: 2100000, guid: c91beb4e700b8734bbab2f815ecd6cdc, type: 2}
+  Path: {fileID: 2100000, guid: be7a9662501efe14e8d27c45108814dc, type: 2}
+  MajorRoadWidth: 12
+  MinorRoadWidth: 6
+  PathWidth: 2
+  WaterwayWidth: 5
+  RoadOutline: {fileID: 2100000, guid: f049bd0ab01f5df4fa304c928f8e28d0, type: 2}
+  RoadOutlineWidth: 0.6
+  ShowBuildings: 1
+  BuildingTop: {fileID: 2100000, guid: 468a5a0ea1634c34fbe753c130a41d44, type: 2}
+  BuildingWall: {fileID: 2100000, guid: 8fcc476756c056a4fbf590ffc355f6f8, type: 2}
+  BuildingHeightScale: 0
+  BuildingMinHeight: 0.3
+  BuildingMaxHeight: 0.3
+  TextureRepeatMeters: 90
+  SkyColor: {r: 0.92941177, g: 0.92941177, b: 0.9490196, a: 1}
+  UseFog: 1
+  FogStart: 380
+  FogEnd: 700
+  CorChao: {r: 0.93333334, g: 0.93333334, b: 0.9529411, a: 1}
+  CorParque: {r: 0.8862745, g: 0.8627451, b: 0.9647059, a: 1}
+  CorMata: {r: 0.8352941, g: 0.93333334, b: 0.9411765, a: 1}
+  CorAreia: {r: 0.9647059, g: 0.9411765, b: 0.8509804, a: 1}
+  CorAgua: {r: 0.7411765, g: 0.8980392, b: 0.9490196, a: 1}
+  CorEspecial: {r: 0.95686275, g: 0.9490196, b: 0.98039216, a: 1}
+  CorRuaPrincipal: {r: 1, g: 1, b: 1, a: 1}
+  CorRua: {r: 0.98431367, g: 0.98431367, b: 1, a: 1}
+  CorTrilha: {r: 0.95686275, g: 0.8392157, b: 0.8862745, a: 1}
+  CorBordaRua: {r: 0.5568628, g: 0.5254902, b: 0.8392157, a: 1}
+  CorPredioTopo: {r: 1, g: 1, b: 1, a: 1}
+  CorPredioParede: {r: 0.8117647, g: 0.79607844, b: 0.91764706, a: 1}
+  CeuAlto: {r: 0.16, g: 0.42, b: 0.72, a: 1}
+  CeuMeio: {r: 0.45, g: 0.72, b: 0.92, a: 1}
+  CeuHorizonte: {r: 0.78, g: 0.9, b: 0.95, a: 1}
+  Circuito: 0
+  CircuitoFundo: {r: 0.47, g: 0.97, b: 0.6, a: 1}
+  CircuitoLinha: {r: 0.46, g: 0.95, b: 0.58, a: 1}
+  CircuitoEspessura: 2
+  _circuitoLido: 1
+  _coresLidas: 1

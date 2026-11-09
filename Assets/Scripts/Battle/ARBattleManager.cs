@@ -20,6 +20,8 @@ public class ARBattleManager : MonoBehaviour
 
     void Start()
     {
+        // Mesmo visual da arena sem AR (chão desenhado e desenhos em volta); também afasta os pontos de partida.
+        ArenaRede.MontarAR(transform, spawnPlayer, spawnEnemy);
         var altura = MedirAltura();
         if (altura <= 0f) altura = alturaPadrao * transform.lossyScale.x;
         BatalhaDigimon.IniciarEm(spawnPlayer, spawnEnemy, altura, transform);

@@ -177,6 +177,19 @@ public static class FigmaUI
         return t;
     }
 
+    /// <summary>Texto num retângulo dentro de outro (x, y a partir do canto de cima à esquerda do pai).</summary>
+    public static TMP_Text TextoLocal(Transform pai, float x, float y, float w, float h, string texto, float tamanho, Peso peso,
+        TextAlignmentOptions alinhamento = TextAlignmentOptions.Center, bool sombra = true)
+    {
+        var t = Texto(pai, texto, tamanho, peso, alinhamento, sombra);
+        var rt = t.rectTransform;
+        rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+        rt.pivot = new Vector2(0f, 1f);
+        rt.anchoredPosition = new Vector2(x, -y);
+        rt.sizeDelta = new Vector2(w, h);
+        return t;
+    }
+
     /// <summary>Linha branca divisória (875 x 5), centralizada.</summary>
     public static void Divisor(Transform pai, float y) =>
         Imagem(Ret(pai, "Divisor", (Largura - 875f) / 2f, y - 2.5f, 875f, 5f), S("divisor"));
@@ -267,7 +280,9 @@ public static class FigmaUI
     /// Cartão / painel azul do Figma (cartões de missão, popups): fundo azul com a textura de pixels das telas,
     /// borda branca de 5 e cantos de ~20. Os filhos do retângulo ficam recortados no formato do cartão.
     /// </summary>
-    public static RectTransform PainelAzul(RectTransform rt)
+    /// <param name="vidroNoMeio">false: a moldura de vidro fica só na borda (o meio continua azul vivo, como os
+    /// cartões de missão do Figma).</param>
+    public static RectTransform PainelAzul(RectTransform rt, bool vidroNoMeio = true)
     {
         var fundo = Imagem(rt, Arredondado(), Hex("#00B4FF"));
         fundo.type = Image.Type.Sliced;
@@ -276,13 +291,15 @@ public static class FigmaUI
 
         var textura = Local(rt, "Textura", 0, 0, 1, 1);
         Esticar(textura);
-        var t = Imagem(textura, S("textura_pixel"), new Color(1, 1, 1, 0.15f));
+        var t = Imagem(textura, S("textura_pixel"), new Color(1, 1, 1, vidroNoMeio ? 0.15f : 0.07f));
         t.type = Image.Type.Tiled;
         t.pixelsPerUnitMultiplier = 600f / Largura; // quadradinhos do mesmo tamanho dos do fundo das telas
 
         var borda = Local(rt, "Borda", 0, 0, 1, 1);
         Esticar(borda);
-        Imagem(borda, Vidro()).type = Image.Type.Sliced;
+        var vidro = Imagem(borda, Vidro());
+        vidro.type = Image.Type.Sliced;
+        vidro.fillCenter = vidroNoMeio;
         return rt;
     }
 

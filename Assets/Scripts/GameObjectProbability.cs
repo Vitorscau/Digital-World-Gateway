@@ -53,4 +53,6 @@ public class GameObjectProbability
     [NonSerialized] public GameObject modeloExtra;
     /// <summary>Nível do Tamer a partir do qual aparece com frequência normal (0 = sempre).</summary>
     [NonSerialized] public int tamerMinimo;
+    /// <summary>Peso usado no sorteio (calculado pelo spawner: estágio + destaque da tabela). Negativo = usar probability.</summary>
+    [NonSerialized] public float pesoEfetivo = -1f;
 }

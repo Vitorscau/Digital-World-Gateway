@@ -38,8 +38,10 @@ public class TelaBag : TelaFigma
         foreach (Transform c in _lista) Destroy(c.gameObject);
         var p = PerfilJogador.Atual;
         var filtro = (_busca != null ? _busca.text : "").Trim().ToLowerInvariant();
+        // Agrupados por tipo (comida, batalha, chips, cuidado), na ordem do catálogo.
         var itens = p.itens.Where(i => i.quantidade > 0).Select(i => (salvo: i, def: Itens.Buscar(i.id)))
-            .Where(x => x.def != null && (string.IsNullOrEmpty(filtro) || x.def.Nome.ToLowerInvariant().Contains(filtro)));
+            .Where(x => x.def != null && (string.IsNullOrEmpty(filtro) || x.def.Nome.ToLowerInvariant().Contains(filtro)))
+            .OrderBy(x => (int)x.def.Categoria).ThenBy(x => Itens.Todos.ToList().IndexOf(x.def));
         var algum = false;
         foreach (var (salvo, def) in itens) { Linha(def, salvo.quantidade); algum = true; }
         if (!algum)
@@ -53,18 +55,35 @@ public class TelaBag : TelaFigma
     }
 
     /// <summary>
-    /// Ícone do item recortado como no Figma (esconde as bordas da imagem original) dentro de <paramref name="janela"/>.
-    /// Recortes: Meat 132% x 143% deslocado -17,6% / -16,5%; Bandage 127% deslocado -13,5%.
+    /// Ícone do item (pixel art do Digimon World 1) dentro de <paramref name="janela"/>, com uma folguinha nas bordas.
+    /// (O nome ficou da época em que os ícones do Figma precisavam ser recortados.)
     /// </summary>
     public static void IconeRecortado(RectTransform janela, string itemId)
     {
-        janela.gameObject.AddComponent<RectMask2D>();
         var w = janela.sizeDelta.x;
         var h = janela.sizeDelta.y;
-        var icone = itemId == Itens.Bandage
-            ? FigmaUI.Local(janela, "Imagem", -0.1354f * w, -0.1354f * h, 1.2708f * w, 1.2708f * h)
-            : FigmaUI.Local(janela, "Imagem", -0.176f * w, -0.1646f * h, 1.3232f * w, 1.4286f * h);
-        FigmaUI.Imagem(icone, Itens.Icone(itemId));
+        // Fundo arredondado na cor do tipo de item (cura, comida, batalha, treino, cuidado).
+        var def = Itens.Buscar(itemId);
+        var fundo = FigmaUI.Imagem(FigmaUI.Local(janela, "FundoItem", 0.08f * w, 0.08f * h, 0.84f * w, 0.84f * h), FigmaUI.Arredondado(),
+            CorDaCategoria(def != null ? def.Categoria : CategoriaItem.Cuidado));
+        fundo.type = Image.Type.Sliced;
+        // Ícone menor e centralizado, com folga em volta.
+        var icone = FigmaUI.Local(janela, "Imagem", 0.22f * w, 0.22f * h, 0.56f * w, 0.56f * h);
+        var img = FigmaUI.Imagem(icone, Itens.Icone(itemId));
+        if (img != null) img.preserveAspect = true;
+    }
+
+    /// <summary>Cor do fundo do ícone pelo tipo de item.</summary>
+    public static Color CorDaCategoria(CategoriaItem c)
+    {
+        switch (c)
+        {
+            case CategoriaItem.Cura: return new Color(0.93f, 0.42f, 0.48f);    // vermelho-rosado
+            case CategoriaItem.Comida: return new Color(0.98f, 0.7f, 0.3f);    // laranja
+            case CategoriaItem.Batalha: return new Color(0.36f, 0.6f, 0.95f);  // azul
+            case CategoriaItem.Chip: return new Color(0.65f, 0.45f, 0.92f);    // roxo (treino)
+            default: return new Color(0.32f, 0.78f, 0.62f);                    // verde-água (cuidado)
+        }
     }
 
     /// <summary>Uma linha da Bag, no desenho do Figma: ícone com cantos, quantidade, nome e descrição.</summary>
@@ -91,7 +110,8 @@ public class TelaBag : TelaFigma
 
         var nome = FigmaUI.Texto(rt, def.Nome, 40f, FigmaUI.Peso.Negrito, TextAlignmentOptions.TopLeft, false);
         Reposicionar(nome.rectTransform, 348f, 0f, 520f, 50f);
-        var desc = FigmaUI.Texto(rt, def.Descricao, 36f, FigmaUI.Peso.Normal, TextAlignmentOptions.TopLeft, false);
+        var ativo = def.Categoria == CategoriaItem.Batalha && PerfilJogador.Atual.itensProximaBatalha.Contains(def.Id);
+        var desc = FigmaUI.Texto(rt, ativo ? def.Descricao + " (active)" : def.Descricao, 36f, FigmaUI.Peso.Normal, TextAlignmentOptions.TopLeft, false);
         desc.textWrappingMode = TextWrappingModes.Normal;
         Reposicionar(desc.rectTransform, 348f, 59f, 480f, 110f);
 
@@ -122,13 +142,14 @@ public class TelaBag : TelaFigma
     {
         var p = PerfilJogador.Atual;
         if (p.Quantidade(def.Id) <= 0) return;
+        Itens.Motivo = null;
         var msg = def.Usar(p);
         if (msg == null)
         {
-            AvisoNaTela.Mostrar(def.Id == Itens.Bandage ? "A Bandage is already active for your next battle." : $"You can't use {def.Nome} right now.");
+            AvisoNaTela.Mostrar(Itens.Motivo ?? $"You can't use {def.Nome} right now.");
             return;
         }
-        p.GastarItem(def.Id);
+        if (def.Categoria != CategoriaItem.Comida) p.GastarItem(def.Id); // a comida já é gasta ao comer
         p.Salvar();
         AvisoNaTela.Mostrar(msg);
     }

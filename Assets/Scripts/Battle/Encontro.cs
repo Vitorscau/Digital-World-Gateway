@@ -28,6 +28,51 @@ public class Encontro
 
     public static void Limpar() => Atual = null;
 
+    /// <summary>Raid: o chefe (null numa batalha comum).</summary>
+    public InfoRaid Raid;
+    /// <summary>Raid: vida do chefe nesta luta (o que restava da vida compartilhada).</summary>
+    public int RaidHp;
+
+    /// <summary>PvP: o parceiro do outro Tamer (null numa batalha comum).</summary>
+    public OponentePvp Pvp;
+
+    /// <summary>Batalha PvP contra o parceiro de outro Tamer (arena 3D, com tempo limite).</summary>
+    public static void IniciarPvp(OponentePvp oponente)
+    {
+        var perfil = PerfilJogador.Atual;
+        Atual = new Encontro
+        {
+            Parceiro = perfil.Parceiro,
+            FichaParceiro = perfil.Parceiro.Ficha,
+            FichaInimigo = oponente.Digimon.Ficha,
+            EspecieInimigo = oponente.Digimon.especie,
+            NivelInimigo = oponente.Digimon.nivel,
+            Habitat = HabitatDigimon.Urbano,
+            Pvp = oponente,
+        };
+        TelaCarregamento.Ir(Cenas.Batalha);
+    }
+
+    /// <summary>Batalha de raid contra o chefe (sempre na arena 3D, com tempo limite).</summary>
+    public static void IniciarRaid(InfoRaid raid, int hpRestante)
+    {
+        var perfil = PerfilJogador.Atual;
+        perfil.batalhas++;
+        Digidex.Registrar(perfil, raid.Especie, false);
+        Atual = new Encontro
+        {
+            Parceiro = perfil.Parceiro,
+            FichaParceiro = perfil.Parceiro.Ficha,
+            FichaInimigo = raid.Ficha,
+            EspecieInimigo = raid.Especie,
+            NivelInimigo = Raids.NivelChefe(raid.Estrelas),
+            Habitat = HabitatDigimon.Urbano,
+            Raid = raid,
+            RaidHp = hpRestante,
+        };
+        TelaCarregamento.Ir(Cenas.Batalha);
+    }
+
     /// <summary>Começa uma batalha contra um Digimon selvagem do mapa.</summary>
     public static bool Iniciar(WildDigimon selvagem, DigimonBase fichaInimigo, GameObject modelo)
     {
@@ -44,6 +89,17 @@ public class Encontro
             AvisoNaTela.Mostrar($"{selvagem.Especie} has no battle data yet.");
             return false;
         }
+        // Sem HP (perdeu a última luta): só volta a lutar depois de curar (itens da Bag ou o tempo).
+        CuidadoDigimon.Atualizar(parceiro);
+        if (parceiro.vida <= 0.001f)
+        {
+            AvisoNaTela.Mostrar($"{fichaParceiro.Name.Trim()} has no HP left! Heal it with a Recovery item from the Bag.");
+            return false;
+        }
+
+        var perfilAtual = PerfilJogador.Atual;
+        perfilAtual.batalhas++;
+        Digidex.Registrar(perfilAtual, fichaInimigo.name, false); // Digidex: encontrou esta espécie
 
         Atual = new Encontro
         {
@@ -56,7 +112,8 @@ public class Encontro
             ModeloInimigo = modelo
         };
 
-        TelaCarregamento.Ir(UsarAR ? Cenas.BatalhaAR : Cenas.Batalha);
+        // Bipe, círculo magenta embaixo do Digimon, zoom da câmera até ele, tela preta e a cena de combate.
+        TransicaoEncontro.Iniciar(selvagem.transform, UsarAR ? Cenas.BatalhaAR : Cenas.Batalha);
         return true;
     }
 

@@ -36,12 +36,7 @@ public class CenaDigitama : MonoBehaviour
     private bool _sorteando;
 
     // Paleta do mapa (tema "Original" do MapaLivre).
-    private static readonly Color CorCeu = Hex("#3D6878");
-    private static readonly Color CorChao = Hex("#78F898");
-    private static readonly Color CorParque = Hex("#08A888");
-    private static readonly Color CorRua = Hex("#58A090");
     private static readonly Color CorBorda = Hex("#F0F8C0");
-    private static readonly Color CorPredio = Hex("#D8D0F8");
 
     private static Color Hex(string h) => ColorUtility.TryParseHtmlString(h, out var c) ? c : Color.magenta;
 
@@ -59,6 +54,36 @@ public class CenaDigitama : MonoBehaviour
         MontarMundo();
         MontarUI();
         Selecionar(0, true);
+        // Jogo novo: o Jijimon se apresenta, pede o nome do Tamer e explica o jogo antes da escolha do ovo.
+        if (!PerfilJogador.Atual.introducaoFeita) StartCoroutine(Introducao());
+    }
+
+    // ------------------------------------------------------------ Introdução (Jijimon)
+
+    private bool _introducao;
+
+    /// <summary>
+    /// Jogo novo: o Jijimon aparece grande na frente (diálogo), se apresenta, pede o nome do Tamer e explica o jogo,
+    /// com os Digitamas ao fundo. Depois a interface da escolha aparece.
+    /// </summary>
+    private IEnumerator Introducao()
+    {
+        _introducao = true;
+        var canvasUI = _raiz.parent.gameObject;
+        canvasUI.SetActive(false);
+
+        var perfil = PerfilJogador.Atual;
+        var falas = Dialogo.Carregar("introducao");
+        var dialogo = Dialogo.Criar("Jijimon", CatalogoDigimon.Buscar("Jijimon"));
+        yield return dialogo.RodarFalas(falas);
+        // O arquivo de falas sem "@nome": pede o nome mesmo assim.
+        if (!falas.Exists(f => f.PedirNome)) yield return dialogo.PedirNome(perfil.nome, n => { perfil.nome = n; perfil.Salvar(); });
+        dialogo.Fechar();
+        perfil.introducaoFeita = true;
+        perfil.Salvar();
+
+        canvasUI.SetActive(true);
+        _introducao = false;
     }
 
     // ------------------------------------------------------------ Mundo 3D
@@ -71,43 +96,13 @@ public class CenaDigitama : MonoBehaviour
             _cam = new GameObject("Main Camera").AddComponent<Camera>();
             _cam.tag = "MainCamera";
         }
-        _cam.clearFlags = CameraClearFlags.SolidColor;
-        _cam.backgroundColor = CorCeu;
+        if (_cam.GetComponent<AudioListener>() == null) _cam.gameObject.AddComponent<AudioListener>();
         _cam.fieldOfView = 40f;
         _cam.transform.position = new Vector3(0f, 2.1f, -5.2f);
         _cam.transform.LookAt(new Vector3(0f, 0.15f, 0.9f));
-        FundoDegrade();
-
-        if (FindFirstObjectByType<Light>() == null)
-        {
-            var sol = new GameObject("Luz").AddComponent<Light>();
-            sol.type = LightType.Directional;
-            sol.intensity = 1.0f;
-            sol.color = new Color(0.9f, 0.95f, 1f);
-            sol.transform.rotation = Quaternion.Euler(45f, -30f, 0f);
-        }
-        RenderSettings.ambientLight = new Color(0.6f, 0.66f, 0.7f);
-        // Névoa na cor do céu do mapa: o chão some suavemente no horizonte.
-        RenderSettings.fog = true;
-        RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogColor = CorCeu;
-        RenderSettings.fogStartDistance = 6f;
-        RenderSettings.fogEndDistance = 16f;
-
-        // Chão: o mesmo material do chão do mapa (verde com circuito).
-        var chao = GameObject.CreatePrimitive(PrimitiveType.Plane);
-        chao.name = "Chao";
-        Destroy(chao.GetComponent<Collider>());
-        chao.transform.position = new Vector3(0, 0f, RaioCarrossel);
-        chao.transform.localScale = Vector3.one * 4f;
-        chao.GetComponent<Renderer>().material = MaterialChaoDoMapa();
-
-        // Rotatória como as do mapa: rua verde-petróleo com bordas creme e um parque no meio.
-        var centro = new Vector3(0f, 0f, RaioCarrossel);
-        Disco("Borda", centro, RaioCarrossel + 0.75f, 0f, 0.004f, CorBorda);
-        Disco("Rua", centro, RaioCarrossel + 0.65f, RaioCarrossel - 0.65f, 0.008f, CorRua);
-        Disco("BordaParque", centro, RaioCarrossel - 0.55f, 0f, 0.006f, CorBorda);
-        Disco("Parque", centro, RaioCarrossel - 0.65f, 0f, 0.01f, CorParque);
+        // Céu, névoa e chão no visual do mapa, com a rotatória em volta do carrossel.
+        CenarioDigital.Ambiente(_cam);
+        CenarioDigital.Chao(new Vector3(0f, 0f, RaioCarrossel), RaioCarrossel);
 
         // Luz de destaque no ovo da frente e um anel de luz girando no chão embaixo dele.
         var foco = new GameObject("Foco").AddComponent<Light>();
@@ -128,154 +123,22 @@ public class CenaDigitama : MonoBehaviour
         _anelLuz = anel.transform;
 
         // Dados flutuando (partículas subindo devagar).
-        Particulas();
+        CenarioDigital.Particulas(new Vector3(0f, 0f, RaioCarrossel));
 
         _carrossel = new GameObject("Carrossel").transform;
         _carrossel.position = new Vector3(0, 0, RaioCarrossel);
         var n = Digitamas.Todos.Length;
-        var malhaNinho = Ninho();
-        var matNinho = Material(new Color(0.55f, 0.38f, 0.2f));
         for (var i = 0; i < n; i++)
         {
             var apoio = new GameObject("Apoio_" + i).transform;
             apoio.SetParent(_carrossel, false);
-            var ang = i * 360f / n;
+            var ang = -i * 360f / n; // o próximo ovo fica à direita (o ">" e o arraste para a esquerda trazem ele)
             apoio.localPosition = Quaternion.Euler(0, ang, 0) * new Vector3(0, 0, -RaioCarrossel);
-            // Ninho em anel; o ovo fica apoiado dentro dele.
-            var ninho = new GameObject("Ninho");
-            ninho.transform.SetParent(apoio, false);
-            ninho.AddComponent<MeshFilter>().sharedMesh = malhaNinho;
-            ninho.AddComponent<MeshRenderer>().sharedMaterial = matNinho;
             var ovo = Digitamas.Criar(Digitamas.Todos[i], apoio);
             ovo.transform.localScale = Vector3.one * 0.55f;
-            ovo.transform.localPosition = Vector3.up * 0.04f;
+            ovo.transform.localPosition = Vector3.zero;
             _ovos.Add(ovo.transform);
         }
-    }
-
-    /// <summary>Fundo em degradê na cor do céu do mapa (mais escuro no alto) atrás de tudo.</summary>
-    private void FundoDegrade()
-    {
-        var go = new GameObject("Fundo", typeof(Canvas));
-        var c = go.GetComponent<Canvas>();
-        c.renderMode = RenderMode.ScreenSpaceCamera;
-        c.worldCamera = _cam;
-        c.planeDistance = _cam.farClipPlane * 0.95f;
-        c.sortingOrder = -100;
-        var img = new GameObject("Degrade", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
-        img.transform.SetParent(go.transform, false);
-        FigmaUI.Esticar(img.rectTransform);
-        var t = new Texture2D(1, 64, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-        for (var y = 0; y < 64; y++)
-            t.SetPixel(0, y, Color.Lerp(CorCeu, new Color(CorCeu.r * 0.55f, CorCeu.g * 0.55f, CorCeu.b * 0.55f), Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(56f, 63f, y))));
-        t.Apply();
-        img.texture = t;
-        img.raycastTarget = false;
-    }
-
-    /// <summary>Cópia do material do chão do mapa, com o circuito num tamanho que aparece bem de perto.</summary>
-    private static Material MaterialChaoDoMapa()
-    {
-        var tema = Resources.Load<Niantic.Lightship.Maps.MapaLivreTheme>("MapaLivre/TemaOriginal");
-        if (tema == null || tema.Ground == null) return Material(CorChao);
-        var m = new Material(tema.Ground);
-        var escala = new Vector2(4f, 4f); // circuito 50% maior (antes 6 repetições)
-        if (m.HasProperty("_BaseMap")) m.SetTextureScale("_BaseMap", escala);
-        m.mainTextureScale = escala;
-        return m;
-    }
-
-    /// <summary>Disco (ou anel, se raioDentro > 0) achatado no chão.</summary>
-    private static void Disco(string nome, Vector3 centro, float raioFora, float raioDentro, float altura, Color cor)
-    {
-        const int lados = 96;
-        var verts = new List<Vector3>();
-        var tris = new List<int>();
-        for (var i = 0; i <= lados; i++)
-        {
-            var a = i / (float)lados * Mathf.PI * 2f;
-            var d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
-            verts.Add(d * raioDentro);
-            verts.Add(d * raioFora);
-        }
-        for (var i = 0; i < lados; i++)
-        {
-            var p = i * 2;
-            tris.Add(p); tris.Add(p + 3); tris.Add(p + 1);
-            tris.Add(p); tris.Add(p + 2); tris.Add(p + 3);
-        }
-        var m = new Mesh { name = nome };
-        m.SetVertices(verts);
-        m.SetTriangles(tris, 0);
-        m.RecalculateNormals();
-        var go = new GameObject(nome);
-        go.transform.position = centro + Vector3.up * altura;
-        go.AddComponent<MeshFilter>().sharedMesh = m;
-        go.AddComponent<MeshRenderer>().sharedMaterial = Material(cor);
-    }
-
-    /// <summary>Ninho em forma de anel (toro), com a parte de cima mais grossa, como palha trançada.</summary>
-    private static Mesh Ninho()
-    {
-        const int voltas = 32, gomos = 12;
-        const float raio = 0.36f, grossura = 0.07f;
-        var verts = new List<Vector3>();
-        var tris = new List<int>();
-        for (var i = 0; i <= voltas; i++)
-        {
-            var a = i / (float)voltas * Mathf.PI * 2f;
-            var centro = new Vector3(Mathf.Cos(a) * raio, grossura, Mathf.Sin(a) * raio);
-            var fora = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
-            for (var j = 0; j <= gomos; j++)
-            {
-                var b = j / (float)gomos * Mathf.PI * 2f;
-                // Um pouco irregular, como galhos.
-                var g = grossura * (1f + 0.12f * Mathf.Sin(a * 9f + b * 3f));
-                verts.Add(centro + fora * Mathf.Cos(b) * g + Vector3.up * Mathf.Sin(b) * g);
-            }
-        }
-        for (var i = 0; i < voltas; i++)
-        for (var j = 0; j < gomos; j++)
-        {
-            var p = i * (gomos + 1) + j;
-            var q = p + gomos + 1;
-            tris.Add(p); tris.Add(p + 1); tris.Add(q);
-            tris.Add(p + 1); tris.Add(q + 1); tris.Add(q);
-        }
-        var m = new Mesh { name = "Ninho" };
-        m.SetVertices(verts);
-        m.SetTriangles(tris, 0);
-        m.RecalculateNormals();
-        m.RecalculateBounds();
-        return m;
-    }
-
-    /// <summary>Pontinhos de luz subindo devagar (dados do Digital World).</summary>
-    private void Particulas()
-    {
-        var go = new GameObject("Dados");
-        go.transform.position = new Vector3(0f, 0f, RaioCarrossel);
-        var ps = go.AddComponent<ParticleSystem>();
-        var main = ps.main;
-        main.startLifetime = 6f;
-        main.startSpeed = 0.25f;
-        main.startSize = new ParticleSystem.MinMaxCurve(0.04f, 0.1f);
-        main.startColor = new ParticleSystem.MinMaxGradient(new Color(CorBorda.r, CorBorda.g, CorBorda.b, 0.85f), new Color(CorPredio.r, CorPredio.g, CorPredio.b, 0.85f));
-        main.maxParticles = 120;
-        main.simulationSpace = ParticleSystemSimulationSpace.World;
-        var emissao = ps.emission;
-        emissao.rateOverTime = 14f;
-        var forma = ps.shape;
-        forma.shapeType = ParticleSystemShapeType.Circle;
-        forma.radius = 5f;
-        forma.rotation = new Vector3(-90f, 0f, 0f);
-        var cor = ps.colorOverLifetime;
-        cor.enabled = true;
-        var g = new Gradient();
-        g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.2f), new GradientAlphaKey(0f, 1f) });
-        cor.color = g;
-        go.GetComponent<ParticleSystemRenderer>().material = Formas.MaterialSemLuz(Color.white, Formas.Brilho().texture, true);
     }
 
     private static Material Material(Color cor)
@@ -311,7 +174,7 @@ public class CenaDigitama : MonoBehaviour
                 _ovos[i].localRotation = Quaternion.Euler(0, Time.time * 20f + i * 70f, balanco);
             }
         }
-        if (!_chocando && !_sorteando) Toques();
+        if (!_chocando && !_sorteando && !_introducao) Toques();
     }
 
     private Vector2 _inicioArraste;
@@ -343,12 +206,25 @@ public class CenaDigitama : MonoBehaviour
         var n = Digitamas.Todos.Length;
         _atual = (i % n + n) % n;
         // Ângulo que traz o ovo para a frente (ângulo contínuo, sem dar a volta inteira).
-        var alvo = -_atual * 360f / n;
+        var alvo = _atual * 360f / n;
         _anguloAlvo = _angulo + Mathf.DeltaAngle(_angulo, alvo);
         if (imediato) _angulo = _anguloAlvo;
-        _descricao.text = NomeDoFresh(Digitamas.Todos[_atual].Fresh);
+        var especie = Digitamas.Todos[_atual].Fresh;
+        _descricao.text = NomeDoFresh(especie);
         if (_contador != null) _contador.text = $"Digitama {_atual + 1} of {n}";
+        // Retrato do bebê (sprite de pixel ou, sem ele, o retrato 3D), elemento e para quem digivolve.
+        var ficha = CatalogoDigimon.Buscar(especie);
+        if (_spriteOvo != null)
+        {
+            var temSprite = ficha != null && SpritesDigimon.Mostrar(_spriteOvo, ficha);
+            _spriteOvo.gameObject.SetActive(temSprite);
+            _fotoOvo.texture = !temSprite && ficha != null ? RetratoDigimon.Obter(ficha, 256) : null;
+            _fotoOvo.enabled = _fotoOvo.texture != null;
+        }
     }
+
+    private Image _spriteOvo;
+    private RawImage _fotoOvo;
 
     private static string NomeDoFresh(string especie)
     {
@@ -368,16 +244,25 @@ public class CenaDigitama : MonoBehaviour
         _controles = new GameObject("Controles", typeof(RectTransform));
         _controles.transform.SetParent(_raiz, false);
         FigmaUI.Esticar((RectTransform)_controles.transform);
-        // Painel de vidro com o nome do Digimon do ovo, o contador e as setas.
+        // Painel de vidro com a sprite do Digimon do ovo, o nome, o contador e as setas.
         var vidro = FigmaUI.CaixaVidro(_controles.transform, 50f, 1430f, 929f, 330f);
         // Fundo escuro (azul-petróleo do céu do mapa) para o texto aparecer sobre o chão verde.
-        var fundoPainel = FigmaUI.Imagem(FigmaUI.Ret(_controles.transform, "FundoPainel", 50f, 1430f, 929f, 330f), FigmaUI.Arredondado(), new Color(CorCeu.r * 0.55f, CorCeu.g * 0.55f, CorCeu.b * 0.55f, 0.85f));
+        var corFundo = CenarioDigital.CorCeu * 0.55f;
+        corFundo.a = 0.85f;
+        var fundoPainel = FigmaUI.Imagem(FigmaUI.Ret(_controles.transform, "FundoPainel", 50f, 1430f, 929f, 330f), FigmaUI.Arredondado(), corFundo);
         fundoPainel.type = Image.Type.Sliced;
         fundoPainel.raycastTarget = false;
         vidro.SetAsLastSibling();
-        _contador = FigmaUI.TextoEm(_controles.transform, 50f, 1455f, 929f, 50f, "", 34f, FigmaUI.Peso.Normal);
+        _contador = FigmaUI.TextoEm(_controles.transform, 50f, 1450f, 929f, 46f, "", 32f, FigmaUI.Peso.Normal);
         _contador.color = new Color(1f, 1f, 1f, 0.8f);
-        _descricao = FigmaUI.TextoEm(_controles.transform, 300f, 1530f, 429f, 160f, "", 58f, FigmaUI.Peso.Negrito);
+        // Sprite do bebê (ou, sem sprite, o retrato 3D) em cima do nome.
+        var retrato = FigmaUI.Ret(_controles.transform, "Retrato", (FigmaUI.Largura - 130f) / 2f, 1495f, 130f, 130f);
+        _spriteOvo = FigmaUI.Imagem(retrato, null);
+        _spriteOvo.preserveAspect = true;
+        _spriteOvo.raycastTarget = false;
+        _fotoOvo = FigmaUI.Ret(_controles.transform, "Foto", (FigmaUI.Largura - 130f) / 2f, 1495f, 130f, 130f).gameObject.AddComponent<RawImage>();
+        _fotoOvo.raycastTarget = false;
+        _descricao = FigmaUI.TextoEm(_controles.transform, 300f, 1625f, 429f, 110f, "", 58f, FigmaUI.Peso.Negrito);
         _descricao.textWrappingMode = TextWrappingModes.NoWrap;
         _descricao.enableAutoSizing = true;
         _descricao.fontSizeMin = 30f;
@@ -391,7 +276,7 @@ public class CenaDigitama : MonoBehaviour
         _confirmacao = new GameObject("Confirmacao", typeof(RectTransform));
         _confirmacao.transform.SetParent(_raiz, false);
         FigmaUI.Esticar((RectTransform)_confirmacao.transform);
-        var fundoConfirmacao = FigmaUI.Imagem(FigmaUI.Ret(_confirmacao.transform, "FundoPainel", 50f, 1430f, 929f, 420f), FigmaUI.Arredondado(), new Color(CorCeu.r * 0.55f, CorCeu.g * 0.55f, CorCeu.b * 0.55f, 0.85f));
+        var fundoConfirmacao = FigmaUI.Imagem(FigmaUI.Ret(_confirmacao.transform, "FundoPainel", 50f, 1430f, 929f, 420f), FigmaUI.Arredondado(), corFundo);
         fundoConfirmacao.type = Image.Type.Sliced;
         fundoConfirmacao.raycastTarget = false;
         _textoConfirmacao = FigmaUI.TextoEm(_confirmacao.transform, 60f, 1460f, 909f, 180f, "", 52f, FigmaUI.Peso.Negrito);

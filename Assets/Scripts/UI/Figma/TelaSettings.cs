@@ -7,7 +7,7 @@ using UnityEngine;
 /// </summary>
 public class TelaSettings : TelaFigma
 {
-    private TMP_Text _rotuloSom, _rotuloAR, _rotuloReset;
+    private TMP_Text _rotuloSom, _rotuloAR, _rotuloARCuidado, _rotuloNotificacoes, _rotuloConta, _rotuloReset, _textoSave;
     private bool _confirmarReset;
 
     /// <summary>Aplica o volume salvo (chamado ao abrir o mapa).</summary>
@@ -33,9 +33,14 @@ public class TelaSettings : TelaFigma
 
         _rotuloSom = BotaoComRotulo(560f, AlternarSom);
         _rotuloAR = BotaoComRotulo(740f, AlternarAR);
-        _rotuloReset = BotaoComRotulo(920f, Resetar);
-        FigmaUI.TextoEm(Raiz, 87f, 1080f, 855f, 120f, "Progress is saved on this device.", 32f, FigmaUI.Peso.Normal)
-            .color = new Color(1, 1, 1, 0.75f);
+        _rotuloARCuidado = BotaoComRotulo(920f, AlternarARCuidado);
+        _rotuloNotificacoes = BotaoComRotulo(1100f, AlternarNotificacoes);
+        _rotuloConta = BotaoComRotulo(1280f, AlternarConta);
+        _rotuloReset = BotaoComRotulo(1460f, Resetar);
+        _textoSave = FigmaUI.TextoEm(Raiz, 87f, 1620f, 855f, 160f, "", 32f, FigmaUI.Peso.Normal);
+        _textoSave.color = new Color(1, 1, 1, 0.75f);
+        ContaJogador.Mudou += AtualizarRotulos;
+        ContaJogador.Instancia.StartCoroutine(ContaJogador.Instancia.Iniciar());
 
         FigmaUI.BotaoBack(Raiz, (FigmaUI.Largura - 395f) / 2f, 2061.5f, Fechar);
         AtualizarRotulos();
@@ -48,7 +53,20 @@ public class TelaSettings : TelaFigma
     {
         _rotuloSom.text = PerfilJogador.Atual.somLigado ? "Sound: On" : "Sound: Off";
         _rotuloAR.text = PerfilJogador.Atual.batalhaAR ? "AR Battles: On" : "AR Battles: Off";
+        _rotuloARCuidado.text = PerfilJogador.Atual.cuidadoAR ? "AR Care: On" : "AR Care: Off";
+        _rotuloNotificacoes.text = PerfilJogador.Atual.notificacoes ? "Notifications: On" : "Notifications: Off";
         _rotuloReset.text = _confirmarReset ? "Are you sure? Tap again to erase everything" : "Reset progress";
+        var conectado = ContaJogador.Estado == ContaJogador.Situacao.Conectado;
+        _rotuloConta.text = ContaJogador.Estado switch
+        {
+            ContaJogador.Situacao.Conectado => "Sign out (" + (string.IsNullOrEmpty(ContaJogador.Email) ? ContaJogador.Nome : ContaJogador.Email) + ")",
+            ContaJogador.Situacao.Entrando => "Signing in...",
+            ContaJogador.Situacao.Iniciando => "Account: loading...",
+            ContaJogador.Situacao.Indisponivel => "Account: unavailable",
+            _ => "Sign in with Google",
+        };
+        _textoSave.text = conectado ? (string.IsNullOrEmpty(ContaJogador.StatusNuvem) ? "Progress is saved on this device and in the cloud." : ContaJogador.StatusNuvem) :
+            string.IsNullOrEmpty(ContaJogador.UltimoErro) ? "Progress is saved on this device." : ContaJogador.UltimoErro;
     }
 
     private void AlternarSom()
@@ -67,6 +85,41 @@ public class TelaSettings : TelaFigma
         p.batalhaAR = !p.batalhaAR;
         p.Salvar();
         AtualizarRotulos();
+    }
+
+    /// <summary>Área de cuidado em AR (câmera do celular) ou no cenário 3D comum.</summary>
+    private void AlternarARCuidado()
+    {
+        var p = PerfilJogador.Atual;
+        p.cuidadoAR = !p.cuidadoAR;
+        p.Salvar();
+        AtualizarRotulos();
+    }
+
+    /// <summary>Avisos no celular quando o parceiro precisa de cuidado (fome, sujeira, ferimento...).</summary>
+    private void AlternarNotificacoes()
+    {
+        var p = PerfilJogador.Atual;
+        p.notificacoes = !p.notificacoes;
+        p.Salvar();
+        if (p.notificacoes) NotificacoesCuidado.AoLigar();
+        AtualizarRotulos();
+    }
+
+    private void OnDestroy() => ContaJogador.Mudou -= AtualizarRotulos;
+
+    /// <summary>Entra com a conta Google (se o save da nuvem for mais novo, recarrega o jogo com ele) ou sai.</summary>
+    private void AlternarConta()
+    {
+        if (ContaJogador.Estado == ContaJogador.Situacao.Conectado) { ContaJogador.Instancia.Sair(); return; }
+        if (ContaJogador.Estado != ContaJogador.Situacao.Desconectado) return;
+        ContaJogador.Instancia.EntrarComGoogle(entrou =>
+        {
+            if (!entrou || !ContaJogador.SaveTrocado) return;
+            ContaJogador.SaveTrocado = false;
+            if (this != null) Fechar();
+            TelaCarregamento.Ir(Cenas.Inicio);
+        });
     }
 
     private void Resetar()

@@ -119,8 +119,8 @@ public static class Formas
     /// <summary>Material sem luz (cor ou textura), que funciona no URP e fora dele.</summary>
     public static Material MaterialSemLuz(Color cor, Texture tex = null, bool transparente = false)
     {
-        var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Transparent") ?? Shader.Find("Sprites/Default");
-        var m = new Material(shader);
+        // Cópia do modelo salvo (as variações de shader dele vão no build do celular).
+        var m = MateriaisBuild.Copia(transparente ? "SemLuzTransparente" : "SemLuz", () => CriarSemLuz(transparente));
         if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", cor);
         m.color = cor;
         if (tex != null)
@@ -128,6 +128,14 @@ public static class Formas
             if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
             m.mainTexture = tex;
         }
+        return m;
+    }
+
+    /// <summary>Monta o material sem luz do zero (usado para gerar o modelo salvo no editor).</summary>
+    public static Material CriarSemLuz(bool transparente)
+    {
+        var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Transparent") ?? Shader.Find("Sprites/Default");
+        var m = new Material(shader);
         if (transparente && m.HasProperty("_Surface"))
         {
             // URP Unlit em modo transparente.

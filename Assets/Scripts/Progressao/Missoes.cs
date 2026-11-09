@@ -89,6 +89,8 @@ public static class Missoes
 
     private static RecompensaItem[] Meat(int n = 1) => new[] { new RecompensaItem(Itens.Meat, n) };
     private static RecompensaItem[] Bandage(int n = 1) => new[] { new RecompensaItem(Itens.Bandage, n) };
+    /// <summary>Recompensa com vários itens (ex.: Meat + Rest Pillow). Itens de energia são raros fora das missões.</summary>
+    private static RecompensaItem[] Com(params (string id, int n)[] itens) => System.Array.ConvertAll(itens, i => new RecompensaItem(i.id, i.n));
 
     // ------------------------------------------------------------ Diárias
 
@@ -99,15 +101,15 @@ public static class Missoes
         new DefinicaoMissao { Id = "capturar2", Titulo = "Digi Convert 2 Digimon", Tipo = TipoMissao.CapturarDigimons, Meta = 2, RecompensaXp = 150, RecompensaBits = 50 },
         new DefinicaoMissao { Id = "agua", Titulo = "Find a Digimon near water", Tipo = TipoMissao.EncontrarNoHabitat, Habitat = HabitatDigimon.Agua, Meta = 1, RecompensaXp = 200, RecompensaBits = 60 },
         new DefinicaoMissao { Id = "parque", Titulo = "Find 2 Digimon in parks", Tipo = TipoMissao.EncontrarNoHabitat, Habitat = HabitatDigimon.Parque, Meta = 2, RecompensaXp = 150, RecompensaBits = 50 },
-        new DefinicaoMissao { Id = "andar1k", Titulo = "Walk 1 km", Tipo = TipoMissao.AndarMetros, Meta = 1000, RecompensaXp = 200, RecompensaBits = 60, RecompensaItens = Meat() },
-        new DefinicaoMissao { Id = "andar3k", Titulo = "Walk 3 km", Tipo = TipoMissao.AndarMetros, Meta = 3000, RecompensaXp = 400, RecompensaBits = 120, RecompensaItens = Meat(2) },
+        new DefinicaoMissao { Id = "andar1k", Titulo = "Walk 1 km", Tipo = TipoMissao.AndarMetros, Meta = 1000, RecompensaXp = 200, RecompensaBits = 60, RecompensaItens = Com((Itens.Meat, 1), ("digimushroom", 1)) },
+        new DefinicaoMissao { Id = "andar3k", Titulo = "Walk 3 km", Tipo = TipoMissao.AndarMetros, Meta = 3000, RecompensaXp = 400, RecompensaBits = 120, RecompensaItens = Com((Itens.Meat, 2), ("rest_pillow", 1)) },
         new DefinicaoMissao { Id = "fogo", Titulo = "Delete a Fire Digimon", Tipo = TipoMissao.VencerAtributo, Atributo = DigimonAttribute.Fire, Meta = 1, RecompensaXp = 150, RecompensaBits = 50 },
         new DefinicaoMissao { Id = "planta", Titulo = "Delete a Plant Digimon", Tipo = TipoMissao.VencerAtributo, Atributo = DigimonAttribute.Plant, Meta = 1, RecompensaXp = 150, RecompensaBits = 50 },
         new DefinicaoMissao { Id = "virus", Titulo = "Delete a Virus type Digimon", Tipo = TipoMissao.VencerTipo, TipoDigimon = DigimonType.Virus, Meta = 1, RecompensaXp = 150, RecompensaBits = 50 },
         new DefinicaoMissao { Id = "dados3", Titulo = "Decode 3 Encrypted Data", Tipo = TipoMissao.DecifrarDados, Meta = 3, RecompensaXp = 150, RecompensaBits = 50 },
-        new DefinicaoMissao { Id = "dados10", Titulo = "Decode 10 Encrypted Data", Tipo = TipoMissao.DecifrarDados, Meta = 10, RecompensaXp = 400, RecompensaBits = 120 },
+        new DefinicaoMissao { Id = "dados10", Titulo = "Decode 10 Encrypted Data", Tipo = TipoMissao.DecifrarDados, Meta = 10, RecompensaXp = 400, RecompensaBits = 120, RecompensaItens = Com(("blue_apple", 2)) },
         new DefinicaoMissao { Id = "alimentar2", Titulo = "Feed your partner 2 times", Tipo = TipoMissao.AlimentarDigimon, Meta = 2, RecompensaXp = 100, RecompensaBits = 40, RecompensaItens = Meat() },
-        new DefinicaoMissao { Id = "treinar2", Titulo = "Train your partner 2 times", Tipo = TipoMissao.TreinarDigimon, Meta = 2, RecompensaXp = 150, RecompensaBits = 50, RecompensaItens = Meat() },
+        new DefinicaoMissao { Id = "treinar2", Titulo = "Train your partner 2 times", Tipo = TipoMissao.TreinarDigimon, Meta = 2, RecompensaXp = 150, RecompensaBits = 50, RecompensaItens = Com((Itens.Meat, 1), ("blue_apple", 1)) },
     };
 
     private const int MissoesPorDia = 3;
@@ -124,7 +126,7 @@ public static class Missoes
                 new DefinicaoMissao { Id = "h1_virus", Titulo = "Delete a Virus type Digimon", Tipo = TipoMissao.VencerTipo, TipoDigimon = DigimonType.Virus, Meta = 1, RecompensaXp = 100, RecompensaBits = 30, RecompensaItens = Meat() },
                 new DefinicaoMissao { Id = "h1_dados", Titulo = "Decode an Encrypted Data", Tipo = TipoMissao.DecifrarDados, Meta = 1, RecompensaXp = 100, RecompensaBits = 30 },
                 new DefinicaoMissao { Id = "h1_alimentar", Titulo = "Feed your partner", Tipo = TipoMissao.AlimentarDigimon, Meta = 1, RecompensaXp = 100, RecompensaBits = 30, RecompensaItens = Meat() },
-                new DefinicaoMissao { Id = "h1_andar", Titulo = "Walk 500 m with your partner", Tipo = TipoMissao.AndarMetros, Meta = 500, RecompensaXp = 200, RecompensaBits = 60, RecompensaItens = Bandage() },
+                new DefinicaoMissao { Id = "h1_andar", Titulo = "Walk 500 m with your partner", Tipo = TipoMissao.AndarMetros, Meta = 500, RecompensaXp = 200, RecompensaBits = 60, RecompensaItens = Com((Itens.Bandage, 1), ("digimushroom", 1)) },
             }
         },
         new CapituloHistoria
@@ -132,7 +134,7 @@ public static class Missoes
             Titulo = "Prologue 2: The Bond with your Partner",
             Passos = new[]
             {
-                new DefinicaoMissao { Id = "h2_treinar", Titulo = "Train your partner 2 times", Tipo = TipoMissao.TreinarDigimon, Meta = 2, RecompensaXp = 150, RecompensaBits = 40 },
+                new DefinicaoMissao { Id = "h2_treinar", Titulo = "Train your partner 2 times", Tipo = TipoMissao.TreinarDigimon, Meta = 2, RecompensaXp = 150, RecompensaBits = 40, RecompensaItens = Com(("rest_pillow", 1)) },
                 new DefinicaoMissao { Id = "h2_vencer", Titulo = "Delete 3 Digimon", Tipo = TipoMissao.VencerBatalhas, Meta = 3, RecompensaXp = 150, RecompensaBits = 40, RecompensaItens = Bandage() },
                 new DefinicaoMissao { Id = "h2_parque", Titulo = "Find a Digimon in a park", Tipo = TipoMissao.EncontrarNoHabitat, Habitat = HabitatDigimon.Parque, Meta = 1, RecompensaXp = 150, RecompensaBits = 40 },
                 new DefinicaoMissao { Id = "h2_scan", Titulo = "Digi Convert a Digimon", Tipo = TipoMissao.CapturarDigimons, Meta = 1, RecompensaXp = 300, RecompensaBits = 80, RecompensaItens = Meat(2) },
@@ -145,7 +147,7 @@ public static class Missoes
             {
                 new DefinicaoMissao { Id = "c1_fogo", Titulo = "Delete a Fire Digimon", Tipo = TipoMissao.VencerAtributo, Atributo = DigimonAttribute.Fire, Meta = 1, RecompensaXp = 200, RecompensaBits = 60 },
                 new DefinicaoMissao { Id = "c1_dados", Titulo = "Decode 5 Encrypted Data", Tipo = TipoMissao.DecifrarDados, Meta = 5, RecompensaXp = 250, RecompensaBits = 80, RecompensaItens = Meat() },
-                new DefinicaoMissao { Id = "c1_andar", Titulo = "Walk 2 km", Tipo = TipoMissao.AndarMetros, Meta = 2000, RecompensaXp = 300, RecompensaBits = 100, RecompensaItens = Bandage(2) },
+                new DefinicaoMissao { Id = "c1_andar", Titulo = "Walk 2 km", Tipo = TipoMissao.AndarMetros, Meta = 2000, RecompensaXp = 300, RecompensaBits = 100, RecompensaItens = Com((Itens.Bandage, 2), ("rest_pillow", 1)) },
                 new DefinicaoMissao { Id = "c1_digivolver", Titulo = "Digivolve your partner", Tipo = TipoMissao.Digivolver, Meta = 1, RecompensaXp = 500, RecompensaBits = 200, RecompensaItens = Meat(3) },
             }
         },
@@ -166,10 +168,49 @@ public static class Missoes
             {
                 new DefinicaoMissao { Id = "agumon", Titulo = "Digi Convert AGUMON", Tipo = TipoMissao.CapturarEspecie, Especie = "Agumon", Meta = 1, RecompensaXp = 100, RecompensaBits = 120, RecompensaItens = Meat() },
                 new DefinicaoMissao { Id = "vencer10", Titulo = "Delete 10 Digimon", Tipo = TipoMissao.VencerBatalhas, Meta = 10, RecompensaXp = 300, RecompensaBits = 150, RecompensaItens = Bandage(2) },
-                new DefinicaoMissao { Id = "andar5k", Titulo = "Walk 5 km", Tipo = TipoMissao.AndarMetros, Meta = 5000, RecompensaXp = 400, RecompensaBits = 200, RecompensaItens = Meat(3) },
+                new DefinicaoMissao { Id = "andar5k", Titulo = "Walk 5 km", Tipo = TipoMissao.AndarMetros, Meta = 5000, RecompensaXp = 400, RecompensaBits = 200, RecompensaItens = Com((Itens.Meat, 3), ("rest_pillow", 2)) },
             }
         },
     };
+
+    // ------------------------------------------------------------ Missões de personagens (dadas nos diálogos)
+
+    /// <summary>Missões que um personagem entrega num diálogo (comando "@missao id"). Ficam na aba Special até terminar.</summary>
+    public static readonly DefinicaoMissao[] BancoNpc =
+    {
+        new DefinicaoMissao { Id = "npc_dados1", Titulo = "Decode an Encrypted Data", Tipo = TipoMissao.DecifrarDados, Meta = 1, RecompensaXp = 100, RecompensaBits = 50, RecompensaItens = Com(("digilure", 1)) },
+        new DefinicaoMissao { Id = "npc_vencer1", Titulo = "Win your first battle", Tipo = TipoMissao.VencerBatalhas, Meta = 1, RecompensaXp = 150, RecompensaBits = 60, RecompensaItens = Bandage(2) },
+        new DefinicaoMissao { Id = "npc_alimentar1", Titulo = "Feed your partner", Tipo = TipoMissao.AlimentarDigimon, Meta = 1, RecompensaXp = 100, RecompensaBits = 40, RecompensaItens = Meat(2) },
+        new DefinicaoMissao { Id = "npc_treinar1", Titulo = "Train your partner", Tipo = TipoMissao.TreinarDigimon, Meta = 1, RecompensaXp = 120, RecompensaBits = 40, RecompensaItens = Com(("blue_apple", 1)) },
+        new DefinicaoMissao { Id = "npc_capturar1", Titulo = "Digi Convert a Digimon", Tipo = TipoMissao.CapturarDigimons, Meta = 1, RecompensaXp = 150, RecompensaBits = 60 },
+        new DefinicaoMissao { Id = "npc_lure", Titulo = "Delete 3 Digimon", Tipo = TipoMissao.VencerBatalhas, Meta = 3, RecompensaXp = 250, RecompensaBits = 100, RecompensaItens = Com(("digilure", 1)) },
+        new DefinicaoMissao { Id = "npc_andar", Titulo = "Walk 500 m", Tipo = TipoMissao.AndarMetros, Meta = 500, RecompensaXp = 150, RecompensaBits = 60, RecompensaItens = Meat(1) },
+    };
+
+    /// <summary>Dá a missão de personagem <paramref name="id"/> ao jogador (se ainda não tem). Retorna a definição.</summary>
+    public static DefinicaoMissao Atribuir(string id)
+    {
+        var def = Array.Find(BancoNpc, d => d.Id == id);
+        if (def == null) { Debug.LogWarning($"[Missoes] missão de personagem desconhecida: {id}"); return null; }
+        var perfil = PerfilJogador.Atual;
+        if (perfil.missoesNpc.Exists(p => p.id == id)) return def;
+        perfil.missoesNpc.Add(new ProgressoMissao { id = id });
+        perfil.Salvar();
+        return def;
+    }
+
+    /// <summary>Missões de personagens que o jogador recebeu (pendentes primeiro).</summary>
+    public static List<(DefinicaoMissao def, ProgressoMissao prog)> DePersonagens()
+    {
+        var lista = new List<(DefinicaoMissao, ProgressoMissao)>();
+        foreach (var p in PerfilJogador.Atual.missoesNpc)
+        {
+            var d = Array.Find(BancoNpc, b => b.Id == p.id);
+            if (d != null) lista.Add((d, p));
+        }
+        lista.Sort((a, b) => a.Item2.resgatada.CompareTo(b.Item2.resgatada));
+        return lista;
+    }
 
     // ------------------------------------------------------------ Consultas
 
@@ -268,6 +309,8 @@ public static class Missoes
     {
         var h = HistoriaAtual();
         if (h != null) { subtitulo = h.Capitulo.Titulo; return (h.Missao, h.Progresso); }
+        foreach (var (def, prog) in DePersonagens())
+            if (!prog.resgatada) { subtitulo = "Jijimon's request"; return (def, prog); }
         foreach (var (def, prog) in DeHoje())
             if (!prog.resgatada) { subtitulo = "Daily mission"; return (def, prog); }
         foreach (var e in EventosAtivos())
@@ -294,22 +337,30 @@ public static class Missoes
                      (d.Tipo == TipoMissao.VencerAtributo && inimigo != null && inimigo.Atribute == d.Atributo) ||
                      (d.Tipo == TipoMissao.VencerTipo && inimigo != null && inimigo.Type == d.TipoDigimon), 1);
 
-    public static void RegistrarCaptura(string especie = null) =>
+    public static void RegistrarCaptura(string especie = null)
+    {
+        PerfilJogador.Atual.capturas++;
         Avancar(d => d.Tipo == TipoMissao.CapturarDigimons ||
                      (d.Tipo == TipoMissao.CapturarEspecie && MesmaEspecie(especie, d.Especie)), 1);
+    }
 
     public static void RegistrarEncontro(HabitatDigimon habitat) =>
         Avancar(d => d.Tipo == TipoMissao.EncontrarNoHabitat && (d.Habitat & habitat) != 0, 1);
 
     public static void RegistrarDecifrar() => Avancar(d => d.Tipo == TipoMissao.DecifrarDados, 1);
 
-    public static void RegistrarCaminhada(int metros) => Avancar(d => d.Tipo == TipoMissao.AndarMetros, metros);
+    public static void RegistrarCaminhada(int metros)
+    {
+        Ovos.Andar(PerfilJogador.Atual, metros); // ovos nas incubadoras
+        Avancar(d => d.Tipo == TipoMissao.AndarMetros, metros);
+        if (PerfilJogador.Atual.ovos.Exists(o => !string.IsNullOrEmpty(o.incubadora))) PerfilJogador.Atual.Salvar();
+    }
 
-    public static void RegistrarAlimentar() => Avancar(d => d.Tipo == TipoMissao.AlimentarDigimon, 1);
+    public static void RegistrarAlimentar() { PerfilJogador.Atual.alimentacoes++; Avancar(d => d.Tipo == TipoMissao.AlimentarDigimon, 1); }
 
-    public static void RegistrarTreino() => Avancar(d => d.Tipo == TipoMissao.TreinarDigimon, 1);
+    public static void RegistrarTreino() { PerfilJogador.Atual.treinos++; Avancar(d => d.Tipo == TipoMissao.TreinarDigimon, 1); }
 
-    public static void RegistrarDigivolucao() => Avancar(d => d.Tipo == TipoMissao.Digivolver, 1);
+    public static void RegistrarDigivolucao() { PerfilJogador.Atual.digivolucoes++; Avancar(d => d.Tipo == TipoMissao.Digivolver, 1); }
 
     private static bool MesmaEspecie(string a, string b) =>
         !string.IsNullOrEmpty(a) && !string.IsNullOrEmpty(b) && CatalogoDigimon.Normalizar(a) == CatalogoDigimon.Normalizar(b);
@@ -321,6 +372,9 @@ public static class Missoes
         var mudou = false;
 
         foreach (var (def, prog) in DeHoje())
+            mudou |= Somar(def, prog, conta, quanto);
+
+        foreach (var (def, prog) in DePersonagens())
             mudou |= Somar(def, prog, conta, quanto);
 
         foreach (var e in EventosAtivos())
@@ -359,15 +413,17 @@ public static class Missoes
         prog.resgatada = true;
         var perfil = PerfilJogador.Atual;
         perfil.GanharXp(def.RecompensaXp);
-        var xpDigimon = def.RecompensaXp / 2; // o parceiro também ganha (linha "Acquired Digimon EXP" do popup)
-        PerfilJogador.GanharXp(perfil.Parceiro, xpDigimon);
+        // O parceiro não tem EXP (estilo Next Order): ganha amizade (linha "Partner Friendship" do popup).
+        var amizade = def.RecompensaXp >= 300 ? 2 : 1;
+        if (perfil.Parceiro != null) CuidadoDigimon.Amizade(perfil.Parceiro, amizade);
+        else amizade = 0;
         perfil.bits += def.RecompensaBits;
         foreach (var r in def.RecompensaItens) perfil.AdicionarItem(r.Item, r.Quantidade);
         AvisoNaTela.Mostrar($"Mission complete: {def.Titulo}!");
         // Popup com as recompensas (Figma "2444"): aparece no mapa assim que não houver outra tela aberta.
         TelaRecompensa.Enfileirar(new TelaRecompensa.Recompensa
         {
-            XpTamer = def.RecompensaXp, XpDigimon = xpDigimon, Bits = def.RecompensaBits, Itens = def.RecompensaItens
+            XpTamer = def.RecompensaXp, Amizade = amizade, Bits = def.RecompensaBits, Itens = def.RecompensaItens
         });
         Concluida?.Invoke(def);
     }

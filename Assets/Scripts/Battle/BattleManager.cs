@@ -54,6 +54,11 @@ public class BattleManager : MonoBehaviour
             });
         }
 
+        // Arena nova (chão desenhado e formas flutuando) no lugar dos anéis e do chão antigos. O ARBattleManager, que
+        // fazia isso, fica desligado no prefab Arena_agent; quem cuida da luta no AR é este script.
+        if (playerCreatureGO != null && enemyCreatureGO != null)
+            ArenaRede.MontarAR(transform, playerCreatureGO.transform, enemyCreatureGO.transform);
+
         PrepararDigimons();
 
         if (playerCreatureGO != null)
@@ -91,8 +96,10 @@ public class BattleManager : MonoBehaviour
 
         var altura = MedirAltura(playerCreatureGO);
         var pai = playerCreatureGO.transform.parent;
-        var novoJogador = DigimonVisual.Criar(encontro.FichaParceiro, null, playerCreatureGO.transform, altura, pai);
-        var novoInimigo = DigimonVisual.Criar(encontro.FichaInimigo, encontro.ModeloInimigo, enemyCreatureGO.transform, altura, pai);
+        // Diferença de estágio (o maior fica com a altura da luta, o menor proporcionalmente menor).
+        DigimonVisual.FracaoPorTamanho(encontro.FichaParceiro, encontro.FichaInimigo, out var fJogador, out var fInimigo);
+        var novoJogador = DigimonVisual.Criar(encontro.FichaParceiro, null, playerCreatureGO.transform, altura * fJogador, pai, altura);
+        var novoInimigo = DigimonVisual.Criar(encontro.FichaInimigo, encontro.ModeloInimigo, enemyCreatureGO.transform, altura * fInimigo, pai, altura);
         if (novoJogador == null || novoInimigo == null)
         {
             if (novoJogador != null) Destroy(novoJogador.gameObject);
@@ -106,7 +113,8 @@ public class BattleManager : MonoBehaviour
         novoInimigo.transform.LookAt(new Vector3(novoJogador.transform.position.x, novoInimigo.transform.position.y, novoJogador.transform.position.z));
 
         // Ficha + nível de cada um, ligados às barras de vida da HUD da arena.
-        var dadosJogador = new Digimon(encontro.FichaParceiro, Mathf.Max(1, encontro.Parceiro?.nivel ?? 5)).AplicarParceiro(encontro.Parceiro);
+        CrescimentoDigimon.IniciarBatalha();
+        var dadosJogador = encontro.Parceiro != null ? new Digimon(encontro.Parceiro) : new Digimon(encontro.FichaParceiro, 5);
         var dadosInimigo = new Digimon(encontro.FichaInimigo, Mathf.Max(1, encontro.NivelInimigo));
         AcharHud("Enemy", out var hudInimigo, out var barraInimigo);
         AcharHud("Player", out var hudJogador, out var barraJogador);
@@ -115,7 +123,7 @@ public class BattleManager : MonoBehaviour
         novoJogador.Configurar(dadosJogador, novoInimigo, barraJogador);
         novoJogador.doJogador = true;
         novoInimigo.Configurar(dadosInimigo, novoJogador, barraInimigo);
-        if (PerfilJogador.Atual.bandagemAtiva) novoJogador.AumentarVida(1.3f); // Bandage usada na Bag
+        Itens.AplicarNaBatalha(PerfilJogador.Atual, novoJogador); // Bandage, disquetes e discos ativados na Bag
 
         // Os de exemplo saem de cena.
         Destroy(playerCreatureGO);
@@ -157,6 +165,7 @@ public class BattleManager : MonoBehaviour
 
     private IEnumerator ContagemRegressiva()
     {
+        yield return Tutoriais.MostrarEEsperar("batalha"); // primeira batalha: explicação do Jijimon
         if (countdownCanvas != null) countdownCanvas.SetActive(true);
 
         string[] mensagens = { "3", "2", "1", "FIGHT!" };
@@ -191,7 +200,7 @@ public class BattleManager : MonoBehaviour
         if (batalhaTerminada) return;
         batalhaTerminada = true;
         if (victoryScreen != null) victoryScreen.SetActive(true);
-        if (encontro != null) resultado = ResultadoBatalha.Aplicar(encontro, true);
+        if (encontro != null) resultado = ResultadoBatalha.Aplicar(encontro, true, VidaDoJogador());
         ShowRewardPopup();
     }
 
@@ -200,8 +209,15 @@ public class BattleManager : MonoBehaviour
         if (batalhaTerminada) return;
         batalhaTerminada = true;
         if (defeatScreen != null) defeatScreen.SetActive(true);
-        if (encontro != null) resultado = ResultadoBatalha.Aplicar(encontro, false);
+        if (encontro != null) resultado = ResultadoBatalha.Aplicar(encontro, false, 0f);
         ShowRewardPopup();
+    }
+
+    /// <summary>Fração do HP com que o parceiro terminou a luta (fica salva para a próxima).</summary>
+    private float VidaDoJogador()
+    {
+        var c = playerCreatureGO != null ? playerCreatureGO.GetComponent<CriaturaArena>() : playerCreature;
+        return c != null ? c.VidaAtual / (float)Mathf.Max(1, c.VidaMaxima) : 1f;
     }
 
     private void ShowRewardPopup()
@@ -238,7 +254,7 @@ public class BattleManager : MonoBehaviour
         raiz.offsetMin = raiz.offsetMax = Vector2.zero;
 
         Valor(raiz, 0.851f, $"{r.XpJogador} EXP");   // Acquired Tamer EXP
-        Valor(raiz, 0.751f, $"{r.XpDigimon} EXP");   // Acquired Digimon EXP
+        Valor(raiz, 0.751f, r.GanhosCurtos);          // (linha "Acquired Digimon EXP": agora os status que subiram)
         Valor(raiz, 0.646f, $"{r.Bits} BIT");        // Acquired Money
 
         // Itens: a imagem já mostra Bandage 1x e Meat 1x, que é o que a vitória dá.
@@ -249,9 +265,8 @@ public class BattleManager : MonoBehaviour
             Rotulo(raiz, new Vector2(0.12f, 0.36f), new Vector2(0.64f, 0.46f), "No items", TextAlignmentOptions.Left, 0.85f);
         }
 
-        // Dados de Scan coletados (e subida de nível do parceiro).
+        // Dados de Scan coletados.
         var linha = r.LinhaScan;
-        if (r.NivelParceiroNovo > 0) linha += $"\n{r.NomeParceiro} reached level {r.NivelParceiroNovo}!";
         Rotulo(raiz, new Vector2(0.08f, 0.21f), new Vector2(0.92f, 0.33f), linha, TextAlignmentOptions.Center, 1f);
     }
 

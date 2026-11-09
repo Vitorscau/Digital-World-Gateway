@@ -37,6 +37,7 @@ public class AjusteTamanhoDigimon : MonoBehaviour
             ajuste = Mathf.Round(lido * 100f) / 100f;
             _aplicado = ajuste;
             Rotular();
+            DigimonVisual.Assentar(modelo, transform.position);
         }
     }
 
@@ -46,6 +47,8 @@ public class AjusteTamanhoDigimon : MonoBehaviour
         modelo.localScale = escalaBase * ajuste;
         _aplicado = ajuste;
         Rotular();
+        // Cresce ou encolhe a partir do pivô do modelo: volta os pés para o chão da régua.
+        DigimonVisual.Assentar(modelo, transform.position);
     }
 
     private void Rotular()

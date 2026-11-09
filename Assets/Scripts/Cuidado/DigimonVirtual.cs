@@ -46,7 +46,7 @@ public class DigimonVirtual : MonoBehaviour
         _escalaBase = transform.localScale;
         _velocidade = altura * 0.9f; // ~1 corpo por segundo
         var ficha = dados.Ficha;
-        _jeito = ficha != null ? new Digimon(ficha, Mathf.Max(1, dados.nivel)).Personalidade : DigimonPersonalities.Lively;
+        _jeito = ficha != null ? new Digimon(ficha, 1).Personalidade : DigimonPersonalities.Lively;
 
         _anim = GetComponentInChildren<Animator>();
         if (_anim != null)
@@ -63,22 +63,26 @@ public class DigimonVirtual : MonoBehaviour
                 }
         }
         _proximaDecisao = Time.time + 1.5f;
-        if (Dados.energia < 10f) StartCoroutine(Dormir());
+        if (CuidadoDigimon.HoraDeDormir()) StartCoroutine(Dormir());
     }
+
+    // Acordado à força de noite: fica acordado um pouco antes de voltar a dormir.
+    private float _acordadoAte;
 
     // ------------------------------------------------------------ Laço
 
     private void Update()
     {
         if (Dados == null) return;
+        // Dorme junto com o Tamer (23h às 8h). A energia volta pelo tempo de sono (CuidadoDigimon.Atualizar).
+        var noite = CuidadoDigimon.HoraDeDormir();
         if (Dormindo)
         {
-            CuidadoDigimon.Mudar(ref Dados.energia, 2.5f * Time.deltaTime);
-            CuidadoDigimon.Mudar(ref Dados.humor, 0.15f * Time.deltaTime);
             _achata = 0.94f + Mathf.Sin(Time.time * 2f) * 0.02f; // respiração
-            if (Dados.energia >= 100f) Acordar(false);
+            if (!noite) Acordar(false);
             return;
         }
+        if (noite && Atual == Estado.Livre && Time.time > _acordadoAte) { StartCoroutine(Dormir()); return; }
 
         if (Atual == Estado.Andando) Andar();
         else if (Atual == Estado.Livre)
@@ -104,8 +108,6 @@ public class DigimonVirtual : MonoBehaviour
     {
         _proximaDecisao = Time.time + Random.Range(2.5f, 5f);
         var d = Dados;
-
-        if (d.energia < 12f) { StartCoroutine(Dormir()); return; }
 
         if (d.fome < 25f && Time.time > _proximoPedido)
         {
@@ -159,7 +161,7 @@ public class DigimonVirtual : MonoBehaviour
         OlharPara(_destino, 360f);
         var vel = _velocidade * (_jeito == DigimonPersonalities.Nimble ? 1.3f : 1f) * (Dados.energia < 25f ? 0.6f : 1f);
         transform.position += para.normalized * Mathf.Min(para.magnitude, vel * Time.deltaTime);
-        CuidadoDigimon.Mudar(ref Dados.energia, -0.05f * Time.deltaTime);
+        // (andar não cansa: a energia só é gasta nos treinos)
     }
 
     private void OlharPara(Vector3 ponto, float grausPorSegundo)
@@ -228,7 +230,7 @@ public class DigimonVirtual : MonoBehaviour
     public IEnumerator Comer()
     {
         Atual = Estado.Ocupado;
-        _cena.Balao(this, "Yum!", Itens.Icone(Itens.Meat));
+        _cena.Balao(this, "Yum!", Itens.Icone(CuidadoDigimon.UltimaComida) ?? Itens.Icone(Itens.Meat));
         if (_triggers.Contains("Eat"))
         {
             _anim.SetTrigger("Eat");
@@ -265,8 +267,11 @@ public class DigimonVirtual : MonoBehaviour
         switch (s)
         {
             case StatusTreino.Offense: Gatilho("Attack", 1); break;
-            case StatusTreino.Brains: Gatilho("Special", 1); break;
-            case StatusTreino.Defense: Gatilho("Guard", 0); break;
+            case StatusTreino.Brains:
+            case StatusTreino.Wisdom: Gatilho("Special", 1); break;
+            case StatusTreino.Spirit:
+            case StatusTreino.Defense:
+            case StatusTreino.Physical: Gatilho("Guard", 0); break;
             default: StartCoroutine(Corridinha()); break;
         }
         if (!acertou) StartCoroutine(Negar());
@@ -319,6 +324,7 @@ public class DigimonVirtual : MonoBehaviour
         if (_anim != null && _anim.runtimeAnimatorController != null) _anim.Play("idle", 0, 0f);
         if (aForca)
         {
+            _acordadoAte = Time.time + 20f;
             CuidadoDigimon.Mudar(ref Dados.humor, -6f);
             _cena.Balao(this, "Hey! I was sleeping!", null);
             StartCoroutine(Negar());

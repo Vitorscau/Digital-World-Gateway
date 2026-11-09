@@ -9,8 +9,12 @@ public class DigimonSalvo
 {
     public string id;          // identificador único na coleção
     public string especie;     // nome da ficha (DigimonBase), ex.: "Gabumon"
+    // (antigos) nível e EXP do Digimon: não existem mais (estilo Next Order). O nível só serve para criar os status
+    // de um save antigo ou de um Digimon novo (ex.: o 5 do Gabumon inicial).
     public int nivel = 1;
     public int xp;
+    /// <summary>Status acumulados (brutos, sem o talento da espécie): HP, SP, ATK, DEF, INT, SPD, SPI. Veja CrescimentoDigimon.</summary>
+    public float[] status;
     public long capturadoEm;   // data (Unix, segundos)
 
     // Cuidado (estilo V-Pet). Valores de 0 a 100. Veja CuidadoDigimon.
@@ -18,15 +22,21 @@ public class DigimonSalvo
     public float energia = 100f; // 0 = exausto
     public float humor = 70f;    // 0 = triste
     public int amizade;          // laço com o Tamer
+    public float vida = 1f;      // HP que sobrou da última luta (1 = cheio, 0 = nocauteado). Cura com itens (Bag).
     public int cocos;            // sujeira para limpar (máx. 4)
     public long ultimoCuidado;   // quando as necessidades foram atualizadas (Unix)
     public long proximoCoco;     // quando sai o próximo cocô (Unix)
-    // Treino: bônus de 0 a 100 em cada status (100 = +50% na batalha).
-    public int treinoOffense, treinoDefense, treinoSpeed, treinoBrains;
-    // Digivolução (estilo Digimon World): erros de cuidado e vitórias contam para o caminho da evolução.
+    // (antigo) treino de 0 a 100 em cada status; agora o treino soma direto em "status". Fica só para converter saves.
+    public int treinoOffense, treinoDefense, treinoSpeed, treinoBrains, treinoPhysical, treinoWisdom, treinoSpirit;
+    // Digivolução (estilo Next Order): tempo no estágio, status, amizade e erros de cuidado.
     public int errosCuidado;     // fome, tristeza ou sujeira deixadas de lado por muito tempo
     public int vitorias;         // batalhas vencidas por este Digimon
-    public long nasceuEm;        // quando chocou ou digivolveu pela última vez (Unix)
+    public long nasceuEm;        // quando chocou ou digivolveu pela última vez (Unix): conta o tempo no estágio
+    // Ferimento ("Wound", como no Digimon World): perdeu muitas lutas. Curado com Bandage ou Medicine.
+    public int derrotasSeguidas; // derrotas acumuladas (cada vitória desconta 1); 3 = fica ferido
+    public bool ferido;
+    public long feridoDesde;     // quando ficou ferido (Unix)
+    public int errosPorFerida;   // erros de cuidado já contados por este ferimento
 
     public DigimonBase Ficha => CatalogoDigimon.Buscar(especie);
 }
@@ -73,6 +83,8 @@ public class PerfilJogador
 {
     public const int NivelMaximo = 50;
     public const int NivelMaximoDigimon = 99;
+    /// <summary>Máximo de dados de Scan guardados de uma espécie (100% = dá para baixar uma vez).</summary>
+    public const int ScanMaximo = 200;
 
     public string nome = "Tamer";
     public int nivel = 1;
@@ -92,15 +104,37 @@ public class PerfilJogador
     public List<ItemSalvo> itens = new List<ItemSalvo>();
     public List<ScanSalvo> scans = new List<ScanSalvo>();
     public int nivelMostrado = 1;    // último nível já anunciado na tela "Level Up"
-    public bool bandagemAtiva;       // a próxima batalha começa com vida extra
+    public bool bandagemAtiva;       // (antigo) a próxima batalha começa com vida extra; virou itensProximaBatalha
+    public List<string> itensProximaBatalha = new List<string>(); // itens de batalha ativados na Bag (Bandage, disquetes, discos)
     public bool somLigado = true;
     public bool batalhaAR;           // batalhas em AR (false = arena 3D comum; muda em Settings)
+    public bool notificacoes = true; // avisos no celular quando o parceiro precisa de cuidado (muda em Settings)
     public bool comecou;             // já recebeu os itens iniciais
     public bool inicioFeito;         // já escolheu o Digitama (início do jogo)
+    public bool introducaoFeita;     // já viu a introdução do Jijimon e escolheu o nome (jogo novo)
     public List<PontoUsado> pontosUsados = new List<PontoUsado>();
     public List<string> pontosVisitados = new List<string>(); // Encrypted Data já decifrados alguma vez
     public int dadosDecifrados;
     public List<string> instrucoesVistas = new List<string>(); // telas de instrução já mostradas (ex.: AR)
+    public long salvoEm;             // quando foi salvo pela última vez (ms desde 1970, UTC); compara com o save da nuvem
+    public List<ProgressoMissao> missoesNpc = new List<ProgressoMissao>(); // missões entregues por personagens nos diálogos
+    public string diaRecompensa;     // último dia (yyyy-MM-dd) em que coletou a recompensa diária
+    public int diasSeguidos;         // dias seguidos coletando (1..7, volta ao 1 depois do 7º ou se pular um dia)
+    public long digilureAte;         // Digilure ativo até (Unix, segundos)
+    public bool cuidadoAR;           // área de cuidado em AR (false = cenário 3D comum; muda em Settings)
+    public List<string> digidexVistos = new List<string>();   // espécies já encontradas (Digidex)
+    public List<string> digidexObtidos = new List<string>();  // espécies que o Tamer já teve (chocou, converteu ou digivolveu)
+    public List<ItemSalvo> conquistas = new List<ItemSalvo>(); // conquistas: id e o nível já alcançado (1 a 4)
+    public int capturas, alimentacoes, treinos, digivolucoes, digilures, maiorSequencia, batalhas, raidsVencidas; // contadores das conquistas
+    public List<ItemSalvo> raidsDano = new List<ItemSalvo>(); // dano em raids sem nuvem (id da raid → dano)
+    public List<string> raidsResgatadas = new List<string>(); // raids cuja recompensa já foi resgatada
+    public List<OvoSalvo> ovos = new List<OvoSalvo>();                 // ovos guardados e nas incubadoras
+    public List<IncubadoraSalva> incubadoras = new List<IncubadoraSalva>();
+    public int ovosChocados;
+    public List<ItemSalvo> pvpRating = new List<ItemSalvo>(); // pontos ranqueados por liga (id da liga → pontos)
+    public List<ItemSalvo> pvpMelhor = new List<ItemSalvo>(); // melhor pontuação da temporada por liga
+    public string pvpTemporada;      // temporada (yyyy-MM) dos pontos acima
+    public int pvpPartidas, pvpVitorias;
 
     // ------------------------------------------------------------ Acesso global
 
@@ -109,6 +143,32 @@ public class PerfilJogador
 
     /// <summary>Disparado quando o perfil muda (nível, XP, coleção...). Bom para atualizar a HUD.</summary>
     public static event Action Mudou;
+
+    /// <summary>Disparado depois de gravar no aparelho (a ContaJogador manda para a nuvem).</summary>
+    public static event Action<PerfilJogador> Salvou;
+
+    /// <summary>JSON do perfil atual (o mesmo que vai para o perfil.json).</summary>
+    public static string JsonAtual => JsonUtility.ToJson(Atual, true);
+
+    /// <summary>Troca o perfil do aparelho por outro (ex.: o que veio da nuvem ao entrar com a conta).</summary>
+    public static bool SubstituirPorJson(string json)
+    {
+        try
+        {
+            var p = JsonUtility.FromJson<PerfilJogador>(json);
+            if (p == null) return false;
+            p.Corrigir();
+            File.WriteAllText(Caminho, JsonUtility.ToJson(p, true));
+            _atual = p;
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"[Perfil] Save da nuvem inválido: {e.Message}");
+            return false;
+        }
+        Mudou?.Invoke();
+        return true;
+    }
 
     public static PerfilJogador Atual
     {
@@ -147,6 +207,7 @@ public class PerfilJogador
     /// <summary>Garante um parceiro inicial e dados válidos (save antigo ou novo).</summary>
     private void Corrigir()
     {
+        if (inicioFeito) introducaoFeita = true; // saves de antes da introdução não veem ela
         colecao ??= new List<DigimonSalvo>();
         missoes ??= new List<ProgressoMissao>();
         missoesEspeciais ??= new List<ProgressoMissao>();
@@ -155,6 +216,21 @@ public class PerfilJogador
         pontosUsados ??= new List<PontoUsado>();
         pontosVisitados ??= new List<string>();
         instrucoesVistas ??= new List<string>();
+        missoesNpc ??= new List<ProgressoMissao>();
+        digidexVistos ??= new List<string>();
+        digidexObtidos ??= new List<string>();
+        conquistas ??= new List<ItemSalvo>();
+        raidsDano ??= new List<ItemSalvo>();
+        raidsResgatadas ??= new List<string>();
+        Ovos.Garantir(this);
+        pvpRating ??= new List<ItemSalvo>();
+        pvpMelhor ??= new List<ItemSalvo>();
+        foreach (var d in colecao) Digidex.Registrar(this, d.especie, true);
+        itensProximaBatalha ??= new List<string>();
+        // (antigo) Bandage ativada para a próxima luta: agora ela cura na hora, então volta para a Bag.
+        if (bandagemAtiva || itensProximaBatalha.Contains(Itens.Bandage)) AdicionarItem(Itens.Bandage);
+        bandagemAtiva = false;
+        itensProximaBatalha.RemoveAll(id => Itens.Buscar(id)?.Categoria != CategoriaItem.Batalha);
         colecao.RemoveAll(d => d == null || string.IsNullOrEmpty(d.especie));
         // Saves antigos (que já tinham Digimon) pulam a escolha do Digitama.
         if (colecao.Count > 0) inicioFeito = true;
@@ -198,7 +274,7 @@ public class PerfilJogador
     {
         var s = scans.Find(x => CatalogoDigimon.Normalizar(x.especie) == CatalogoDigimon.Normalizar(especie));
         if (s == null) scans.Add(s = new ScanSalvo { especie = especie });
-        s.porcentagem = Mathf.Clamp(s.porcentagem + pontos, 0, 100);
+        s.porcentagem = Mathf.Clamp(s.porcentagem + pontos, 0, ScanMaximo); // dá para guardar até 200% (duas cópias)
         return s.porcentagem;
     }
 
@@ -207,7 +283,7 @@ public class PerfilJogador
     {
         var s = scans.Find(x => CatalogoDigimon.Normalizar(x.especie) == CatalogoDigimon.Normalizar(especie));
         if (s == null || s.porcentagem < 100) return null;
-        s.porcentagem = 0;
+        s.porcentagem -= 100; // baixar gasta 100%; o que passou disso continua guardado
         return AdicionarNaColecao(especie, 1);
     }
 
@@ -237,6 +313,7 @@ public class PerfilJogador
     {
         try
         {
+            salvoEm = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             File.WriteAllText(Caminho, JsonUtility.ToJson(this, true));
         }
         catch (Exception e)
@@ -244,6 +321,7 @@ public class PerfilJogador
             Debug.LogError($"[Perfil] Não consegui salvar: {e.Message}");
         }
         Mudou?.Invoke();
+        Salvou?.Invoke(this);
     }
 
     /// <summary>Apaga o progresso (útil para testes).</summary>
@@ -268,7 +346,9 @@ public class PerfilJogador
             capturadoEm = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
             nasceuEm = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
         };
+        CrescimentoDigimon.Garantir(d); // status de quem acabou de chegar (começo do estágio + o "nível" pedido)
         colecao.Add(d);
+        Digidex.Registrar(this, especie, true);
         return d;
     }
 
@@ -284,9 +364,6 @@ public class PerfilJogador
     /// <summary>XP necessária para passar do nível <paramref name="n"/> para o próximo (jogador).</summary>
     public static int XpParaProximoNivel(int n) => 100 + (n - 1) * 75;
 
-    /// <summary>XP necessária para o Digimon passar do nível <paramref name="n"/> para o próximo.</summary>
-    public static int XpDigimonParaProximoNivel(int n) => 20 + n * n * 3;
-
     /// <summary>Dá XP ao jogador. Retorna quantos níveis subiu.</summary>
     public int GanharXp(int quantidade)
     {
@@ -301,18 +378,4 @@ public class PerfilJogador
         return subiu;
     }
 
-    /// <summary>Dá XP a um Digimon. Retorna quantos níveis ele subiu.</summary>
-    public static int GanharXp(DigimonSalvo d, int quantidade)
-    {
-        if (d == null) return 0;
-        var subiu = 0;
-        d.xp += Mathf.Max(0, quantidade);
-        while (d.nivel < NivelMaximoDigimon && d.xp >= XpDigimonParaProximoNivel(d.nivel))
-        {
-            d.xp -= XpDigimonParaProximoNivel(d.nivel);
-            d.nivel++;
-            subiu++;
-        }
-        return subiu;
-    }
 }

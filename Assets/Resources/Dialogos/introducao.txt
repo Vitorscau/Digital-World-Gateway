@@ -1,0 +1,20 @@
+# Introdução do jogo (o Jijimon fala na primeira vez, antes da escolha do Digitama).
+# Uma fala por linha: animacao|texto
+#   animacao = estado do Jijimon: idle, win, attack01, attack02, guard, eat, special01 (vazio = idle)
+#   {nome} vira o nome do Tamer.
+# A linha @nome abre a tela para o Tamer digitar o nome.
+win|Ho ho ho! Welcome, welcome! You made it through the Gateway!
+idle|I am Jijimon, keeper of the Digital World's oldest records. I have been waiting for a new Tamer.
+idle|But first... tell this old Digimon your name.
+@nome
+win|{nome}! A fine name for a Tamer. I'll be sure to remember it!
+idle|The Digital World is now linked to YOUR world. Digimon appear on the map all around you.
+idle|Water Digimon gather near rivers and lakes, plant Digimon love the parks, and many live in the city.
+guard|Some only come out at night... so keep your eyes open, {nome}!
+idle|Walk to the glowing Encrypted Data points and decode them. They give you items for your journey.
+attack01|Battle wild Digimon to collect their Scan data. With enough data, you can bring that Digimon home!
+eat|Your partner depends on you: feed it, let it rest, keep it clean and train it every day.
+idle|As time passes, it will digivolve. How you raise and train it decides what it becomes!
+idle|Daily missions and the story will reward you with bits, items and experience.
+win|Now, the most important moment of all: choosing your first partner.
+idle|Each of these Digitama holds a different Digimon. Take your time and pick the one that calls to you!

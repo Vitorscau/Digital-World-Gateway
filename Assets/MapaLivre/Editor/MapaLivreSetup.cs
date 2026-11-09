@@ -155,6 +155,55 @@ public static class MapaLivreSetup
         Debug.Log("[MapaLivre] Temas criados: TemaOriginal, TemaPixel e TemaPokemonGO");
     }
 
+    /// <summary>
+    /// Tema "Arena": o visual da arena de batalha sem AR (ArenaRede) — vazio branco enevoado, desenhos de linha em
+    /// pastel. Chão quase branco, ruas brancas com contorno lilás, áreas em pastel claro e céu/névoa brancos.
+    /// Cria só este tema (não mexe nos outros).
+    /// </summary>
+    [MenuItem("Tools/MapaLivre/Criar tema Arena (estilo da batalha)")]
+    public static void CriarTemaArena()
+    {
+        var t = Theme("TemaArena");
+        t.Ground = Mat("Arena", "Chao", Hex("#EEEEF3"));
+        t.Special = Mat("Arena", "Especial", Hex("#F4F2FA"));
+        t.Park = Mat("Arena", "Parque", Hex("#E2DCF6"));
+        t.Forest = Mat("Arena", "Mata", Hex("#D5EEF0"));
+        t.Sand = Mat("Arena", "Areia", Hex("#F6F0D9"));
+        t.Water = Mat("Arena", "Agua", Hex("#BDE5F2"));
+        t.MajorRoad = Mat("Arena", "RuaPrincipal", Hex("#FFFFFF"));
+        t.MinorRoad = Mat("Arena", "Rua", Hex("#FBFBFF"));
+        t.Path = Mat("Arena", "Trilha", Hex("#F4D6E2"));
+        t.RoadOutline = Mat("Arena", "BordaRua", Hex("#8E86D6"));
+        t.RoadOutlineWidth = 0.6f;
+        t.MajorRoadWidth = 12f;
+        t.MinorRoadWidth = 6f;
+        t.PathWidth = 2f;
+        t.ShowBuildings = true;
+        t.BuildingTop = Mat("Arena", "PredioTopo", Hex("#FFFFFF"));
+        t.BuildingWall = Mat("Arena", "PredioParede", Hex("#CFCBEA"));
+        t.BuildingHeightScale = 0f;
+        t.BuildingMinHeight = 0.3f;
+        t.BuildingMaxHeight = 0.3f;
+        t.TextureRepeatMeters = 90f;
+        t.SkyColor = Hex("#EDEDF2");
+        t.UseFog = true;
+        t.FogStart = 380f;
+        t.FogEnd = 700f;
+        EditorUtility.SetDirty(t);
+        AssetDatabase.SaveAssets();
+        Debug.Log("[MapaLivre] Tema criado: TemaArena");
+    }
+
+    /// <summary>Prévias (perto e longe) do tema Arena, em <paramref name="folder"/>.</summary>
+    public static void PreviewArena(string folder)
+    {
+        EnsureMaterial();
+        CriarTemaArena();
+        Directory.CreateDirectory(folder);
+        Preview(Path.Combine(folder, "mapa_arena_perto.png"), "TemaArena", 0.2f);
+        Preview(Path.Combine(folder, "mapa_arena_longe.png"), "TemaArena", 1f);
+    }
+
     // ---------------------------------------------------------------- Prévia
 
     [MenuItem("Tools/MapaLivre/Gerar prévias da Map_Scene")]

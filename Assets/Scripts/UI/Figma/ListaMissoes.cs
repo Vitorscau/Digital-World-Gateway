@@ -201,9 +201,14 @@ public class ListaMissoes : MonoBehaviour
 
     private void MontarEspeciais()
     {
+        // Pedidos de personagens (missões dadas nos diálogos) vêm antes dos eventos.
+        var pedidos = Missoes.DePersonagens();
+        foreach (var (def, prog) in pedidos) Cartao(def, prog, "Jijimon's request");
+
         var eventos = Missoes.EventosAtivos();
         if (eventos.Count == 0)
         {
+            if (pedidos.Count > 0) return;
             Aviso("No special event right now.\nCheck back soon!");
             return;
         }
@@ -228,19 +233,18 @@ public class ListaMissoes : MonoBehaviour
 
     /// <summary>
     /// Cartão do Figma: ícone + progresso, título (e subtítulo), linhas EXP e Money e os itens de recompensa.
-    /// Concluída: fica mais apagada e o progresso vira "Concluída".
+    /// Concluída: só fica mais apagada (o progresso continua igual, sem texto de "concluída").
     /// </summary>
     private void Cartao(DefinicaoMissao def, ProgressoMissao prog, string subtitulo)
     {
         var temItens = def.RecompensaItens.Length > 0;
         var cartao = Caixa(def.Id, temItens ? 572f : 470f);
-        if (prog.resgatada) cartao.gameObject.AddComponent<CanvasGroup>().alpha = 0.6f;
+        if (prog.resgatada) cartao.gameObject.AddComponent<CanvasGroup>().alpha = 0.45f;
 
         Icone(cartao, 32f, 28f, 94f, def, null);
-        var progresso = Texto(cartao, prog.resgatada ? "Completed" : Missoes.TextoProgresso(def, prog.progresso), 34f, FigmaUI.Peso.Normal,
+        var progresso = Texto(cartao, Missoes.TextoProgresso(def, prog.progresso), 34f, FigmaUI.Peso.Normal,
             TextAlignmentOptions.Center, 0f, 140f, 158f, 44f);
         AutoTamanho(progresso, 22f, 34f);
-        if (prog.resgatada) progresso.color = CorAmarelo;
 
         var semSub = string.IsNullOrEmpty(subtitulo);
         var titulo = Texto(cartao, def.Titulo, 40f, FigmaUI.Peso.Negrito, TextAlignmentOptions.MidlineLeft,
@@ -344,7 +348,7 @@ public class ListaMissoes : MonoBehaviour
     }
 
     /// <summary>Linha da lista com o fundo dos cartões do Figma (azul com textura de pixels e borda branca).</summary>
-    private RectTransform Caixa(string nome, float altura) => FigmaUI.PainelAzul(Linha(nome, altura));
+    private RectTransform Caixa(string nome, float altura) => FigmaUI.PainelAzul(Linha(nome, altura), false);
 
     private void Aviso(string texto)
     {

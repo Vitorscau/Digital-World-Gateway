@@ -74,7 +74,7 @@ public class TelaScan : TelaFigma
         _barra = FigmaUI.Barra(Raiz, BarraX, BarraY, BarraW, 54f, 0f, out _cheio);
 
         _botaoScan = FigmaUI.BotaoLargo(Raiz, 87f, 1930f, "Scan Data", ScanData);
-        FigmaUI.BotaoBack(Raiz, (FigmaUI.Largura - 316f) / 2f, 2080f, Fechar, "Back", 0.8f);
+        FigmaUI.BotaoBack(Raiz, (FigmaUI.Largura - 316f) / 2f, 2080f, () => Abrir<TelaScanLista>(), "Back", 0.8f); // volta para a lista
 
         // Setas para trocar de espécie.
         _setaEsq = FigmaUI.BotaoEm(Seta(40f, "<"), () => Trocar(-1)).gameObject;
@@ -93,9 +93,20 @@ public class TelaScan : TelaFigma
 
     protected override void AoMudarPerfil() => Recarregar();
 
+    private static string _abrirEm;
+
+    /// <summary>Abre a tela de Scan já na espécie escolhida na lista (TelaScanLista).</summary>
+    public static void Abrir(string especie)
+    {
+        _abrirEm = especie;
+        Abrir<TelaScan>(); // Construir roda aqui dentro e já usa _abrirEm
+        _abrirEm = null;
+    }
+
     private void Recarregar()
     {
-        var atual = _scans.Count > 0 && _indice < _scans.Count ? _scans[_indice].especie : null;
+        var atual = _abrirEm ?? (_scans.Count > 0 && _indice < _scans.Count ? _scans[_indice].especie : null);
+        _abrirEm = null;
         _scans = PerfilJogador.Atual.scans.Where(s => s.porcentagem > 0)
             .OrderByDescending(s => s.porcentagem).ToList();
         _indice = atual != null ? Mathf.Max(0, _scans.FindIndex(s => s.especie == atual)) : 0;
@@ -121,14 +132,14 @@ public class TelaScan : TelaFigma
             _nomeDigiCode.gameObject.SetActive(true);
             _nome.text = "";
             _dica.text = "Battle Digimon on the map to collect their data.";
-            Progresso(0);
+            Progresso(0f, 0);
             _botaoScan.interactable = false;
             return;
         }
 
         var s = _scans[_indice];
         var ficha = CatalogoDigimon.Buscar(s.especie);
-        var p = s.porcentagem / 100f;
+        var p = Mathf.Clamp01(s.porcentagem / 100f); // a barra enche em 100% (o número mostra até 200%)
         _digimon.texture = RetratoDigimon.Obter(ficha);
         // O Digimon vai aparecendo e o QR vai sumindo conforme os dados chegam.
         _digimon.color = new Color(1, 1, 1, Mathf.Lerp(0.08f, 1f, p));
@@ -139,13 +150,13 @@ public class TelaScan : TelaFigma
         _dica.text = completo
             ? "Data complete! Tap Scan Data to download."
             : _scans.Count > 1 ? $"{_indice + 1} of {_scans.Count}  ·  swipe to see others" : "";
-        Progresso(p);
+        Progresso(p, s.porcentagem);
         _botaoScan.interactable = completo;
     }
 
-    private void Progresso(float p)
+    private void Progresso(float p, int porcentagem)
     {
-        _porcentagem.text = $"{Mathf.RoundToInt(p * 100)}%";
+        _porcentagem.text = $"{porcentagem}%";
         FigmaUI.AtualizarBarra(_barra, _cheio, p);
         // O balão acompanha o fim da parte cheia da barra.
         var x = BarraX + BarraW * Mathf.Clamp01(p) - 78f;

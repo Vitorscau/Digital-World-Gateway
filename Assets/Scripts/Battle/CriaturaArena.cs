@@ -123,6 +123,8 @@ public partial class CriaturaArena : MonoBehaviour
         if (animator == null) animator = GetComponentInChildren<Animator>();
         if (rb == null) rb = GetComponent<Rigidbody>();
         if (rb != null) rb.constraints = RigidbodyConstraints.FreezeRotation;
+        // Cipós que esticam na animação (Palmon): sem herdar a escala osso a osso (senão saem gigantes e tortos).
+        EscalaSemHerdar.Preparar(gameObject, "J_Lstuta", "J_Rstuta");
         LerParametrosAnimator();
         vidaAtual = vidaMaxima;
     }
@@ -152,6 +154,18 @@ public partial class CriaturaArena : MonoBehaviour
         LerParametrosAnimator();
         _altura = AlturaModelo();
         if (animator != null && animator.isActiveAndEnabled) _estadoBase = animator.GetCurrentAnimatorStateInfo(0).fullPathHash;
+    }
+
+    /// <summary>Define a vida máxima e a atual (chefe de raid: vida compartilhada).</summary>
+    public void DefinirVida(int maxima, int atual)
+    {
+        vidaMaxima = Mathf.Max(1, maxima);
+        vidaAtual = Mathf.Clamp(atual, 1, vidaMaxima);
+        if (hpBar != null)
+        {
+            hpBar.SetMaxHP(vidaMaxima);
+            hpBar.SetHP(vidaAtual);
+        }
     }
 
     /// <summary>Aumenta a vida máxima e atual (ex.: Bandage usada antes da batalha).</summary>
@@ -215,7 +229,7 @@ public partial class CriaturaArena : MonoBehaviour
     {
         var rel = Dados != null && inimigo != null && inimigo.Dados != null
             ? CalculoDano.Relativo(Dados.Speed, inimigo.Dados.Speed) : 0.5f;
-        var v = velocidadeMovimento * Escala * Mathf.Lerp(0.75f, 1.35f, rel);
+        var v = velocidadeMovimento * Escala * Mathf.Lerp(0.75f, 1.35f, rel) * _velocidadeItem;
         if (Personalidade == DigimonPersonalities.Nimble) v *= 1.15f;
         return v;
     }
@@ -227,7 +241,7 @@ public partial class CriaturaArena : MonoBehaviour
         if (Dados != null && inimigo != null && inimigo.Dados != null)
             t *= Mathf.Clamp((inimigo.Dados.Speed + 10f) / (Dados.Speed + 10f), 0.6f, 1.6f);
         if (Personalidade == DigimonPersonalities.Lively) t *= 0.85f;
-        return t;
+        return t / Mathf.Max(0.1f, _velocidadeItem); // Hi Speed Disk: age mais vezes
     }
 
     // ------------------------------------------------------------ Laço principal
@@ -293,7 +307,9 @@ public partial class CriaturaArena : MonoBehaviour
                 return;
             }
             _esperandoGuarda = 0f;
-            var noAlcance = _plano.ADistancia || _plano.Tipo == TipoTecnica.Suporte
+            var chicote = !_plano.Basica && _plano.Estilo == EstiloTecnica.Chicote;
+            var noAlcance = chicote ? distancia <= AlcanceChicote(_plano) * 1.2f
+                : _plano.ADistancia || _plano.Tipo == TipoTecnica.Suporte
                 ? distancia <= Perto * 6f
                 : distancia <= Perto * 1.15f;
             if (noAlcance)
@@ -397,6 +413,7 @@ public partial class CriaturaArena : MonoBehaviour
 
     private float DistanciaDesejada(Tecnica t)
     {
+        if (t != null && !t.Basica && t.Estilo == EstiloTecnica.Chicote) return AlcanceChicote(t) * 0.85f; // fica na distância das unhas
         if (t == null || !t.ADistancia && t.Tipo != TipoTecnica.Suporte) return Perto * 0.85f;
         var d = Perto * 2.8f;
         if (Personalidade == DigimonPersonalities.Brainy) d *= 1.2f;
@@ -555,10 +572,21 @@ public partial class CriaturaArena : MonoBehaviour
             TextoDeBatalha.Mostrar(Topo(), t.Nome, TextoDeBatalha.CorTecnica, 46f, 60f);
             UsouTecnica?.Invoke(this, t);
         }
-        Animar(t.Tipo == TipoTecnica.Fisica ? nomeAnimacaoAtaque : nomeAnimacaoEspecial);
+        // Técnica com animação própria (coluna Animacao do tecnicas.txt, ex.: Howling Blaster = special01).
+        // Ataque especial (Magic): special01 no primeiro, special02 no segundo (de quem tiver); senão, o padrão (attack02).
+        if (!TocarEstado(t.Animacao) && !(t.Tipo == TipoTecnica.Magica && !t.Basica && TocarEstado(AnimacaoEspecial(t))))
+            Animar(t.Tipo == TipoTecnica.Fisica ? nomeAnimacaoAtaque : nomeAnimacaoEspecial);
         if (t.Tipo != TipoTecnica.Suporte && inimigo != null) inimigo.VerGolpeVindo(this, t);
 
         var cor = t.Cor ?? CorDoElemento(t.Basica && Dados != null ? Dados.Base.Atribute : t.Atributo);
+        if (!t.Basica && t.Tipo != TipoTecnica.Suporte)
+        {
+            // Especial: o tempo para (menos para ele), a energia junta em volta e o golpe sai em câmera lenta.
+            // (Se outra cena acabou de acontecer, só o aviso, para a luta não parar toda hora.)
+            if (FeelBatalha.PodeCena) yield return new WaitForSecondsRealtime(FeelBatalha.Especial(this, inimigo, cor, Forca(t) > 0.5f));
+            else FeelBatalha.Aviso(this, cor, Forca(t) > 0.5f);
+            if (!Vivo || _estado != Estado.Agindo) yield break;
+        }
 
         // Ataque especial com estilo próprio (Terra Force, Blue Blaster, Super Shocker...): CriaturaArena.Estilos.cs.
         if (!t.Basica && t.Estilo != EstiloTecnica.Padrao && t.Estilo != EstiloTecnica.Aura && t.Tipo != TipoTecnica.Suporte)
@@ -576,8 +604,8 @@ public partial class CriaturaArena : MonoBehaviour
         if (t.ADistancia)
         {
             // Energia juntando na frente do Digimon antes do disparo (maior quanto mais forte a técnica).
-            carga = EfeitosBatalha.Carga(transform, PontoDisparoLocal(), _altura * (0.22f + 0.18f * Forca(t)), cor, 0.45f);
-            yield return new WaitForSeconds(0.45f);
+            carga = EfeitosBatalha.Carga(transform, PontoDisparoLocal(), _altura * (0.22f + 0.18f * Forca(t)) * FxTam(t), cor, 0.45f * FxMultCarga(t));
+            yield return FxCarga(t, 0.45f);
         }
         else if (t.Tipo == TipoTecnica.Fisica) yield return Investida(0.3f, t.Basica ? 0.5f : 0.75f);
         else yield return new WaitForSeconds(0.3f);
@@ -591,13 +619,14 @@ public partial class CriaturaArena : MonoBehaviour
                 _fimBonusAtaque = Time.time + 10f;
                 _fimFirmeza = Time.time + 10f;
                 EfeitosBatalha.Aura(transform, _altura, cor);
+                VfxBatalha.Tocar("aura", transform.position, Quaternion.identity, _altura, transform);
                 TextoDeBatalha.Mostrar(Topo(), "Offense ↑", TextoDeBatalha.CorDefesa, 44f);
                 break;
             case TipoTecnica.Magica:
                 if (InimigoVivo) StartCoroutine(Disparo(t, inimigo));
                 break;
             default:
-                if (InimigoVivo && DistanciaAte(inimigo) <= Perto * 1.5f) inimigo.ReceberGolpe(this, t);
+                if (InimigoVivo && DistanciaAte(inimigo) <= Perto * 1.5f * FxArea(t)) inimigo.ReceberGolpe(this, t);
                 else TextoDeBatalha.Mostrar(Topo(), "Miss", TextoDeBatalha.CorDefesa, 44f);
                 break;
         }
@@ -694,13 +723,15 @@ public partial class CriaturaArena : MonoBehaviour
     private IEnumerator Arremesso(CriaturaArena atacante, float forca, float peso, bool ko)
     {
         _noAr = true;
+        // Com animação de queda ("Down"), ele cai com ela; sem ela, o corpo tomba girando (abaixo).
+        var temQueda = animator != null && _triggers.Contains("Down");
         if (!ko)
         {
             StopCoroutine(nameof(Cambalear));
             _estado = Estado.Atordoado;
             _barraAcao *= 0.4f;
             _fugirAte = 0f;
-            Animar("Damage");
+            Animar(temQueda ? "Down" : "Damage");
         }
         var dir = atacante != null ? transform.position - atacante.transform.position : -transform.forward;
         dir.y = 0;
@@ -709,8 +740,9 @@ public partial class CriaturaArena : MonoBehaviour
         var distancia = Perto * Mathf.Clamp(forca * 2f, 2.5f, 6f);
         var alturaVoo = _altura * Mathf.Clamp(0.45f + 0.3f * forca, 0.6f, 1.5f);
 
-        // O corpo (modelo) tomba de costas enquanto voa; o "suporte" continua de pé (a física e a mira usam ele).
-        var corpo = animator != null && animator.transform != transform && animator.transform.IsChildOf(transform) ? animator.transform : null;
+        // Sem animação de queda: o corpo (modelo) tomba de costas enquanto voa; o "suporte" continua de pé
+        // (a física e a mira usam ele). Com a animação, o corpo não gira.
+        var corpo = !temQueda && animator != null && animator.transform != transform && animator.transform.IsChildOf(transform) ? animator.transform : null;
         var giroInicial = corpo != null ? corpo.localRotation : Quaternion.identity;
         const float deitado = -80f;
 
@@ -742,6 +774,7 @@ public partial class CriaturaArena : MonoBehaviour
             noChao.y = chao;
             MoverPara(noChao);
             EfeitosBatalha.Poeira(noChao, _altura * (fase == 0 ? 0.9f : 0.6f));
+            FeelBatalha.Queda(fase == 0 ? 0.35f : 0.15f);
         }
         // Arrasta mais um pouco no chão.
         for (float k = 0; k < 0.15f; k += Time.deltaTime)
@@ -756,19 +789,23 @@ public partial class CriaturaArena : MonoBehaviour
         // Caído um instante (mais tempo no golpe que tirou muito) e levanta.
         yield return new WaitForSeconds(Mathf.Lerp(0.45f, 0.9f, peso));
         if (!Vivo) yield break;
+        // Levanta com a animação "getup" do próprio Digimon (se tiver); sem ela, volta para a pose parada com um pulinho.
+        var duracaoLevantar = DuracaoLevantar();
+        var temLevantar = duracaoLevantar > 0f;
         if (animator != null && _estadoBase != 0)
         {
             foreach (var trigger in _triggers) animator.ResetTrigger(trigger);
-            animator.CrossFadeInFixedTime(_estadoBase, 0.2f);
+            if (temLevantar) animator.CrossFadeInFixedTime(EstadoLevantar, 0.1f);
+            else animator.CrossFadeInFixedTime(_estadoBase, 0.2f);
         }
         var giroDeitado = corpo != null ? corpo.localRotation : Quaternion.identity;
-        const float levantar = 0.35f;
+        var levantar = temLevantar ? duracaoLevantar : 0.35f;
         for (float k = 0; k < levantar; k += Time.deltaTime)
         {
             var p = Mathf.SmoothStep(0f, 1f, k / levantar);
             if (corpo != null) corpo.localRotation = Quaternion.Slerp(giroDeitado, giroInicial, p);
             var pos = transform.position;
-            pos.y = chao + _altura * 0.12f * Mathf.Sin(p * Mathf.PI); // pulinho ao levantar
+            pos.y = chao + (temLevantar ? 0f : _altura * 0.12f * Mathf.Sin(p * Mathf.PI)); // pulinho ao levantar (sem animação)
             MoverPara(pos);
             yield return null;
         }
@@ -782,53 +819,92 @@ public partial class CriaturaArena : MonoBehaviour
         TalvezFugir(peso);
     }
 
+    private static readonly int EstadoLevantar = Animator.StringToHash("getup");
+
+    private static readonly int EstadoSpecial02 = Animator.StringToHash("special02");
+
+    /// <summary>
+    /// Animação de um ataque especial sem animação própria: o primeiro especial do Digimon usa special01, o segundo
+    /// usa special02 (se ele tiver essa animação), o terceiro de novo special01, e assim por diante.
+    /// </summary>
+    private string AnimacaoEspecial(Tecnica t)
+    {
+        if (_repertorio == null || animator == null || !animator.isActiveAndEnabled || !animator.HasState(0, EstadoSpecial02))
+            return "special01";
+        var n = 0;
+        foreach (var x in _repertorio)
+        {
+            if (x == null || x.Basica || x.Tipo != TipoTecnica.Magica) continue;
+            if (x == t) return n % 2 == 1 ? "special02" : "special01";
+            n++;
+        }
+        return "special01";
+    }
+
+    /// <summary>Toca um estado do Animator pelo nome, se ele existir. false = não tem (usa a animação padrão).</summary>
+    private bool TocarEstado(string nome)
+    {
+        if (string.IsNullOrEmpty(nome) || animator == null || !animator.isActiveAndEnabled || animator.runtimeAnimatorController == null) return false;
+        var hash = Animator.StringToHash(nome);
+        if (!animator.HasState(0, hash)) return false;
+        animator.CrossFadeInFixedTime(hash, 0.1f);
+        return true;
+    }
+
+    /// <summary>Duração da animação "getup" (levantar) deste Digimon, limitada a 0,4–1,4 s; 0 se ele não tiver.</summary>
+    private float DuracaoLevantar()
+    {
+        if (animator == null || animator.runtimeAnimatorController == null || !animator.HasState(0, EstadoLevantar)) return 0f;
+        foreach (var c in animator.runtimeAnimatorController.animationClips)
+            if (c != null && c.name.StartsWith("getup")) return Mathf.Clamp(c.length * 0.9f, 0.4f, 1.4f);
+        return 0.8f;
+    }
+
     /// <summary>Técnica de longe: uma bola de energia na cor do elemento voa até o alvo.</summary>
     private IEnumerator Disparo(Tecnica t, CriaturaArena alvo)
     {
-        var bola = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        Destroy(bola.GetComponent<Collider>());
-        bola.name = "Disparo_" + t.Nome;
+        // Esfera de energia: brilho na cor do golpe, círculo mágico girando, miolo branco, rastro e faíscas soltando.
+        var bola = new GameObject("Disparo_" + t.Nome);
         _disparos.Add(bola);
-        var tamanho = _altura * (0.16f + 0.14f * Forca(t)); // técnica forte = disparo maior
-        bola.transform.localScale = Vector3.one * tamanho;
-        var r = bola.GetComponent<Renderer>();
-        var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
-        if (shader != null)
-        {
-            r.material = new Material(shader);
-            var cor = CorDoElemento(t.Atributo);
-            r.material.SetColor("_BaseColor", cor);
-            r.material.color = cor;
-        }
-        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        var rastro = bola.AddComponent<TrailRenderer>();
-        rastro.time = 0.2f;
-        rastro.startWidth = tamanho * 0.8f;
-        rastro.endWidth = 0f;
-        rastro.material = r.material;
-
+        var tamanho = _altura * (0.16f + 0.14f * Forca(t)) * FxTam(t); // técnica forte = disparo maior
+        var cor = t.Cor ?? CorDoElemento(t.Atributo);
         var inicio = transform.TransformPoint(PontoDisparoLocal() / Escala);
         bola.transform.position = inicio;
-        // Brilho em volta do disparo (vai junto com ele).
-        var halo = GameObject.CreatePrimitive(PrimitiveType.Quad);
-        Destroy(halo.GetComponent<Collider>());
-        halo.name = "Halo";
-        halo.GetComponent<Renderer>().material = Formas.MaterialSemLuz(CorDoElemento(t.Atributo), Formas.Brilho().texture, true);
-        halo.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        halo.AddComponent<OlharCamera>();
-        halo.transform.SetParent(bola.transform, false);
-        halo.transform.localScale = Vector3.one * 2.6f;
-        var velocidade = Perto * 7f;
+        var brilho = EfeitosBatalha.PlacaSolta(EfeitosBatalha.Tex("light_01"), new Color(cor.r, cor.g, cor.b, 0.95f), inicio, tamanho * 3.2f, aditivo: true);
+        brilho.transform.SetParent(bola.transform, true);
+        var magia = EfeitosBatalha.PlacaSolta(EfeitosBatalha.Tex("magic_02"), new Color(cor.r, cor.g, cor.b, 0.9f), inicio, tamanho * 2.4f, aditivo: true);
+        magia.transform.SetParent(bola.transform, true);
+        var giroMagia = magia.GetComponent<OlharCamera>();
+        var miolo = EfeitosBatalha.PlacaSolta(EfeitosBatalha.Tex("light_03"), EfeitosBatalha.FundoClaro ? EfeitosBatalha.Claro(cor, 1f) : new Color(1f, 1f, 1f, 0.95f), inicio, tamanho * 1.2f, aditivo: true);
+        miolo.transform.SetParent(bola.transform, true);
+        var rastro = bola.AddComponent<TrailRenderer>();
+        rastro.time = 0.25f;
+        rastro.startWidth = tamanho * 0.9f;
+        rastro.endWidth = 0f;
+        rastro.sharedMaterial = EfeitosBatalha.MaterialParticula();
+        rastro.colorGradient = new Gradient
+        {
+            colorKeys = new[] { new GradientColorKey(EfeitosBatalha.Claro(cor, 0.4f), 0f), new GradientColorKey(cor, 1f) },
+            alphaKeys = new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0f, 1f) }
+        };
+        rastro.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        var faiscas = EfeitosBatalha.Emitir("RastroDisparo", inicio, Quaternion.identity, new EfeitosBatalha.Particulas
+        {
+            Cor = cor, Tamanho = tamanho * 0.5f, Vida = 0.35f, Velocidade = tamanho * 0.6f, Taxa = 60f,
+            Forma = ParticleSystemShapeType.Sphere, Raio = tamanho * 0.3f, Duracao = 4f, Textura = EfeitosBatalha.Tex("spark_04"), Giro = 200f
+        }, bola.transform);
+        var velocidade = Perto * 7f * FxVel(t);
         // Vai em linha reta. Quem é esperto mira onde o alvo vai estar quando o disparo chegar.
         var tempoVoo = Vector3.Distance(inicio, alvo.Centro()) / Mathf.Max(0.0001f, velocidade);
         var mira = alvo.Centro() + new Vector3(alvo._velocidade.x, 0f, alvo._velocidade.z) * tempoVoo * Esperteza;
         var direcao = (mira - inicio).normalized;
         var alcance = Vector3.Distance(inicio, mira) + _altura;
-        var raioAcerto = tamanho * 0.5f + alvo._altura * 0.35f;
+        var raioAcerto = tamanho * 0.5f + alvo._altura * 0.35f * FxArea(t);
         var acertou = false;
         for (var andado = 0f; andado < alcance && alvo != null && alvo.Vivo; andado += velocidade * Time.deltaTime)
         {
             bola.transform.position += direcao * velocidade * Time.deltaTime;
+            if (giroMagia != null) giroMagia.giro += 540f * Time.deltaTime;
             var perto = alvo.Centro() - bola.transform.position;
             if (perto.sqrMagnitude < raioAcerto * raioAcerto) { acertou = true; break; }
             yield return null;
@@ -837,6 +913,12 @@ public partial class CriaturaArena : MonoBehaviour
         {
             if (acertou) alvo.ReceberGolpe(this, t);
             else TextoDeBatalha.Mostrar(alvo.Topo(), "Miss", TextoDeBatalha.CorDefesa, 48f);
+        }
+        // As faíscas que já saíram terminam de sumir sozinhas (não somem junto com o disparo).
+        if (faiscas != null)
+        {
+            faiscas.transform.SetParent(null, true);
+            faiscas.Stop(true, ParticleSystemStopBehavior.StopEmitting);
         }
         _disparos.Remove(bola);
         Destroy(bola);
@@ -936,10 +1018,12 @@ public partial class CriaturaArena : MonoBehaviour
         if (a != null && Dados != null)
         {
             critico = Random.value < CalculoDano.ChanceCritico(a, Dados);
-            dano = CalculoDano.Calcular(a, Dados, t, critico, atacante._bonusAtaque);
+            dano = CalculoDano.Calcular(a, Dados, t, critico, atacante._bonusAtaque * atacante._ataqueItem);
         }
         else dano = t != null && !t.Basica ? 20 : 10; // sem ficha: valores antigos
-        if (fracao < 0.999f) dano = Mathf.Max(1, Mathf.RoundToInt(dano * fracao));
+        // Itens de batalha (Offense/Defense Disk, Protection): mais dano de quem bate, menos em quem leva.
+        var fatorItens = fracao / Mathf.Max(0.1f, _defesaItem);
+        if (!Mathf.Approximately(fatorItens, 1f)) dano = Mathf.Max(1, Mathf.RoundToInt(dano * fatorItens));
 
         var defendeu = _estado == Estado.Defendendo;
         var corGolpe = t != null && t.Cor.HasValue ? t.Cor.Value
@@ -954,13 +1038,31 @@ public partial class CriaturaArena : MonoBehaviour
         else
         {
             if (critico) TextoDeBatalha.Mostrar(Topo() + Vector3.up * _altura * 0.15f, "Critical!", new Color(1f, 0.55f, 0.1f), 44f);
-            EfeitosBatalha.Impacto(Centro(), _altura * (0.5f + 0.3f * Forca(t)) * Mathf.Lerp(0.6f, 1f, fracao), corGolpe, forte);
-            // Faíscas saindo do ponto do impacto.
-            EfeitosBatalha.Emitir("Faiscas", Centro(), Quaternion.identity, new EfeitosBatalha.Particulas
+            // Impacto da técnica (Vitrine: tipo, cor e tamanho; padrão = o do elemento, "nenhum" = sem impacto).
+            var corImpacto = t != null && t.CorImpacto.HasValue ? t.CorImpacto.Value : corGolpe;
+            var tamImpacto = t != null ? Mathf.Clamp(t.ImpactoTamanho, 0.05f, 5f) : 1f;
+            var semImpacto = t != null && t.Impacto == "nenhum";
+            corGolpe = corImpacto; // faíscas também
+            if (!semImpacto)
             {
-                Cor = corGolpe, Tamanho = _altura * 0.1f, Vida = 0.35f, Velocidade = _altura * 2.5f,
+                EfeitosBatalha.Impacto(Centro(), _altura * (0.5f + 0.3f * Forca(t)) * Mathf.Lerp(0.6f, 1f, fracao) * tamImpacto, corImpacto, forte);
+                // Efeito pronto: o escolhido na Vitrine ou o do elemento do golpe (fogo, água, folhas...).
+                var elemento = t == null || t.Basica ? (a != null ? a.Base.Atribute : DigimonAttribute.Neutral) : t.Atributo;
+                var chave = t != null && !string.IsNullOrEmpty(t.Impacto) ? t.Impacto : VfxBatalha.Impacto(elemento);
+                VfxBatalha.Tocar(chave, Centro(), Quaternion.identity, _altura * Mathf.Lerp(0.6f, 1f, fracao) * tamImpacto, null, t != null ? t.CorImpacto : null);
+            }
+            // Faíscas saindo do ponto do impacto.
+            // Faíscas saindo pelas costas de quem levou (no sentido do golpe).
+            var sentido = atacante != null ? transform.position - atacante.transform.position : -transform.forward;
+            sentido.y = 0f;
+            sentido = sentido.sqrMagnitude > 1e-8f ? sentido.normalized : -transform.forward;
+            sentido = (sentido + Vector3.up * 0.25f).normalized;
+            EfeitosBatalha.Emitir("Faiscas", Centro(), Quaternion.LookRotation(sentido), new EfeitosBatalha.Particulas
+            {
+                Cor = corGolpe, Tamanho = _altura * 0.1f, Vida = 0.35f, Velocidade = _altura * (forte ? 4f : 3f),
                 Rajada = Mathf.RoundToInt((forte ? 30 : 14) * Mathf.Lerp(0.5f, 1f, fracao)),
-                Forma = ParticleSystemShapeType.Sphere, Raio = _altura * 0.1f, Duracao = 0.1f, Gravidade = 0.5f
+                Forma = ParticleSystemShapeType.Cone, Angulo = forte ? 40f : 30f, Raio = _altura * 0.08f, Duracao = 0.1f, Gravidade = 0.5f,
+                Textura = EfeitosBatalha.Tex("spark_01"), Esticar = 0.05f
             });
         }
 
@@ -974,6 +1076,8 @@ public partial class CriaturaArena : MonoBehaviour
         var arremessa = !defendeu && fracao > 0.5f && (forte || critico || peso > 0.55f || dano >= vidaAtual);
 
         ReceberDano(dano);
+        // Game feel: congela, treme, pisca e amassa (no nocaute quem cuida é o Morrer).
+        if (Vivo) FeelBatalha.Golpe(this, (peso + (forte ? 0.35f : 0f)) * Mathf.Lerp(0.5f, 1f, fracao), critico, defendeu, corGolpe);
         if (!Vivo)
         {
             if (arremessa || fracao > 0.5f) StartCoroutine(Arremesso(atacante, impulso, 0f, true));
@@ -1035,8 +1139,12 @@ public partial class CriaturaArena : MonoBehaviour
         }
         vidaAtual = Mathf.Max(0, vidaAtual - dano);
         if (hpBar != null) hpBar.SetHP(vidaAtual);
-        TextoDeBatalha.Mostrar(Topo(), dano.ToString(), EhParceiro() ? TextoDeBatalha.CorDanoParceiro : TextoDeBatalha.CorDanoInimigo, 64f);
+        if (doJogador) FeelBatalha.VidaParceiro(vidaAtual / (float)Mathf.Max(1, vidaMaxima));
+        // Número maior quanto mais o golpe tirou.
+        var tamanho = Mathf.Lerp(56f, 96f, Mathf.Clamp01(dano / (float)Mathf.Max(1, vidaMaxima) * 3f));
+        TextoDeBatalha.Mostrar(Topo(), dano.ToString(), EhParceiro() ? TextoDeBatalha.CorDanoParceiro : TextoDeBatalha.CorDanoInimigo, tamanho);
         RecebeuDano?.Invoke(this, dano);
+        if (Imortal && vidaAtual <= 0) { vidaAtual = vidaMaxima; if (hpBar != null) hpBar.SetHP(vidaAtual); } // vitrine de técnicas
         if (vidaAtual <= 0) Morrer();
     }
 
@@ -1048,6 +1156,8 @@ public partial class CriaturaArena : MonoBehaviour
         _estado = Estado.Caido;
         StopAllCoroutines();
         LimparDisparos();
+        FeelBatalha.Nocaute(this);
+        if (doJogador) FeelBatalha.VidaParceiro(0f);
         Derrotado?.Invoke(this);
         if (inimigo != null) inimigo.Vencer();
         if (_triggers.Contains("Down"))
@@ -1062,6 +1172,7 @@ public partial class CriaturaArena : MonoBehaviour
     public void Vencer()
     {
         podeLutar = false;
+        if (doJogador) FeelBatalha.VidaParceiro(1f);
         StopAllCoroutines();
         LimparDisparos();
         _estado = Estado.Livre;
@@ -1082,13 +1193,29 @@ public partial class CriaturaArena : MonoBehaviour
         Animar("Win");
     }
 
+    /// <summary>Derrotado: se desfaz em dados digitais (quadradinhos verdes subindo, a malha falhando e afundando).</summary>
     private IEnumerator Sumir(float espera)
     {
         if (espera > 0f) yield return new WaitForSeconds(espera);
-        var inicial = transform.localScale;
-        for (float t = 0; t < 1f; t += Time.deltaTime * 2.5f)
+        var verde = new Color(0.25f, 1f, 0.5f);
+        EfeitosBatalha.Emitir("Dados", Centro(), Quaternion.identity, new EfeitosBatalha.Particulas
         {
-            transform.localScale = Vector3.Lerp(inicial, Vector3.zero, t);
+            Cor = verde, Tamanho = _altura * 0.07f, Vida = 1.1f, Velocidade = _altura * 0.5f,
+            Taxa = 70f, Rajada = 30, Forma = ParticleSystemShapeType.Sphere, Raio = _altura * 0.4f,
+            Duracao = 0.8f, Gravidade = -0.25f, Quadrado = true
+        });
+        var malhas = new List<Renderer>();
+        foreach (var r in GetComponentsInChildren<Renderer>())
+            if (r is SkinnedMeshRenderer || r is MeshRenderer) malhas.Add(r);
+        var inicial = transform.localScale;
+        const float duracao = 0.9f;
+        for (float t = 0; t < duracao; t += Time.deltaTime)
+        {
+            var p = t / duracao;
+            // Falha cada vez mais (pisca sumindo) e achata de cima para baixo.
+            var visivel = Random.value > p * 0.85f;
+            foreach (var r in malhas) if (r != null) r.enabled = visivel;
+            transform.localScale = Vector3.Scale(inicial, new Vector3(1f + p * 0.15f, Mathf.Lerp(1f, 0.05f, p * p), 1f + p * 0.15f));
             yield return null;
         }
         Destroy(gameObject);
@@ -1114,7 +1241,21 @@ public partial class CriaturaArena : MonoBehaviour
         return ok ? Mathf.Max(0.01f, b.size.y) : Perto;
     }
 
-    private Vector3 Centro() => transform.position + Vector3.up * _altura * 0.5f;
+    public Vector3 Centro() => transform.position + Vector3.up * _altura * 0.5f;
+
+    /// <summary>Está no meio de um golpe (do começo da técnica até voltar a ficar livre).</summary>
+    public bool Agindo => _estado == Estado.Agindo;
+
+    /// <summary>O disparo mais recente deste Digimon ainda voando (null se não houver). A câmera do especial segue ele.</summary>
+    public Transform DisparoAtual
+    {
+        get
+        {
+            for (var i = _disparos.Count - 1; i >= 0; i--)
+                if (_disparos[i] != null) return _disparos[i].transform;
+            return null;
+        }
+    }
     private Vector3 Topo() => transform.position + Vector3.up * _altura * 1.05f;
 
     private static Color CorDoElemento(DigimonAttribute a)
@@ -1129,7 +1270,7 @@ public partial class CriaturaArena : MonoBehaviour
             case DigimonAttribute.Wind: return new Color(0.75f, 1f, 0.9f);
             case DigimonAttribute.Light: return new Color(1f, 1f, 0.8f);
             case DigimonAttribute.Dark: return new Color(0.55f, 0.2f, 0.8f);
-            default: return Color.white;
+            default: return new Color(0.55f, 0.6f, 1f); // neutro: azul-lilás (branco sumia na arena branca)
         }
     }
 }

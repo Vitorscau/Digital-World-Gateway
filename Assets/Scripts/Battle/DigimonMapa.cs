@@ -13,6 +13,7 @@ public class DigimonMapa : MonoBehaviour
     private void OnMouseDown()
     {
         if (GetComponent<WildDigimon>() != null) return; // o WildDigimon cuida do encontro
+        if (ToqueUI.Bloqueado()) return;
 
         BattleData.digimonClicadoID = digimonID;
         BattleData.digimonDoJogadorPrefab = prefabParaBatalha;

@@ -2,9 +2,11 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Um Digimon com nível (ficha + nível). Status no estilo Digimon World:
-/// HP, MP, Offense (ataque físico), Defense, Speed (velocidade) e Brains (inteligência:
-/// técnicas mágicas e decisões na luta).
+/// Um Digimon na luta. Status do Digimon Story: HP, SP (MaxMp), ATK (Offense), DEF (Defense),
+/// INT (Brains: técnicas de longe e decisões na luta), SPI (Spirit: defesa contra técnicas de longe) e SPD (Speed).
+/// Estilo Next Order (CrescimentoDigimon): status brutos acumulados x talento da espécie. O parceiro usa os dele
+/// (salvos); um selvagem usa o começo do estágio + o "nível" do spawn. <see cref="Level"/> não aparece para o jogador:
+/// é a força equivalente, usada no bônus de dano e para liberar os golpes da ficha.
 /// </summary>
 public class Digimon
 {
@@ -15,10 +17,34 @@ public class Digimon
 
     public List<DigimonMove> Moves { get; set; }
 
+    /// <summary>Status brutos (HP, SP, ATK, DEF, INT, SPD, SPI; veja StatusEspecie.Status).</summary>
+    public float[] Bruto { get; private set; }
+
+    /// <summary>O Digimon salvo do jogador (null = selvagem).</summary>
+    public DigimonSalvo Salvo { get; private set; }
+
+    /// <summary>Selvagem (ou teste): começo do estágio + crescimento até o "nível" do spawn.</summary>
     public Digimon(DigimonBase dBase, int dLevel)
     {
         Base = dBase;
-        Level = dLevel;
+        Bruto = new float[CrescimentoDigimon.N];
+        for (var s = 0; s < Bruto.Length; s++) Bruto[s] = CrescimentoDigimon.NoNivel(dBase.Stage, s, Mathf.Max(1, dLevel));
+        Iniciar();
+    }
+
+    /// <summary>Um Digimon da coleção (parceiro): os status acumulados dele, a amizade e a espécie atual.</summary>
+    public Digimon(DigimonSalvo d)
+    {
+        Salvo = d;
+        Base = d.Ficha;
+        Bruto = CrescimentoDigimon.Status(d);
+        Amizade = d.amizade;
+        Iniciar();
+    }
+
+    private void Iniciar()
+    {
+        Level = CrescimentoDigimon.NivelEquivalente(Bruto);
         HP = MaxHp;
 
         Moves = new List<DigimonMove>();
@@ -33,38 +59,27 @@ public class Digimon
         }
     }
 
-    private int Escala(int baseStat, int extra) => Mathf.FloorToInt((baseStat * Level + (Base.Ability / 4)) / 100f) + extra;
+    // ------------------------------------------------------------ Status
 
-    // ------------------------------------------------------------ Status (estilo Digimon World)
-
-    // Bônus de treino (0 a 100 = até +50%) e amizade do parceiro (0 a 100). Selvagens ficam em 0.
-    public int TreinoOffense, TreinoDefense, TreinoSpeed, TreinoBrains;
+    /// <summary>Amizade do parceiro (0 a 100). Selvagens ficam em 0.</summary>
     public int Amizade;
 
-    /// <summary>Usa o treino e a amizade do parceiro do jogador nesta batalha.</summary>
-    public Digimon AplicarParceiro(DigimonSalvo d)
-    {
-        if (d == null) return this;
-        TreinoOffense = d.treinoOffense;
-        TreinoDefense = d.treinoDefense;
-        TreinoSpeed = d.treinoSpeed;
-        TreinoBrains = d.treinoBrains;
-        Amizade = d.amizade;
-        return this;
-    }
+    private int Valor(StatusEspecie.Status s) => CrescimentoDigimon.NaLuta(Base, Bruto[(int)s], (int)s);
 
-    private static int ComTreino(int valor, int treino) => Mathf.RoundToInt(valor * (1f + Mathf.Clamp(treino, 0, 100) / 200f));
-
-    public int MaxHp => Escala(Base.MaxHp, 10);
-    /// <summary>Pontos para usar técnicas. Vem do SP da ficha.</summary>
-    public int MaxMp => Escala(Base.SpecialPoints, 8);
-    /// <summary>Força dos golpes físicos.</summary>
-    public int Offense => ComTreino(Escala(Base.Attack, 5), TreinoOffense);
-    public int Defense => ComTreino(Escala(Base.Defense, 5), TreinoDefense);
-    /// <summary>Velocidade: agir mais vezes, andar mais rápido e desviar.</summary>
-    public int Speed => ComTreino(Escala(Base.SpecialDefense, 5), TreinoSpeed); // o campo "SPD" da ficha
-    /// <summary>Inteligência: força das técnicas mágicas e qualidade das decisões na luta.</summary>
-    public int Brains => ComTreino(Escala(Base.Inteligence, 5), TreinoBrains);
+    /// <summary>HP (treino Physical).</summary>
+    public int MaxHp => Valor(StatusEspecie.Status.HP);
+    /// <summary>SP: pontos para usar técnicas (treino Wisdom).</summary>
+    public int MaxMp => Valor(StatusEspecie.Status.SP);
+    /// <summary>ATK: força dos golpes de perto (treino Offense).</summary>
+    public int Offense => Valor(StatusEspecie.Status.ATK);
+    /// <summary>DEF: defesa contra golpes de perto (treino Defense).</summary>
+    public int Defense => Valor(StatusEspecie.Status.DEF);
+    /// <summary>SPD: agir mais vezes, andar mais rápido e desviar (treino Agility).</summary>
+    public int Speed => Valor(StatusEspecie.Status.SPD);
+    /// <summary>INT: força das técnicas de longe e qualidade das decisões na luta (treino Mental).</summary>
+    public int Brains => Valor(StatusEspecie.Status.INT);
+    /// <summary>SPI: defesa contra técnicas de longe (treino Resolve).</summary>
+    public int Spirit => Valor(StatusEspecie.Status.SPI);
 
     /// <summary>
     /// Quão bem ele escolhe o que fazer (0 a 1), pela inteligência da espécie.

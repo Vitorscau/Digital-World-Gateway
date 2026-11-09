@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Popup de recompensa sobre o mapa (Figma: tela "2444", Frame 24 de 872 x 877):
-/// Acquired Tamer EXP, Acquired Digimon EXP, Acquired Money, Acquired Itens e o botão OK.
+/// Acquired Tamer EXP, Partner Friendship (era Acquired Digimon EXP), Acquired Money, Acquired Itens e o botão OK.
 /// As recompensas entram numa fila (<see cref="Enfileirar"/>) e aparecem uma por vez quando o jogador está no
 /// mapa sem outra tela aberta (quem mostra é a <see cref="HUDParceiro"/>).
 /// </summary>
@@ -15,7 +15,7 @@ public class TelaRecompensa : TelaFigma
 {
     public struct Recompensa
     {
-        public int XpTamer, XpDigimon, Bits;
+        public int XpTamer, Amizade, Bits;
         public RecompensaItem[] Itens;
     }
 
@@ -68,7 +68,7 @@ public class TelaRecompensa : TelaFigma
 
         Linha(painel, "Acquired Tamer EXP", $"{_r.XpTamer} EXP", 102f, 102f);
         Divisor(painel, 194f);
-        Linha(painel, "Acquired Digimon EXP", $"{_r.XpDigimon} EXP", 210f, 201f);
+        Linha(painel, "Partner Friendship", $"+{_r.Amizade}", 210f, 201f);
         Divisor(painel, 303f);
         Linha(painel, "Acquired Money", $"{_r.Bits} BIT", 320f, 310f);
         Divisor(painel, 421f);

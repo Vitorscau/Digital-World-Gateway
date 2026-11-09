@@ -309,7 +309,6 @@ GameObject:
   - component: {fileID: 164688666}
   - component: {fileID: 164688669}
   - component: {fileID: 164688671}
-  - component: {fileID: 164688670}
   m_Layer: 5
   m_Name: Canvas
   m_TagString: Untagged
@@ -403,14 +402,6 @@ MonoBehaviour:
   m_BlockingMask:
     serializedVersion: 2
     m_Bits: 4294967295
---- !u!81 &164688670
-AudioListener:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 164688664}
-  m_Enabled: 1
 --- !u!82 &164688671
 AudioSource:
   m_ObjectHideFlags: 0
@@ -2369,6 +2360,12 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 7742075587062135099, guid: 23e44d80b3a2daf4ea174f285309e257,
+        type: 3}
+      propertyPath: _theme
+      value: 
+      objectReference: {fileID: 11400000, guid: e22d80d666231cc4a88d4c34c835f2f7,
+        type: 2}
     - target: {fileID: 8641551497340972617, guid: 23e44d80b3a2daf4ea174f285309e257,
         type: 3}
       propertyPath: m_Name
@@ -4724,6 +4721,11 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 6614101381701084589, guid: 88c6861d76b4c49e18329bfbc54d44b5,
         type: 3}
+      propertyPath: field of view
+      value: 45
+      objectReference: {fileID: 0}
+    - target: {fileID: 6614101381701084589, guid: 88c6861d76b4c49e18329bfbc54d44b5,
+        type: 3}
       propertyPath: m_BackGroundColor.b
       value: 0
       objectReference: {fileID: 0}
@@ -4744,6 +4746,21 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6614101382141779485, guid: 88c6861d76b4c49e18329bfbc54d44b5,
         type: 3}
+      propertyPath: _pitchFar
+      value: 62
+      objectReference: {fileID: 0}
+    - target: {fileID: 6614101382141779485, guid: 88c6861d76b4c49e18329bfbc54d44b5,
+        type: 3}
+      propertyPath: _startZoom
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 6614101382141779485, guid: 88c6861d76b4c49e18329bfbc54d44b5,
+        type: 3}
+      propertyPath: _pitchClose
+      value: 18
+      objectReference: {fileID: 0}
+    - target: {fileID: 6614101382141779485, guid: 88c6861d76b4c49e18329bfbc54d44b5,
+        type: 3}
       propertyPath: SnapRotation
       value: 0
       objectReference: {fileID: 0}
@@ -4752,6 +4769,26 @@ PrefabInstance:
       propertyPath: _focusObject
       value: 
       objectReference: {fileID: 120377902}
+    - target: {fileID: 6614101382141779485, guid: 88c6861d76b4c49e18329bfbc54d44b5,
+        type: 3}
+      propertyPath: _maxDistance
+      value: 300
+      objectReference: {fileID: 0}
+    - target: {fileID: 6614101382141779485, guid: 88c6861d76b4c49e18329bfbc54d44b5,
+        type: 3}
+      propertyPath: _minDistance
+      value: 45
+      objectReference: {fileID: 0}
+    - target: {fileID: 6614101382141779485, guid: 88c6861d76b4c49e18329bfbc54d44b5,
+        type: 3}
+      propertyPath: _mirarNoCorpo
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6614101382141779485, guid: 88c6861d76b4c49e18329bfbc54d44b5,
+        type: 3}
+      propertyPath: _posicaoNaTela
+      value: 0.5
+      objectReference: {fileID: 0}
     - target: {fileID: 6614101382141779485, guid: 88c6861d76b4c49e18329bfbc54d44b5,
         type: 3}
       propertyPath: _gestureSettings._doubleTapZoomEnabled
@@ -6352,17 +6389,16 @@ MonoBehaviour:
     nivel: {x: 3, y: 12}
     bonusHabitat: 3
   tamanhoCelula: 80
-  pontosPorCelula: 3
-  chanceDePonto: 0.35
   sementeDoMundo: 2024
-  cicloMinutos: 60
-  duracaoMinutos: 30
   horaInicioDoDia: 6
   horaFimDoDia: 18
-  raioVisivelMetros: 200
   exigirDistanciaParaBatalhar: 0
   raioEncontroMetros: 40
   intervaloAtualizacao: 1
+  incluirTodasAsFichas: 1
+  metrosPorRecompensa: 100
+  xpTamerPorRecompensa: 10
+  xpParceiroPorRecompensa: 5
 --- !u!1001 &1824991154
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -6731,7 +6767,7 @@ PrefabInstance:
     - target: {fileID: 1543099713436082930, guid: f60d3318f51544447a28f1b3a3959a4a,
         type: 3}
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.size
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1543099713436082930, guid: f60d3318f51544447a28f1b3a3959a4a,
         type: 3}

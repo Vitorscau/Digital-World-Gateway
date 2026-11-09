@@ -3,15 +3,15 @@ using UnityEngine;
 
 /// <summary>
 /// Os Digitamas (ovos) do início do jogo. Cada um choca um Digimon Fresh diferente.
-/// Cores e desenhos conforme os ovos de Digimon World -next 0rder-:
-/// Botamon (laranja com bolinhas amarelas), Punimon (azul-claro com marcas azul-escuras),
-/// Poyomon (azul-escuro com fios ondulados roxos), Pabumon (fúcsia com círculos roxo-escuros)
-/// e Kuramon (branco com losangos pretos na metade de baixo).
-/// O ovo é uma malha gerada aqui (formato de ovo, mais largo embaixo) e a estampa é pintada por código.
+/// A estampa de 11 deles é a textura original dos ovos de Digimon World -next 0rder- (Resources/Digitama/Ovos);
+/// Dodomon e Chibomon não têm ovo no Next Order e ganham um desenho pintado por código, inspirado na linha
+/// deles (Dodomon: ovo azul com o triângulo vermelho da testa do Dorumon; Chibomon: ovo vermelho-claro com o
+/// "V" do Veemon). O ovo é uma malha gerada aqui (formato de ovo, mais largo embaixo); a textura dá uma volta
+/// no ovo (u) e vai da base ao topo (v), como no Next Order.
 /// </summary>
 public static class Digitamas
 {
-    public enum Padrao { Bolinhas, Manchas, Ondas, Circulos, Losangos, MeioAMeio, Nuvens, Liso, Escamas }
+    public enum Padrao { Bolinhas, Manchas, Ondas, Circulos, Losangos, MeioAMeio, Nuvens, Liso, Escamas, Triangulos, Vs }
 
     public class Tipo
     {
@@ -19,23 +19,28 @@ public static class Digitamas
         public string Descricao;
         public Color Base, Detalhe;
         public Padrao Padrao;
+        /// <summary>Textura pronta do Next Order (Resources/Digitama/Ovos/...). Vazio: pinta o padrão por código.</summary>
+        public string Textura;
     }
 
     private static Color H(string hex) => ColorUtility.TryParseHtmlString(hex, out var c) ? c : Color.magenta;
 
     public static readonly Tipo[] Todos =
     {
-        new Tipo { Fresh = "Botamon", Descricao = "Orange egg with yellow polka dots", Base = H("#F5872A"), Detalhe = H("#FFE45C"), Padrao = Padrao.Bolinhas },
-        new Tipo { Fresh = "Punimon", Descricao = "Light blue egg with dark blue markings", Base = H("#8FD3F7"), Detalhe = H("#1F4E9E"), Padrao = Padrao.Manchas },
-        new Tipo { Fresh = "Poyomon", Descricao = "Dark blue egg with wavy purple lines", Base = H("#23306E"), Detalhe = H("#A15BD6"), Padrao = Padrao.Ondas },
-        new Tipo { Fresh = "Pabumon", Descricao = "Fuchsia egg with dark purple circles", Base = H("#E5409A"), Detalhe = H("#4E1A63"), Padrao = Padrao.Circulos },
-        new Tipo { Fresh = "Kuramon", Descricao = "White egg with black diamonds on the lower half", Base = H("#F2F2F2"), Detalhe = H("#1A1A1A"), Padrao = Padrao.Losangos },
-        // Ovos de Next Order / Re:Digitize / Digimon Story (descrições curtas: cor e, quando há, o desenho).
-        new Tipo { Fresh = "Pichimon", Descricao = "Sky blue egg with white clouds", Base = H("#6EC6F5"), Detalhe = H("#FFFFFF"), Padrao = Padrao.Nuvens },
-        new Tipo { Fresh = "Conomon", Descricao = "Two-tone egg, white on top and orange on the bottom", Base = H("#F4F1EA"), Detalhe = H("#E8873A"), Padrao = Padrao.MeioAMeio },
-        new Tipo { Fresh = "Jyarimon", Descricao = "Red egg", Base = H("#D6312A"), Detalhe = H("#9E1B17"), Padrao = Padrao.Liso },
-        new Tipo { Fresh = "Dodomon", Descricao = "Blue egg", Base = H("#2F5FD0"), Detalhe = H("#1E3F96"), Padrao = Padrao.Liso },
-        new Tipo { Fresh = "Chibomon", Descricao = "Light red egg", Base = H("#F06A5E"), Detalhe = H("#C9443B"), Padrao = Padrao.Liso },
+        new Tipo { Fresh = "Botamon", Descricao = "Orange egg with yellow polka dots", Base = H("#C07A10"), Detalhe = H("#E8C93A"), Padrao = Padrao.Bolinhas, Textura = "egg01" },
+        new Tipo { Fresh = "Punimon", Descricao = "Light blue egg with dark blue markings", Base = H("#2BA6F2"), Detalhe = H("#0A5BD8"), Padrao = Padrao.Manchas, Textura = "egg02" },
+        new Tipo { Fresh = "Poyomon", Descricao = "Dark blue egg with wavy purple lines", Base = H("#23218F"), Detalhe = H("#6A5CF0"), Padrao = Padrao.Ondas, Textura = "egg03" },
+        new Tipo { Fresh = "Pabumon", Descricao = "Purple egg with dark purple circles", Base = H("#7A2E7E"), Detalhe = H("#4E1A4E"), Padrao = Padrao.Circulos, Textura = "egg05" },
+        new Tipo { Fresh = "Kuramon", Descricao = "Gray egg with black diamonds", Base = H("#C4C4C4"), Detalhe = H("#1A1A1A"), Padrao = Padrao.Losangos, Textura = "egg09" },
+        new Tipo { Fresh = "Pichimon", Descricao = "Sky blue egg with white clouds", Base = H("#6CCDE6"), Detalhe = H("#FFFFFF"), Padrao = Padrao.Nuvens, Textura = "egg10" },
+        new Tipo { Fresh = "Conomon", Descricao = "Two-tone egg, cream on top and brown on the bottom", Base = H("#E3DFA0"), Detalhe = H("#A0623A"), Padrao = Padrao.MeioAMeio, Textura = "egg08" },
+        new Tipo { Fresh = "Jyarimon", Descricao = "Red egg with dark red spots", Base = H("#C80000"), Detalhe = H("#7A0010"), Padrao = Padrao.Manchas, Textura = "egg06" },
+        new Tipo { Fresh = "Yuramon", Descricao = "Dark green egg with light green stripes", Base = H("#0A5520"), Detalhe = H("#7AC81A"), Padrao = Padrao.Ondas, Textura = "egg12" },
+        new Tipo { Fresh = "Zerimon", Descricao = "White egg with orange triangles", Base = H("#DEDED6"), Detalhe = H("#F4A040"), Padrao = Padrao.Triangulos, Textura = "egg07" },
+        new Tipo { Fresh = "YukimiBotamon", Descricao = "Pale blue egg with dark blue scuff marks", Base = H("#9AA0D6"), Detalhe = H("#5A6C9A"), Padrao = Padrao.Manchas, Textura = "egg04" },
+        // Sem ovo no Next Order: desenho próprio inspirado na linha evolutiva.
+        new Tipo { Fresh = "Dodomon", Descricao = "Blue egg with red triangles", Base = H("#2F5FD0"), Detalhe = H("#E0302A"), Padrao = Padrao.Triangulos },
+        new Tipo { Fresh = "Chibomon", Descricao = "Light red egg with white V marks", Base = H("#F06A5E"), Detalhe = H("#FFFFFF"), Padrao = Padrao.Vs },
     };
 
     // ------------------------------------------------------------ Malha
@@ -75,9 +80,10 @@ public static class Digitamas
         {
             var a = i * (voltas + 1) + j;
             var b = a + voltas + 1;
-            // Sentido horário visto de fora (frente das faces para fora no Unity).
-            tris.Add(a); tris.Add(a + 1); tris.Add(b);
-            tris.Add(a + 1); tris.Add(b + 1); tris.Add(b);
+            // Sentido horário visto de fora (frente das faces para fora no Unity): o ângulo cresce para a direita
+            // de quem olha de fora e o anel de cima fica acima, então a ordem é a -> b -> a+1.
+            tris.Add(a); tris.Add(b); tris.Add(a + 1);
+            tris.Add(a + 1); tris.Add(b); tris.Add(b + 1);
         }
         _malha = new Mesh { name = "Digitama" };
         _malha.SetVertices(verts);
@@ -106,6 +112,18 @@ public static class Digitamas
     public static Texture2D Textura(Tipo t)
     {
         if (_texturas.TryGetValue(t.Fresh, out var pronta) && pronta != null) return pronta;
+        // Textura original do ovo (Next Order), quando existe.
+        if (!string.IsNullOrEmpty(t.Textura))
+        {
+            var original = Resources.Load<Texture2D>("Digitama/Ovos/" + t.Textura);
+            if (original != null)
+            {
+                original.wrapModeU = TextureWrapMode.Repeat;
+                original.wrapModeV = TextureWrapMode.Clamp;
+                _texturas[t.Fresh] = original;
+                return original;
+            }
+        }
         const int w = 512, h = 256;
         var tex = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "Digitama_" + t.Fresh, wrapModeU = TextureWrapMode.Repeat, wrapModeV = TextureWrapMode.Clamp };
         var px = new Color[w * h];
@@ -296,6 +314,48 @@ public static class Digitamas
             case Padrao.Liso:
                 // Só um degradê suave para a base (o ovo é de uma cor só).
                 return Mathf.Clamp01(0.35f - y * 0.3f);
+            case Padrao.Triangulos:
+            {
+                // Triângulos apontando para baixo em três fileiras desencontradas (como a marca do Dorumon).
+                var m = 0f;
+                for (var linha = 0; linha < 3; linha++)
+                {
+                    var cy = 0.32f + linha * 0.3f;
+                    const int colunas = 7;
+                    for (var c = 0; c < colunas; c++)
+                    {
+                        var cx = (c + (linha % 2) * 0.5f) * volta / colunas;
+                        var dx = Mathf.Abs(Delta(x, cx, volta));
+                        var dy = cy - y; // 0 no topo do triângulo, cresce para baixo
+                        const float altura = 0.16f, meiaBase = 0.1f;
+                        if (dy < 0f || dy > altura) continue;
+                        var largura = meiaBase * (1f - dy / altura);
+                        m = Mathf.Max(m, Mathf.Clamp01((largura - dx) * 120f) * Mathf.Clamp01(dy * 120f) * Mathf.Clamp01((altura - dy) * 120f));
+                    }
+                }
+                return m;
+            }
+            case Padrao.Vs:
+            {
+                // "V" em duas fileiras desencontradas (o V da testa do Veemon).
+                var m = 0f;
+                for (var linha = 0; linha < 2; linha++)
+                {
+                    var cy = 0.45f + linha * 0.38f;
+                    const int colunas = 6;
+                    for (var c = 0; c < colunas; c++)
+                    {
+                        var cx = (c + (linha % 2) * 0.5f) * volta / colunas;
+                        var dx = Mathf.Abs(Delta(x, cx, volta));
+                        var dy = y - (cy - 0.11f); // de baixo (ponta do V) para cima
+                        if (dy < -0.02f || dy > 0.16f || dx > 0.14f) continue;
+                        // Duas hastes: linha y = ponta + 1,1 * |dx|, com espessura.
+                        var d = Mathf.Abs(dy - dx * 1.1f) / Mathf.Sqrt(1f + 1.21f);
+                        m = Mathf.Max(m, Borda(d, 0.022f) * Mathf.Clamp01((0.16f - dy) * 60f));
+                    }
+                }
+                return m;
+            }
             default:
             {
                 // Losangos pretos numa faixa da metade de baixo.

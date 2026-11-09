@@ -20,7 +20,7 @@ public class HUDParceiro : MonoBehaviour
 {
     private static readonly (string sprite, Action abrir)[] Botoes =
     {
-        ("Group 20", () => TelaFigma.Abrir<TelaScan>()),
+        ("Group 20", () => TelaFigma.Abrir<TelaScanLista>()),
         ("Group 21", () => TelaFigma.Abrir<TelaPerfil>()),
         ("Group 22", () => TelaFigma.Abrir<TelaStorage>()),
         ("Group 23", () => TelaFigma.Abrir<TelaBag>()),
@@ -31,7 +31,8 @@ public class HUDParceiro : MonoBehaviour
     private Image _retrato2D;
     private RawImage _retrato3D;
     private RetratoVivo _vivo;
-    private GameObject _aviso;
+    private Image _sprite; // sprite pixel art animada (quando a espécie tem)
+    private BalaoNecessidade _balao; // balão do Digimon World com o que ele precisa (fome, cocô, sono, triste)
     private float _proximoAviso;
     private TMP_Text _nivel, _nome;
     private RectTransform _xpFundo, _xp;
@@ -98,6 +99,20 @@ public class HUDParceiro : MonoBehaviour
         TelaRecompensa.Fechou += AoFecharRecompensa;
         Atualizar();
         AplicarLayoutFigma();
+        IndicadorDigilure.Criar(transform);
+        MontarBotoesExtras();
+    }
+
+    /// <summary>Botões PvP e Eggs no canto direito do mapa, abaixo da bússola.</summary>
+    private GameObject _botoesExtras;
+
+    private void MontarBotoesExtras()
+    {
+        var area = FigmaUI.Tela(transform, "BotoesExtras", 60);
+        _botoesExtras = area.GetComponentInParent<Canvas>().gameObject;
+        const float e = 0.5f, w = 395f * e;
+        FigmaUI.BotaoBack(area, FigmaUI.Largura - 30f - w, 170f, () => { if (!TelaFigma.AlgumaAberta && !Dialogo.Aberto) TelaFigma.Abrir<TelaPvp>(); }, "PvP", e);
+        FigmaUI.BotaoBack(area, FigmaUI.Largura - 30f - w, 250f, () => { if (!TelaFigma.AlgumaAberta && !Dialogo.Aberto) TelaFigma.Abrir<TelaOvos>(); }, "Eggs", e);
     }
 
     private void AoFecharRecompensa() => _levelUpVerificado = false; // subiu de nível com a missão? mostra em seguida
@@ -155,16 +170,53 @@ public class HUDParceiro : MonoBehaviour
 
     private void AtualizarAviso()
     {
-        if (_aviso != null) _aviso.SetActive(CuidadoDigimon.PrecisaDeAtencao(PerfilJogador.Atual.Parceiro));
+        if (_balao != null) _balao.Atualizar(PerfilJogador.Atual.Parceiro);
     }
 
     private float _proximaDigivolucao;
 
+    // ------------------------------------------------------------ Esconder a HUD durante os diálogos
+    private bool _hudVisivel = true;
+    private readonly List<CanvasGroup> _gruposHud = new List<CanvasGroup>();
+
+    /// <summary>Com um diálogo aberto no mapa, a HUD some (o personagem e a caixa de fala ficam sozinhos).</summary>
+    private void MostrarHud(bool mostrar)
+    {
+        if (_hudVisivel == mostrar) return;
+        _hudVisivel = mostrar;
+        if (_gruposHud.Count == 0)
+        {
+            var alvos = new List<GameObject>();
+            if (_pecas.Count > 0 && _pecas[0].img != null && _pecas[0].img.transform.parent != null) alvos.Add(_pecas[0].img.transform.parent.gameObject);
+            foreach (var c in GetComponentsInChildren<Canvas>(true)) if (c.isRootCanvas || c.transform.parent == transform) alvos.Add(c.gameObject);
+            foreach (var go in alvos)
+            {
+                var g = go.GetComponent<CanvasGroup>();
+                if (g == null) g = go.AddComponent<CanvasGroup>();
+                if (!_gruposHud.Contains(g)) _gruposHud.Add(g);
+            }
+        }
+        foreach (var g in _gruposHud)
+        {
+            if (g == null) continue;
+            g.alpha = mostrar ? 1f : 0f;
+            g.blocksRaycasts = mostrar;
+        }
+    }
+
     private void Update()
     {
+        MostrarHud(!Dialogo.Aberto);
+        // PvP e Eggs: só com a HUD na tela (somem no aviso "Stay Aware", nos diálogos e com uma tela aberta).
+        if (_botoesExtras != null)
+        {
+            var ver = _barra != null && _barra.gameObject.activeInHierarchy && !Dialogo.Aberto && !TelaFigma.AlgumaAberta;
+            if (_botoesExtras.activeSelf != ver) _botoesExtras.SetActive(ver);
+        }
         if (Time.unscaledTime > _proximoAviso) { _proximoAviso = Time.unscaledTime + 30f; AtualizarAviso(); }
+        VerificarOnline();
         // Espera a tela de aviso inicial ("Stay Aware") sair antes de anunciar o Level Up.
-        if (_barra == null || !_barra.gameObject.activeInHierarchy || TelaFigma.AlgumaAberta) return;
+        if (_barra == null || !_barra.gameObject.activeInHierarchy || TelaFigma.AlgumaAberta || Dialogo.Aberto) return;
         if (TelaRecompensa.MostrarProxima()) return; // recompensas de missão concluída
         if (!_levelUpVerificado)
         {
@@ -172,6 +224,32 @@ public class HUDParceiro : MonoBehaviour
             TelaLevelUp.MostrarSePreciso();
             return;
         }
+        if (Raids.AbrirAoVoltar != null)
+        {
+            // Voltou de uma luta de raid: reabre a raid (resgatar a recompensa ou lutar de novo).
+            var raid = Raids.AbrirAoVoltar;
+            Raids.AbrirAoVoltar = null;
+            TelaRaid.Abrir(raid, null);
+            return;
+        }
+        if (Pvp.AbrirAoVoltar)
+        {
+            Pvp.AbrirAoVoltar = false;
+            TelaFigma.Abrir<TelaPvp>();
+            return;
+        }
+        if (Time.unscaledTime < _proximoDialogo) return;
+        _proximoDialogo = Time.unscaledTime + 1.5f;
+        var pronto = Ovos.ProximoPronto(PerfilJogador.Atual);
+        if (pronto != null && Tutoriais.JaViu("mapa")) { TelaChocarOvo.Mostrar(pronto); return; } // ovo chocando!
+        if (_convites.Count > 0 && Tutoriais.JaViu("mapa"))
+        {
+            var (r, de) = _convites[0];
+            _convites.RemoveAt(0);
+            if (r.Ativa) { TelaConviteRaid.Mostrar(r, de); return; }
+        }
+        if (DialogoDoMapa()) return;                        // tutorial e pedidos do Jijimon
+        if (TelaRecompensaDiaria.MostrarSePreciso()) return; // recompensa diária (uma vez por dia)
         // Hora de digivolver? (nível ou idade, e o caminho pelas condições de cuidado)
         if (Time.unscaledTime < _proximaDigivolucao) return;
         _proximaDigivolucao = Time.unscaledTime + 5f;
@@ -182,7 +260,62 @@ public class HUDParceiro : MonoBehaviour
             {
                 var controlador = FindFirstObjectByType<DigimonController>();
                 if (controlador != null) controlador.SetDigimon(f);
+                Tutoriais.Agendar("digivolucao");
             });
+    }
+
+    private float _proximoDialogo;
+
+    // ------------------------------------------------------------ Online (amigos e convites de raid)
+
+    private readonly List<(InfoRaid raid, string de)> _convites = new List<(InfoRaid, string)>();
+    private readonly HashSet<string> _convitesVistos = new HashSet<string>();
+    private float _proximosConvites = 5f, _proximaPublicacao = 3f;
+
+    private void VerificarOnline()
+    {
+        if (!Rede.Online) return;
+        if (Time.unscaledTime > _proximaPublicacao)
+        {
+            _proximaPublicacao = Time.unscaledTime + 180f; // "visto por último" para os amigos
+            Rede.Rodar(Amigos.Publicar());
+        }
+        if (Time.unscaledTime > _proximosConvites)
+        {
+            _proximosConvites = Time.unscaledTime + 45f;
+            Rede.Rodar(Raids.Convites(lista =>
+            {
+                foreach (var c in lista)
+                    if (_convitesVistos.Add(c.raid.Id)) _convites.Add(c);
+            }));
+        }
+    }
+
+    /// <summary>
+    /// Diálogos do Jijimon no mapa, em ordem: o primeiro explica a HUD; cada um dos outros aparece quando o
+    /// pedido anterior (missão de personagem) termina, e entrega o próximo pedido.
+    /// </summary>
+    private static readonly (string pedidoAnterior, string dialogo)[] DialogosMapa =
+    {
+        (null, "mapa"),
+        ("npc_dados1", "pedido_batalha"),
+        ("npc_vencer1", "pedido_cuidado"),
+        ("npc_alimentar1", "pedido_scan"),
+        ("npc_capturar1", "pedido_lure"),
+        ("npc_lure", "pedido_andar"),
+    };
+
+    private static bool DialogoDoMapa()
+    {
+        if (Tutoriais.MostrarAgendado()) return true; // ex.: explicação depois da primeira digivolução
+        var p = PerfilJogador.Atual;
+        foreach (var (anterior, dialogo) in DialogosMapa)
+        {
+            if (Tutoriais.JaViu(dialogo)) continue;
+            if (anterior != null && !p.missoesNpc.Exists(m => m.id == anterior && m.resgatada)) continue;
+            return Tutoriais.Mostrar(dialogo);
+        }
+        return false;
     }
 
     /// <summary>Jogo novo (sem Digitama escolhido): vai direto para a escolha do ovo.</summary>
@@ -228,34 +361,48 @@ public class HUDParceiro : MonoBehaviour
         var painel = Peca("Painel", 1f, 41f, 998f, 222f);
         FigmaUI.Imagem(painel, FigmaUI.S("hud_painel_parceiro"));
 
+        // Quadro do retrato: paisagem pixel art recortada no formato da "torre" do painel, com a sprite
+        // animada do parceiro em pé no campo.
+        var quadro = Peca("QuadroRetrato", 1f, 41f, 998f, 222f);
+        FigmaUI.Imagem(quadro, FigmaUI.S("retrato_mascara"));
+        quadro.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+        var paisagem = Peca("Paisagem", 9f, 44f, 160f, 176f);
+        paisagem.SetParent(quadro, true);
+        FigmaUI.Imagem(paisagem, FigmaUI.S("retrato_paisagem"));
+        var sprite = Peca("Sprite", 25f, 84f, 128f, 128f); // 16 px x 8, em pé no campo
+        sprite.SetParent(quadro, true);
+        _sprite = FigmaUI.Imagem(sprite, null);
+        _sprite.preserveAspect = true;
+
         // Retrato: arte 2D do Gabumon (Figma) ou foto 3D dos outros parceiros.
         var retrato = Peca("Retrato", 8f, 4f, 217f, 228f);
         _retrato2D = FigmaUI.Imagem(retrato, FigmaUI.S("hud_retrato_parceiro"));
         _retrato2D.preserveAspect = true;
         var foto = Peca("Foto", 0f, -10f, 235f, 235f);
         _retrato3D = foto.gameObject.AddComponent<RawImage>();
-        _retrato3D.raycastTarget = true;
-        // Tocar no rosto do parceiro abre a cena de cuidado (V-Pet em AR).
-        var botao = foto.gameObject.AddComponent<Button>();
-        botao.targetGraphic = _retrato3D;
+        _retrato3D.raycastTarget = false; // a foto 3D é maior que o quadro: não pode pegar o toque do botão ao lado
+        // Tocar no quadro do parceiro abre a cena de cuidado (V-Pet em AR). A área de toque é só o quadro
+        // (antes era a foto inteira, que em algumas telas cobria o botão do Digivice).
+        var toque = Peca("ToqueRetrato", 9f, 44f, 160f, 176f);
+        var alvoToque = FigmaUI.Imagem(toque, null, new Color(0, 0, 0, 0));
+        alvoToque.raycastTarget = true;
+        var botao = toque.gameObject.AddComponent<Button>();
+        botao.targetGraphic = alvoToque;
         botao.onClick.AddListener(() => { if (!TelaFigma.AlgumaAberta) TelaCarregamento.Ir(Cenas.Cuidado); });
 
-        // Aviso "!" quando ele precisa de atenção (fome, tristeza, cansaço, sujeira).
-        var aviso = Peca("Aviso", 170f, 0f, 62f, 62f);
-        FigmaUI.Imagem(aviso, FigmaUI.Arredondado(), new Color(1f, 0.25f, 0.3f)).type = Image.Type.Sliced;
-        FigmaUI.Esticar(FigmaUI.Texto(aviso, "!", 46f * k, FigmaUI.Peso.Negrito, TMPro.TextAlignmentOptions.Center).rectTransform);
-        _aviso = aviso.gameObject;
-        _aviso.SetActive(false);
+        // Balão do Digimon World com o que ele precisa (no lugar do antigo "!"), saindo do canto do quadro.
+        _balao = BalaoNecessidade.Criar(Peca("Balao", 108f, -52f, 104f, 111f)); // 31 x 33 px da imagem, ampliados
 
-        _nivel = FigmaUI.Texto(Peca("Nivel", 160f, 139f, 105f, 84f), "", 70f * k, FigmaUI.Peso.Negrito, TextAlignmentOptions.Right);
-        _nivel.characterSpacing = 6f;
+        // Em cima da barra: o nome do parceiro à esquerda (logo depois do quadro) e o DP alinhado à direita da barra.
+        _nivel = FigmaUI.Texto(Peca("DP", 184f, 131f, 791.5f, 80f), "", 48f * k, FigmaUI.Peso.Negrito, TextAlignmentOptions.BottomRight);
         FigmaUI.Esticar(_nivel.rectTransform);
-        _nome = FigmaUI.Texto(Peca("Nome", 270f, 169f, 400f, 48f), "", 40f * k, FigmaUI.Peso.Normal, TextAlignmentOptions.Left);
+        _nome = FigmaUI.Texto(Peca("Nome", 184f, 131f, 560f, 80f), "", 48f * k, FigmaUI.Peso.Normal, TextAlignmentOptions.BottomLeft);
         FigmaUI.Esticar(_nome.rectTransform);
 
-        _xpFundo = Peca("BarraFundo", 213f, 225f, 762.5f, 18f);
+        // Barra de EXP de ponta a ponta da faixa de baixo (começa embaixo do quadro).
+        _xpFundo = Peca("BarraFundo", 50f, 225f, 925.5f, 18f);
         FigmaUI.Imagem(_xpFundo, FigmaUI.S("hud_barra_fundo"));
-        _xp = Peca("BarraEXP", 220f, 229f, 755f, 10f);
+        _xp = Peca("BarraEXP", 57f, 229f, 918f, 10f);
         var xpImg = FigmaUI.Imagem(_xp, FigmaUI.S("hud_barra_xp"));
         xpImg.type = Image.Type.Filled;
         xpImg.fillMethod = Image.FillMethod.Horizontal;
@@ -334,11 +481,25 @@ public class HUDParceiro : MonoBehaviour
         var d = PerfilJogador.Atual.Parceiro;
         var ficha = d?.Ficha;
         var nome = ficha != null ? ficha.Name.Trim() : d?.especie ?? "";
-        _nivel.text = d != null ? d.nivel.ToString() : "";
+        _nivel.text = d != null && ficha != null ? $"<size=75%>DP</size> {CrescimentoDigimon.DP(d)}" : ""; // DP à direita da barra
         _nome.text = nome;
-        _xp.GetComponent<Image>().fillAmount = d != null ? Mathf.Clamp01((float)d.xp / PerfilJogador.XpDigimonParaProximoNivel(d.nivel)) : 0f;
+        // A barra (antes EXP) mostra o tempo até a próxima digivolução.
+        _xp.GetComponent<Image>().fillAmount = d != null ? Digivolucao.FracaoTempo(d) : 0f;
 
-        // Rosto 3D animado do parceiro (no lugar da arte 2D do Gabumon).
+        // Sprite pixel art animada do parceiro. A foto continua lá, transparente, só para receber o toque.
+        var temSprite = SpritesDigimon.Mostrar(_sprite, ficha);
+        _sprite.enabled = temSprite;
+        if (temSprite)
+        {
+            if (_vivo != null) { Destroy(_vivo.gameObject); _vivo = null; }
+            _retrato2D.gameObject.SetActive(false);
+            _retrato3D.texture = null;
+            _retrato3D.color = new Color(1, 1, 1, 0);
+            AtualizarAviso();
+            return;
+        }
+
+        // Sem sprite: rosto 3D animado do parceiro (no lugar da arte 2D do Gabumon).
         if (_vivo == null || _vivo.Ficha != ficha)
         {
             if (_vivo != null) Destroy(_vivo.gameObject);

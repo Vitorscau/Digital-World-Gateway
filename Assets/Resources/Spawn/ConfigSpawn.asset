@@ -1,0 +1,141 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab29ab3f5b0430c4982a62d117a96e22, type: 3}
+  m_Name: ConfigSpawn
+  m_EditorClassIdentifier: Assembly-CSharp::ConfigSpawn
+  chanceDePonto: 0.35
+  pontosPorCelula: 3
+  cicloMinutos: 60
+  duracaoMinutos: 30
+  raioVisivelMetros: 200
+  bonusHabitat: 2
+  estagios:
+  - estagio: 0
+    peso: 0.025
+    nivel: {x: 1, y: 2}
+    tamerMinimo: 0
+  - estagio: 1
+    peso: 0.03
+    nivel: {x: 1, y: 5}
+    tamerMinimo: 0
+  - estagio: 2
+    peso: 0.02
+    nivel: {x: 3, y: 12}
+    tamerMinimo: 6
+  - estagio: 3
+    peso: 0.008
+    nivel: {x: 10, y: 22}
+    tamerMinimo: 10
+  - estagio: 6
+    peso: 0.008
+    nivel: {x: 10, y: 22}
+    tamerMinimo: 10
+  - estagio: 4
+    peso: 0.003
+    nivel: {x: 20, y: 35}
+    tamerMinimo: 15
+  - estagio: 5
+    peso: 0.001
+    nivel: {x: 35, y: 50}
+    tamerMinimo: 20
+  especies:
+  - nome: Tsumemon
+    desligado: 0
+    multiplicador: 0.5
+    habitatProprio: 1
+    habitats: 1
+    periodoProprio: 0
+    periodo: 2
+  - nome: Tsunomon
+    desligado: 0
+    multiplicador: 0.5
+    habitatProprio: 0
+    habitats: 7
+    periodoProprio: 0
+    periodo: 0
+  - nome: Yokomon
+    desligado: 0
+    multiplicador: 0.5
+    habitatProprio: 0
+    habitats: 2
+    periodoProprio: 1
+    periodo: 1
+  - nome: Veemon
+    desligado: 0
+    multiplicador: 2
+    habitatProprio: 1
+    habitats: 3
+    periodoProprio: 0
+    periodo: 0
+  - nome: Tokomon
+    desligado: 0
+    multiplicador: 0.5
+    habitatProprio: 0
+    habitats: 7
+    periodoProprio: 1
+    periodo: 0
+  - nome: Patamon
+    desligado: 0
+    multiplicador: 1
+    habitatProprio: 0
+    habitats: 3
+    periodoProprio: 1
+    periodo: 1
+  - nome: Tanemon
+    desligado: 0
+    multiplicador: 1
+    habitatProprio: 0
+    habitats: 2
+    periodoProprio: 0
+    periodo: 0
+  - nome: Tsukaimon
+    desligado: 0
+    multiplicador: 1
+    habitatProprio: 1
+    habitats: 1
+    periodoProprio: 0
+    periodo: 2
+  - nome: Gomamon
+    desligado: 0
+    multiplicador: 1
+    habitatProprio: 0
+    habitats: 4
+    periodoProprio: 0
+    periodo: 0
+  - nome: Bukamon
+    desligado: 0
+    multiplicador: 1
+    habitatProprio: 0
+    habitats: 4
+    periodoProprio: 0
+    periodo: 0
+  - nome: Biyomon
+    desligado: 0
+    multiplicador: 1
+    habitatProprio: 1
+    habitats: 6
+    periodoProprio: 1
+    periodo: 1
+  - nome: Agumon_black
+    desligado: 0
+    multiplicador: 2
+    habitatProprio: 0
+    habitats: 1
+    periodoProprio: 0
+    periodo: 0
+  - nome: Palmon
+    desligado: 0
+    multiplicador: 1.5
+    habitatProprio: 0
+    habitats: 2
+    periodoProprio: 0
+    periodo: 0

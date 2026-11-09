@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -19,31 +20,115 @@ public class EfeitosBatalha : MonoBehaviour
         }
     }
 
+    // ------------------------------------------------------------ Texturas de efeito
+    // Kenney "Particle Pack" e "Smoke Particles" (CC0, domínio público) em Resources/VFX/Kenney: faíscas, estrelas,
+    // magia, brilhos, anéis, cortes, chamas e fumaça, mais duas folhas 3x3 (explosao_atlas e poeira_atlas).
+
+    private static readonly Dictionary<string, Texture2D> _texturas = new Dictionary<string, Texture2D>();
+    private static readonly Dictionary<Texture, Material> _matAditivo = new Dictionary<Texture, Material>();
+    private static readonly Dictionary<Texture, Material> _matFumaca = new Dictionary<Texture, Material>();
+
+    /// <summary>Textura de efeito pelo nome (ex.: "spark_01", "star_06", "magic_02"). Sem ela, o brilho redondo de sempre.</summary>
+    public static Texture2D Tex(string nome)
+    {
+        if (!_texturas.TryGetValue(nome, out var t))
+        {
+            t = Resources.Load<Texture2D>("VFX/Kenney/" + nome);
+            _texturas[nome] = t;
+        }
+        return t != null ? t : Formas.Brilho().texture;
+    }
+
+    /// <summary>Material de partícula com esta textura: aditivo (energia, luz) ou mistura normal (fumaça, poeira).</summary>
+    public static Material MaterialDe(Texture tex, bool aditivo)
+    {
+        if (tex == null) return MaterialParticula();
+        if (FundoClaro) aditivo = false; // luz somada some no fundo branco
+        var cache = aditivo ? _matAditivo : _matFumaca;
+        if (cache.TryGetValue(tex, out var m) && m != null) return m;
+        m = new Material(MaterialBase(aditivo)) { name = (aditivo ? "Luz_" : "Fumaca_") + tex.name };
+        if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+        m.mainTexture = tex;
+        cache[tex] = m;
+        return m;
+    }
+
     // ------------------------------------------------------------ Partículas e linhas (ataques especiais)
 
-    private static Material _materialParticula;
+    /// <summary>
+    /// Fundo claro (a arena branca sem AR): luz somada (aditivo) não aparece sobre branco, então os efeitos usam
+    /// mistura normal (cor por cima). No AR, com o mundo real de fundo, o brilho somado fica bonito.
+    /// A ArenaRede liga isto ao montar a arena sem AR.
+    /// </summary>
+    public static bool FundoClaro;
+
+    /// <summary>Tamanho dos efeitos: na arena sem AR a câmera fica longe (vista isométrica), então eles crescem.</summary>
+    public static float Escala => FundoClaro ? 1.7f : 1f;
 
     /// <summary>
-    /// Material de partícula aditivo (brilho de energia), com o shader de partículas do URP — o mesmo do Ripple
-    /// dos Digimon, então ele já entra no build. Usa a cor de cada partícula / linha.
+    /// Versão "acesa" da cor de um efeito. No escuro (AR) clareia em direção ao branco; no fundo branco o branco some,
+    /// então em vez disso a cor fica mais viva e um pouco mais escura (aparece sobre o branco).
     /// </summary>
-    public static Material MaterialParticula()
+    public static Color Claro(Color cor, float quanto)
     {
-        if (_materialParticula != null) return _materialParticula;
-        var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Particles/Standard Unlit");
-        if (shader == null) return _materialParticula = Formas.MaterialSemLuz(Color.white, Formas.Brilho().texture, true);
-        var m = new Material(shader) { name = "ParticulaBatalha" };
+        if (!FundoClaro) return Color.Lerp(cor, Color.white, quanto);
+        Color.RGBToHSV(cor, out var h, out var s, out var v);
+        var viva = Color.HSVToRGB(h, Mathf.Min(1f, s * 1.25f + 0.15f), Mathf.Clamp01(v * 0.92f));
+        viva.a = cor.a;
+        return viva;
+    }
+
+    private static Material _baseAditivo, _baseAlfa;
+
+    /// <summary>
+    /// Material de partícula (brilho de energia), com o shader de partículas do URP — o mesmo do Ripple dos Digimon,
+    /// então ele já entra no build. Usa a cor de cada partícula / linha. Aditivo, menos no fundo claro.
+    /// </summary>
+    public static Material MaterialParticula() => MaterialBase(!FundoClaro);
+
+    private static Material MaterialBase(bool aditivo)
+    {
+        var cache = aditivo ? _baseAditivo : _baseAlfa;
+        if (cache != null) return cache;
+        // Cópia do modelo salvo (as variações de shader dele vão no build do celular).
+        var m = MateriaisBuild.Copia(aditivo ? "ParticulaBatalha" : "ParticulaBatalhaAlfa", () => CriarMaterialBase(aditivo));
         if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", Formas.Brilho().texture);
         m.mainTexture = Formas.Brilho().texture;
-        m.SetFloat("_Surface", 1f);
-        m.SetFloat("_Blend", 2f); // aditivo
-        m.SetOverrideTag("RenderType", "Transparent");
-        m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-        m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.One);
-        m.SetInt("_ZWrite", 0);
-        m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-        m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
-        return _materialParticula = m;
+        if (aditivo) _baseAditivo = m; else _baseAlfa = m;
+        return m;
+    }
+
+    /// <summary>Monta o material de partícula do zero (usado para gerar o modelo salvo no editor).</summary>
+    public static Material CriarMaterialBase(bool aditivo)
+    {
+        var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Particles/Standard Unlit");
+        Material m;
+        if (shader == null) m = Formas.CriarSemLuz(true);
+        else
+        {
+            m = new Material(shader) { name = aditivo ? "ParticulaBatalha" : "ParticulaBatalhaAlfa" };
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_Blend", aditivo ? 2f : 0f); // 2 = aditivo, 0 = alfa
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            m.SetInt("_DstBlend", (int)(aditivo ? UnityEngine.Rendering.BlendMode.One : UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha));
+            m.SetInt("_ZWrite", 0);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+        }
+        return m;
+    }
+
+    private static Material _materialQuadrado;
+
+    /// <summary>Igual ao de partícula, mas com textura lisa: cada partícula vira um quadradinho.</summary>
+    public static Material MaterialQuadrado()
+    {
+        if (_materialQuadrado != null) return _materialQuadrado;
+        _materialQuadrado = new Material(MaterialBase(false)) { name = "ParticulaQuadrada" }; // cor por cima (aparece em qualquer fundo)
+        if (_materialQuadrado.HasProperty("_BaseMap")) _materialQuadrado.SetTexture("_BaseMap", Texture2D.whiteTexture);
+        _materialQuadrado.mainTexture = Texture2D.whiteTexture;
+        return _materialQuadrado;
     }
 
     /// <summary>Configuração de um sistema de partículas criado por código.</summary>
@@ -62,6 +147,13 @@ public class EfeitosBatalha : MonoBehaviour
         public float Gravidade;         // >0 cai, <0 sobe
         public bool Crescer;            // cresce em vez de encolher ao longo da vida
         public float Ruido;             // tremidinha (fogo, faíscas)
+        public bool Quadrado;           // quadradinhos sólidos (dados digitais) em vez de brilho redondo
+        public Texture Textura;         // textura da partícula (EfeitosBatalha.Tex); null = brilho redondo
+        public bool Fumaca;             // mistura normal (fumaça, poeira) em vez de luz somada
+        public float Esticar;           // >0: risco esticado no sentido do movimento (faíscas, estilhaços)
+        public int Atlas;               // >1: a textura é uma folha Atlas x Atlas; cada partícula pega um quadro
+        public float Giro;              // graus por segundo que cada partícula gira (sorteado entre -Giro e +Giro)
+        public bool EmPe;               // sem rotação inicial sorteada (chamas sempre com a ponta para cima)
     }
 
     /// <summary>Cria, configura e solta um sistema de partículas (some sozinho quando termina).</summary>
@@ -78,10 +170,12 @@ public class EfeitosBatalha : MonoBehaviour
         main.loop = false;
         main.playOnAwake = false;
         main.startLifetime = new ParticleSystem.MinMaxCurve(p.Vida * 0.6f, p.Vida);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(p.Velocidade * 0.5f, p.Velocidade);
-        main.startSize = new ParticleSystem.MinMaxCurve(p.Tamanho * 0.6f, p.Tamanho);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(p.Velocidade * 0.5f * Escala, p.Velocidade * Escala);
+        main.startSize = new ParticleSystem.MinMaxCurve(p.Tamanho * 0.6f * Escala, p.Tamanho * Escala);
         main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+        if (p.EmPe) main.startRotation = 0f;
         var claro = Color.Lerp(p.Cor, Color.white, 0.45f);
+        claro.a = p.Cor.a; // clareia só a cor, sem mexer na transparência pedida
         main.startColor = new ParticleSystem.MinMaxGradient(p.Cor, claro);
         main.gravityModifier = p.Gravidade;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
@@ -94,7 +188,7 @@ public class EfeitosBatalha : MonoBehaviour
 
         var forma = ps.shape;
         forma.shapeType = p.Forma;
-        forma.radius = Mathf.Max(0.0001f, p.Raio);
+        forma.radius = Mathf.Max(0.0001f, p.Raio * Escala);
         forma.angle = p.Angulo;
 
         var cor = ps.colorOverLifetime;
@@ -117,10 +211,32 @@ public class EfeitosBatalha : MonoBehaviour
         }
 
         var r = go.GetComponent<ParticleSystemRenderer>();
-        r.sharedMaterial = MaterialParticula();
+        r.sharedMaterial = p.Quadrado ? MaterialQuadrado() : p.Textura != null ? MaterialDe(p.Textura, !p.Fumaca) : MaterialParticula();
+        if (p.Quadrado) main.startRotation = 0f; // quadradinhos alinhados, como pixels
         r.renderMode = ParticleSystemRenderMode.Billboard;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         r.receiveShadows = false;
+        if (p.Esticar > 0f)
+        {
+            r.renderMode = ParticleSystemRenderMode.Stretch;
+            r.velocityScale = p.Esticar;
+            r.lengthScale = 1.5f;
+        }
+        if (p.Atlas > 1)
+        {
+            var folha = ps.textureSheetAnimation;
+            folha.enabled = true;
+            folha.mode = ParticleSystemAnimationMode.Grid;
+            folha.numTilesX = folha.numTilesY = p.Atlas;
+            folha.animation = ParticleSystemAnimationType.WholeSheet;
+            folha.frameOverTime = new ParticleSystem.MinMaxCurve(0f, 0.999f); // um quadro sorteado por partícula
+        }
+        if (p.Giro != 0f)
+        {
+            var giro = ps.rotationOverLifetime;
+            giro.enabled = true;
+            giro.z = new ParticleSystem.MinMaxCurve(-p.Giro * Mathf.Deg2Rad, p.Giro * Mathf.Deg2Rad);
+        }
 
         ps.Play();
         return ps;
@@ -163,7 +279,11 @@ public class EfeitosBatalha : MonoBehaviour
 
     /// <summary>Placa (brilho, anel, raios) solta na cena, virada para a câmera.</summary>
     public static GameObject PlacaSolta(Sprite sprite, Color cor, Vector3 pos, float tamanho, bool aditivo = false) =>
-        Placa("Placa", sprite, cor, pos, tamanho, aditivo);
+        Placa("Placa", sprite.texture, cor, pos, tamanho, aditivo);
+
+    /// <summary>Placa solta com uma textura de efeito (EfeitosBatalha.Tex).</summary>
+    public static GameObject PlacaSolta(Texture textura, Color cor, Vector3 pos, float tamanho, bool aditivo = false) =>
+        Placa("Placa", textura, cor, pos, tamanho, aditivo);
 
     /// <summary>Faz uma placa abrir e sumir (onda, clarão).</summary>
     public static void AbrirESumirPlaca(GameObject go, float de, float para, float duracao) => I.StartCoroutine(I.AbrirESumir(go, de, para, duracao));
@@ -173,15 +293,22 @@ public class EfeitosBatalha : MonoBehaviour
     /// <summary>Energia juntando no ponto do disparo (cresce enquanto o Digimon se prepara). Destrua ao disparar.</summary>
     public static GameObject Carga(Transform seguir, Vector3 deslocamento, float tamanho, Color cor, float duracao)
     {
-        var brilho = Placa("Carga", Formas.Brilho(), cor, seguir.position + seguir.rotation * deslocamento, 0.01f, aditivo: true);
+        var brilho = Placa("Carga", Tex("light_01"), cor, seguir.position + seguir.rotation * deslocamento, 0.01f, aditivo: true);
         I.StartCoroutine(I.Crescer(brilho.transform, seguir, deslocamento, tamanho, duracao));
-        // Faíscas girando em volta.
-        var anel = Placa("CargaAnel", Formas.Anel(), new Color(cor.r, cor.g, cor.b, 0.8f), brilho.transform.position, tamanho * 1.6f, aditivo: true);
+        // Círculo mágico girando e se fechando em volta da energia.
+        var anel = Placa("CargaAnel", Tex("magic_03"), new Color(cor.r, cor.g, cor.b, 0.9f), brilho.transform.position, tamanho * 1.8f, aditivo: true);
         // Miolo branco no centro da carga.
-        var miolo = Placa("CargaMiolo", Formas.Brilho(), new Color(1f, 1f, 1f, 0.9f), brilho.transform.position, tamanho * 0.5f, aditivo: true);
+        var miolo = Placa("CargaMiolo", Tex("light_03"), FundoClaro ? Claro(cor, 1f) : new Color(1f, 1f, 1f, 0.9f), brilho.transform.position, tamanho * 0.6f, aditivo: true);
         miolo.transform.SetParent(brilho.transform, true);
         anel.transform.SetParent(brilho.transform, true);
-        I.StartCoroutine(I.Encolher(anel.transform, tamanho * 1.6f, tamanho * 0.3f, duracao));
+        I.StartCoroutine(I.Encolher(anel.transform, tamanho * 1.8f, tamanho * 0.35f, duracao, girar: 420f));
+        // Faíscas sendo puxadas para o centro.
+        var puxando = Emitir("CargaFaiscas", brilho.transform.position, Quaternion.identity, new Particulas
+        {
+            Cor = Claro(cor, 0.4f), Tamanho = tamanho * 0.25f, Vida = 0.3f, Velocidade = -tamanho * 3.5f,
+            Taxa = 40f, Forma = ParticleSystemShapeType.Sphere, Raio = tamanho * 1.2f, Duracao = duracao, Textura = Tex("spark_04"), Giro = 200f
+        });
+        if (puxando != null) puxando.transform.SetParent(brilho.transform, true);
         return brilho;
     }
 
@@ -189,13 +316,22 @@ public class EfeitosBatalha : MonoBehaviour
     public static void Impacto(Vector3 ponto, float tamanho, Color cor, bool forte)
     {
         var f = forte ? 1.6f : 1f;
-        var clarao = Placa("Clarao", Formas.Brilho(), Color.Lerp(cor, Color.white, 0.6f), ponto, tamanho * f, aditivo: true);
-        I.StartCoroutine(I.AbrirESumir(clarao, tamanho * f, tamanho * 1.8f * f, 0.22f));
-        var anel = Placa("Onda", Formas.Anel(), cor, ponto, tamanho * 0.4f, aditivo: true);
+        // Clarão, estrela de impacto girando, onda e estilhaços de luz voando para fora.
+        var clarao = Placa("Clarao", Tex("light_01"), Claro(cor, 0.55f), ponto, tamanho * f, aditivo: true);
+        I.StartCoroutine(I.AbrirESumir(clarao, tamanho * 0.8f * f, tamanho * 2f * f, 0.2f));
+        var estrela = Placa("Estrela", Tex(forte ? "star_06" : "star_04"), Claro(cor, 0.7f), ponto, tamanho * 0.6f * f, aditivo: true);
+        I.StartCoroutine(I.AbrirESumir(estrela, tamanho * 0.6f * f, tamanho * 1.9f * f, forte ? 0.3f : 0.2f, girar: Random.value < 0.5f ? 200f : -200f));
+        var anel = Placa("Onda", Tex("circle_05"), cor, ponto, tamanho * 0.4f, aditivo: true);
         I.StartCoroutine(I.AbrirESumir(anel, tamanho * 0.4f, tamanho * 2.6f * f, 0.35f));
+        Emitir("Estilhacos", ponto, Quaternion.identity, new Particulas
+        {
+            Cor = Claro(cor, 0.5f), Tamanho = tamanho * 0.16f, Vida = 0.25f, Velocidade = tamanho * 8f,
+            Rajada = forte ? 18 : 9, Forma = ParticleSystemShapeType.Sphere, Raio = tamanho * 0.05f, Duracao = 0.05f,
+            Textura = Tex("spark_01"), Esticar = 0.05f
+        });
         if (forte)
         {
-            var raios = Placa("Raios", Formas.Raios(), new Color(1f, 1f, 1f, 0.9f), ponto, tamanho, aditivo: true);
+            var raios = Placa("Raios", Tex("spark_06"), FundoClaro ? Claro(cor, 1f) : new Color(1f, 1f, 1f, 0.85f), ponto, tamanho, aditivo: true);
             I.StartCoroutine(I.AbrirESumir(raios, tamanho, tamanho * 2.4f, 0.3f, girar: 220f));
         }
     }
@@ -217,15 +353,23 @@ public class EfeitosBatalha : MonoBehaviour
     }
 
     /// <summary>Poeira no chão (investida e passo rápido).</summary>
-    public static void Poeira(Vector3 pe, float tamanho)
+    public static void Poeira(Vector3 pe, float tamanho, float alfa = 1f)
     {
-        var p = Placa("Poeira", Formas.Brilho(), new Color(0.85f, 0.8f, 0.7f, 0.55f), pe + Vector3.up * tamanho * 0.2f, tamanho * 0.5f);
-        I.StartCoroutine(I.AbrirESumir(p, tamanho * 0.5f, tamanho * 1.4f, 0.4f));
+        // Nuvenzinhas de poeira (folha de fumaça), abrindo para os lados e sumindo.
+        Emitir("Poeira", pe + Vector3.up * tamanho * 0.12f, Quaternion.Euler(-90f, 0f, 0f), new Particulas
+        {
+            Cor = new Color(0.86f, 0.82f, 0.74f, Mathf.Clamp01(0.75f * alfa)), Tamanho = tamanho * 0.55f, Vida = 0.55f, Velocidade = tamanho * 1.3f,
+            Rajada = 7, Forma = ParticleSystemShapeType.Circle, Raio = tamanho * 0.25f, Duracao = 0.05f, Gravidade = -0.05f,
+            Crescer = true, Textura = Tex("poeira_atlas"), Atlas = 3, Fumaca = true, Giro = 90f
+        });
     }
 
     // ------------------------------------------------------------ Peças
 
-    private static GameObject Placa(string nome, Sprite sprite, Color cor, Vector3 pos, float tamanho, bool aditivo = false)
+    private static GameObject Placa(string nome, Sprite sprite, Color cor, Vector3 pos, float tamanho, bool aditivo = false) =>
+        Placa(nome, sprite.texture, cor, pos, tamanho, aditivo);
+
+    private static GameObject Placa(string nome, Texture textura, Color cor, Vector3 pos, float tamanho, bool aditivo = false)
     {
         var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
         go.name = "Efeito_" + nome;
@@ -235,19 +379,47 @@ public class EfeitosBatalha : MonoBehaviour
         {
             // Brilho de energia: soma luz (fica claro e "aceso" em vez de uma mancha de cor).
             var m = new Material(MaterialParticula());
-            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", sprite.texture);
-            m.mainTexture = sprite.texture;
+            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", textura);
+            m.mainTexture = textura;
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", cor);
             m.color = cor;
             r.material = m;
         }
-        else r.material = Formas.MaterialSemLuz(cor, sprite.texture, true);
+        else r.material = Formas.MaterialSemLuz(cor, textura, true);
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         r.receiveShadows = false;
         go.transform.position = pos;
-        go.transform.localScale = Vector3.one * Mathf.Max(0.0001f, tamanho);
+        go.transform.localScale = Vector3.one * Mathf.Max(0.0001f, tamanho * Escala);
         go.AddComponent<OlharCamera>();
+        if (FundoClaro && aditivo) Contorno(go, textura, cor);
         return go;
+    }
+
+    /// <summary>
+    /// Arena branca: uma cópia um pouco maior e escura da placa, atrás dela, para o efeito destacar do fundo
+    /// (como o contorno de um desenho).
+    /// </summary>
+    private static void Contorno(GameObject placa, Texture textura, Color cor)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        go.name = "Contorno";
+        Destroy(go.GetComponent<Collider>());
+        var escuro = Color.Lerp(cor, Color.black, 0.35f);
+        escuro.a = cor.a * 0.5f;
+        var m = new Material(MaterialBase(false));
+        if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", textura);
+        m.mainTexture = textura;
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", escuro);
+        m.color = escuro;
+        m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent - 1; // sempre atrás da placa
+        var r = go.GetComponent<Renderer>();
+        r.material = m;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        go.transform.SetParent(placa.transform, false);
+        go.transform.localPosition = Vector3.zero;
+        go.transform.localRotation = Quaternion.identity;
+        go.transform.localScale = Vector3.one * 1.2f;
     }
 
     private static void Alfa(GameObject go, float a)
@@ -257,6 +429,14 @@ public class EfeitosBatalha : MonoBehaviour
         c.a = a;
         m.color = c;
         if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+        // O contorno escuro some junto.
+        var contorno = go.transform.Find("Contorno");
+        if (contorno == null) return;
+        var mc = contorno.GetComponent<Renderer>().material;
+        var cc = mc.color;
+        cc.a = a * 0.5f;
+        mc.color = cc;
+        if (mc.HasProperty("_BaseColor")) mc.SetColor("_BaseColor", cc);
     }
 
     private IEnumerator Crescer(Transform t, Transform seguir, Vector3 deslocamento, float tamanho, float duracao)
@@ -265,16 +445,18 @@ public class EfeitosBatalha : MonoBehaviour
         {
             if (seguir != null) t.position = seguir.position + seguir.rotation * deslocamento;
             var pulso = 1f + Mathf.Sin(Time.time * 40f) * 0.08f;
-            t.localScale = Vector3.one * Mathf.Lerp(tamanho * 0.15f, tamanho, k / duracao) * pulso;
+            t.localScale = Vector3.one * Mathf.Lerp(tamanho * 0.15f, tamanho, k / duracao) * pulso * Escala;
             yield return null;
         }
     }
 
-    private IEnumerator Encolher(Transform t, float de, float para, float duracao)
+    private IEnumerator Encolher(Transform t, float de, float para, float duracao, float girar = 0f)
     {
+        var olhar = t != null ? t.GetComponent<OlharCamera>() : null;
         for (float k = 0; k < duracao && t != null; k += Time.deltaTime)
         {
             t.localScale = Vector3.one * Mathf.Lerp(de, para, k / duracao);
+            if (olhar != null) olhar.giro += girar * Time.deltaTime;
             yield return null;
         }
     }
@@ -285,7 +467,7 @@ public class EfeitosBatalha : MonoBehaviour
         for (float k = 0; k < duracao && go != null; k += Time.deltaTime)
         {
             var p = k / duracao;
-            go.transform.localScale = Vector3.one * Mathf.Lerp(de, para, 1f - (1f - p) * (1f - p));
+            go.transform.localScale = Vector3.one * Mathf.Lerp(de, para, 1f - (1f - p) * (1f - p)) * Escala;
             if (girar != 0f) go.GetComponent<OlharCamera>().giro += girar * Time.deltaTime;
             Alfa(go, a0 * (1f - p));
             yield return null;

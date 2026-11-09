@@ -1,0 +1,114 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3cd6b61d2fd093b4fbd4d62e546ba9c8, type: 3}
+  m_Name: VfxBatalha
+  m_EditorClassIdentifier: Assembly-CSharp::VfxBatalha
+  Itens:
+  - Chave: impacto_Fire
+    Prefab: {fileID: 2504214343621411470, guid: 3ed0d324122d7b24eaec75c55c74aafc,
+      type: 3}
+    Escala: 0.9
+    Duracao: 1
+  - Chave: impacto_Water
+    Prefab: {fileID: 8205706795460263314, guid: 326e86d5729c54e479798cacab220bb2,
+      type: 3}
+    Escala: 1
+    Duracao: 2
+  - Chave: impacto_Plant
+    Prefab: {fileID: 2353600328335836179, guid: 12c216b71cbaa0c48acc817b31838c4a,
+      type: 3}
+    Escala: 0.9
+    Duracao: 2
+  - Chave: impacto_Electric
+    Prefab: {fileID: 1141330259687333427, guid: 6718dc24203da53468af9ada8fef7d6d,
+      type: 3}
+    Escala: 0.5
+    Duracao: 2
+  - Chave: impacto_Earth
+    Prefab: {fileID: 1758473627833946668, guid: 9b21333b068a5084ba09535839bee3c8,
+      type: 3}
+    Escala: 0.6
+    Duracao: 2
+  - Chave: impacto_Wind
+    Prefab: {fileID: 5610010966355794069, guid: 803ecf87f61d9fb4f84ba6319ba95c9c,
+      type: 3}
+    Escala: 0.18
+    Duracao: 2
+  - Chave: impacto_Light
+    Prefab: {fileID: 2944396702758532163, guid: e190bf97c041e58448af6b043116cba0,
+      type: 3}
+    Escala: 0.6
+    Duracao: 2
+  - Chave: impacto_Dark
+    Prefab: {fileID: 7904898002847524615, guid: a2ccf81a1d5b163448ebdf66b5e746d6,
+      type: 3}
+    Escala: 0.8
+    Duracao: 2
+  - Chave: impacto_Neutral
+    Prefab: {fileID: 5880797563127281583, guid: 265d3a5ba69981a4698ceabcedf368b0,
+      type: 3}
+    Escala: 0.9
+    Duracao: 2
+  - Chave: explosao
+    Prefab: {fileID: 2433282508537954060, guid: 3ef3ae421f71c5c4e97fe12dc2fc6312,
+      type: 3}
+    Escala: 0.12
+    Duracao: 2.2
+  - Chave: projetil_Fire
+    Prefab: {fileID: 1206498299807332555, guid: af6c1e3f046eecd4d81330aeb285600f,
+      type: 3}
+    Escala: 0.55
+    Duracao: 3
+  - Chave: sopro_Fire
+    Prefab: {fileID: 8764043878647920493, guid: c4ed38c72957f2241ad144a1614956d9,
+      type: 3}
+    Escala: 1.4
+    Duracao: 2
+  - Chave: pilar
+    Prefab: {fileID: 4115455537270748339, guid: 6555300494081614fa6b6a823cca9f64,
+      type: 3}
+    Escala: 0.6
+    Duracao: 2.5
+  - Chave: tremor
+    Prefab: {fileID: 3432958286849152088, guid: 87ee7299dd44ed747af24dbb91bcd33b,
+      type: 3}
+    Escala: 0.6
+    Duracao: 2.5
+  - Chave: corte
+    Prefab: {fileID: 8525990746615576120, guid: b85d21f3b8fed714bacf0c4fd50fa512,
+      type: 3}
+    Escala: 0.8
+    Duracao: 2
+  - Chave: corte_Fire
+    Prefab: {fileID: 6263782476919498309, guid: 1fd2749f2a4056446881dce86ed70c39,
+      type: 3}
+    Escala: 0.8
+    Duracao: 2
+  - Chave: corte_Water
+    Prefab: {fileID: 888444077320411739, guid: 0c2509361b13505428ce788b7f846686, type: 3}
+    Escala: 0.8
+    Duracao: 2
+  - Chave: relampago
+    Prefab: {fileID: 1141330259687333427, guid: 6718dc24203da53468af9ada8fef7d6d,
+      type: 3}
+    Escala: 0.55
+    Duracao: 2
+  - Chave: aura
+    Prefab: {fileID: 7155335147208632822, guid: 97c43495f80a3244fad1301dfafbe252,
+      type: 3}
+    Escala: 0.5
+    Duracao: 2.5
+  - Chave: meteoro
+    Prefab: {fileID: 3226506910322988314, guid: eccbc655050af0b4f81d8db39f84a58e,
+      type: 3}
+    Escala: 0.5
+    Duracao: 3

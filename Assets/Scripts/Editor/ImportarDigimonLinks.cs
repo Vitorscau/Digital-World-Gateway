@@ -46,6 +46,19 @@ public class ImportarDigimonLinksPostprocessor : AssetPostprocessor
             c.keepOriginalPositionY = true;
             c.keepOriginalPositionXZ = true;
             c.keepOriginalOrientation = true;
+            // FBX com duas animações de mesmo nome (ex.: attack01 do Togemon, Reppamon, Vorvomon): o corte padrão vem
+            // vazio (0-0). Usa a duração da animação que o FBX tem de verdade.
+            if (c.lastFrame <= c.firstFrame)
+            {
+                var take = m.importedTakeInfos.Where(t => t.name == c.takeName).OrderByDescending(t => t.stopTime - t.startTime).FirstOrDefault();
+                if (take.stopTime > take.startTime) { c.firstFrame = take.startTime * take.sampleRate; c.lastFrame = take.stopTime * take.sampleRate; }
+            }
+        }
+        // Alguns modelos (ex.: Yuramon do ReArise) só têm a pose parada "bn02": ela vira o "idle".
+        if (!clipes.Any(c => c.name == "idle"))
+        {
+            var parado = clipes.FirstOrDefault(c => c.name == "bn02");
+            if (parado != null) { parado.name = "idle"; parado.loopTime = parado.loopPose = true; }
         }
         m.clipAnimations = clipes;
     }
@@ -632,9 +645,18 @@ public static class ImportarDigimonLinks
         "dynasmon", "craniamon", "sleipmon", "crusader", "jesmon", "gallantmon", "sakuyamon", "imperialdramon", "aquilamon", "zudomon", "vikemon"
     };
 
+    /// <summary>Digimon de tipo Free nos jogos oficiais (linha do Veemon/Digimon Adventure 02 e Magnamon).</summary>
+    private static readonly string[] Livres =
+    {
+        "veemon", "paildramon", "imperialdramon", "wormmon", "stingmon", "hawkmon", "aquilamon", "armadillomon", "magnamon"
+    };
+
     private static DigimonType Tipo(string nome, DigimonAttribute a)
     {
         var n = nome.ToLowerInvariant().Replace(" ", "");
+        // (Imperialdramon Paladin Mode e Magnamon X são Vacina)
+        var excecaoLivre = n.Contains("paladin") || (n.Contains("magnamon") && n.Replace("_", "").EndsWith("x"));
+        if (!excecaoLivre && Livres.Any(v => n.Contains(v))) return DigimonType.Free;
         if (a == DigimonAttribute.Dark) return DigimonType.Virus;
         if (n.StartsWith("black") || n.StartsWith("chaos")) return DigimonType.Virus;
         if (a == DigimonAttribute.Light || Vacinas.Any(v => n.Contains(v))) return DigimonType.Vaccine;

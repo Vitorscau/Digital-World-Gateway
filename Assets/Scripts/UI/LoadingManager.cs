@@ -7,8 +7,8 @@ using TMPro;
 /// <summary>
 /// Tela de carregamento do menu (logo no meio e a cena 3D rodando atrás). Enquanto a cena do mapa é carregada
 /// de verdade em segundo plano, aparece uma barra fina no pé da tela com dicas em cima (estilo Pokémon GO).
-/// O botão "Tap to Start" só aparece quando o mapa estiver pronto. Ao tocar, a troca acontece por trás da
-/// <see cref="TelaCarregamento"/>, sem travar.
+/// O som do Digivice toca assim que a tela abre. Quando o mapa termina de carregar (e passou o tempo mínimo), o logo
+/// entra, a tela escurece até ficar preta e o jogo entra sozinho na cena carregada (não precisa tocar).
 /// </summary>
 public class LoadingManager : MonoBehaviour
 {
@@ -62,10 +62,25 @@ public class LoadingManager : MonoBehaviour
             loadingBar.value = 0f;
             loadingBar.gameObject.SetActive(false);
         }
-        playButton.SetActive(false);
+        if (playButton != null) playButton.SetActive(false); // não precisa mais tocar para entrar
 
         if (gameLogo != null)
         {
+            // O som do Digivice (que estava no logo e tocava só quando ele aparecia) toca agora, na entrada da tela.
+            var somLogo = gameLogo.GetComponent<AudioSource>();
+            if (somLogo != null)
+            {
+                somLogo.playOnAwake = false;
+                var clipe = somLogo.clip;
+                if (clipe != null)
+                {
+                    var som = gameObject.AddComponent<AudioSource>();
+                    som.playOnAwake = false;
+                    som.volume = somLogo.volume;
+                    som.outputAudioMixerGroup = somLogo.outputAudioMixerGroup;
+                    som.PlayOneShot(clipe);
+                }
+            }
             gameLogo.localScale = logoStartScale;
             gameLogo.gameObject.SetActive(false);
         }
@@ -97,38 +112,98 @@ public class LoadingManager : MonoBehaviour
         rt.pivot = new Vector2(0.5f, 0f);
         rt.anchoredPosition = new Vector2(0f, barraY + 36f);
         rt.sizeDelta = new Vector2(960f, 200f);
+
+        // O que está carregando agora (embaixo da barra, pequeno e discreto).
+        _etapa = FigmaUI.Texto(area, "", tamanhoDica * 0.62f, FigmaUI.Peso.Normal, TextAlignmentOptions.Top);
+        _etapa.color = new Color(1f, 1f, 1f, 0.7f);
+        var re = _etapa.rectTransform;
+        re.pivot = new Vector2(0.5f, 1f);
+        re.anchoredPosition = new Vector2(0f, barraY - 22f);
+        re.sizeDelta = new Vector2(960f, 60f);
     }
+
+    /// <summary>Tempo mínimo na tela (só para dar para ler a dica); o resto é carregamento de verdade.</summary>
+    private const float TempoMinimoNaTela = 2.5f;
+
+    // Etapas do carregamento e quanto cada uma vale na barra (soma 1).
+    private const float PesoConta = 0.08f, PesoPerfil = 0.02f, PesoFichas = 0.45f, PesoTabelas = 0.1f, PesoCena = 0.35f;
+
+    private float _progresso;   // progresso real (0 a 1), soma das etapas
+    private float _mostrado;    // o que a barra mostra (anda suave atrás do real)
+    private float _tempo, _tempoDica;
+    private TMP_Text _etapa;
 
     IEnumerator Carregar()
     {
-        var tempoMinimo = Random.Range(minLoadTime, maxLoadTime);
+        var tempoMinimo = Mathf.Min(Random.Range(minLoadTime, maxLoadTime), TempoMinimoNaTela);
+        StartCoroutine(AnimarBarra());
+
+        // 1) Conta: recupera a sessão e o save da nuvem (ou mostra o login) antes de decidir a primeira cena,
+        //    porque o save da nuvem pode mudar se o jogo começa no Digitama ou no mapa.
+        Etapa("Connecting to your account...");
+        yield return ContaJogador.AntesDeEntrar();
+        var base0 = PesoConta;
+        _progresso = base0;
+
+        // 2) Perfil do Tamer.
+        Etapa("Loading your Tamer...");
+        var perfil = PerfilJogador.Atual;
+        yield return null;
+        base0 += PesoPerfil;
+        _progresso = base0;
+
+        // 3) Fichas de todos os Digimon (com modelos), aos poucos para a tela não travar.
+        var inicioFichas = base0;
+        yield return CatalogoDigimon.CarregarAosPoucos((feitas, total) =>
+        {
+            Etapa($"Loading Digimon data... {feitas}/{total}");
+            _progresso = inicioFichas + PesoFichas * feitas / Mathf.Max(1, total);
+        });
+        base0 += PesoFichas;
+        _progresso = base0;
+
+        // 4) Tabelas do jogo (uma por quadro): técnicas, status, digivolução, tamanhos, spawn, efeitos e interface.
+        Etapa("Preparing techniques and digivolutions...");
+        var parceiro = perfil.Parceiro != null ? perfil.Parceiro.Ficha : null;
+        var tabelas = new System.Action[]
+        {
+            () => { if (parceiro != null) Tecnica.DaEspecie(parceiro); },
+            () => { if (parceiro != null) Tecnica.AnimacaoDaEspecie(parceiro, "Attack"); },
+            () => { if (parceiro != null) StatusEspecie.Tem(parceiro); },
+            () => { if (parceiro != null) Digivolucao.DestinosOficiais(parceiro); },
+            () => { if (parceiro != null) { DigimonVisual.TamanhoRegua(parceiro); DigimonVisual.Ajuste(parceiro); } },
+            () => { var _ = ConfigSpawn.Atual; },
+            () => { var _ = VfxBatalha.Atual; },
+            () => { var _ = EstiloUI.Atual; },
+        };
+        for (var i = 0; i < tabelas.Length; i++)
+        {
+            try { tabelas[i](); }
+            catch (System.Exception e) { Debug.LogWarning("[Carregamento] " + e.Message); }
+            _progresso = base0 + PesoTabelas * (i + 1) / tabelas.Length;
+            yield return null;
+        }
+        base0 += PesoTabelas;
+        _progresso = base0;
+
+        // 5) Primeira cena (mapa ou Digitama), carregada em segundo plano; entra quando a barra encher.
+        Etapa("Entering the Digital World...");
         if (!string.IsNullOrEmpty(cenaParaCarregar) && _preCarregamento == null)
         {
             _preCarregamento = SceneManager.LoadSceneAsync(cenaParaCarregar == Cenas.Mapa ? Cenas.Inicio : cenaParaCarregar);
             if (_preCarregamento != null) _preCarregamento.allowSceneActivation = false;
         }
-
-        float tempo = 0f;
-        float mostrado = 0f;
-        float tempoDica = 0f;
-        while (true)
+        while (_preCarregamento != null && _preCarregamento.progress < 0.9f)
         {
-            tempo += Time.deltaTime;
-            tempoDica += Time.deltaTime;
-            if (tempoDica >= tempoPorDica)
-            {
-                tempoDica = 0f;
-                _dica.text = TelaCarregamento.ProximaDica(ref _indiceDica);
-            }
             // O carregamento do Unity para em 0.9 enquanto espera a ativação.
-            var real = _preCarregamento != null ? Mathf.Clamp01(_preCarregamento.progress / 0.9f) : 1f;
-            var alvo = Mathf.Min(real, tempo / Mathf.Max(0.01f, tempoMinimo));
-            mostrado = Mathf.MoveTowards(mostrado, alvo, Time.deltaTime * 1.5f);
-            TelaCarregamento.AtualizarBarraFina(_trilho, _cheia, mostrado);
-            if (loadingBar != null) loadingBar.value = mostrado;
-            if (mostrado >= 0.999f) break;
+            _progresso = base0 + PesoCena * Mathf.Clamp01(_preCarregamento.progress / 0.9f);
             yield return null;
         }
+        _progresso = 1f;
+        Etapa("Ready!");
+
+        // Espera a barra encher (e o tempo mínimo para ler a dica).
+        while (_mostrado < 0.999f || _tempo < tempoMinimo) yield return null;
 
         // Barra e dica somem e o logo entra.
         for (var t = 0f; t < 0.3f; t += Time.deltaTime)
@@ -144,7 +219,58 @@ public class LoadingManager : MonoBehaviour
             yield return StartCoroutine(AnimateLogoScale());
         }
 
-        playButton.SetActive(true);
+        // Entra sozinho: escurece até ficar preta e troca de cena.
+        yield return new WaitForSeconds(0.6f);
+        yield return Escurecer(0.6f);
+        if (!AtivarCenaPreCarregada()) TelaCarregamento.Ir(Cenas.Inicio);
+    }
+
+    /// <summary>Barra seguindo o progresso real (suave) e as dicas trocando, enquanto a tela estiver aberta.</summary>
+    private IEnumerator AnimarBarra()
+    {
+        while (_grupo != null && _grupo.gameObject.activeSelf)
+        {
+            _tempo += Time.unscaledDeltaTime;
+            _tempoDica += Time.unscaledDeltaTime;
+            if (_tempoDica >= tempoPorDica)
+            {
+                _tempoDica = 0f;
+                _dica.text = TelaCarregamento.ProximaDica(ref _indiceDica);
+            }
+            // Anda rápido até o real, mas sem pular (fica gostoso de ver mesmo quando uma etapa termina de uma vez).
+            _mostrado = Mathf.MoveTowards(_mostrado, _progresso, Time.unscaledDeltaTime * 1.2f);
+            TelaCarregamento.AtualizarBarraFina(_trilho, _cheia, _mostrado);
+            if (loadingBar != null) loadingBar.value = _mostrado;
+            yield return null;
+        }
+    }
+
+    /// <summary>Texto pequeno embaixo da barra dizendo o que está carregando agora.</summary>
+    private void Etapa(string texto)
+    {
+        if (_etapa != null) _etapa.text = texto;
+    }
+
+    /// <summary>Tela preta por cima de tudo, aparecendo aos poucos.</summary>
+    private IEnumerator Escurecer(float duracao)
+    {
+        var go = new GameObject("TelaPreta", typeof(Canvas), typeof(Image));
+        var canvas = go.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 1000;
+        var img = go.GetComponent<Image>();
+        img.color = new Color(0f, 0f, 0f, 0f);
+        img.raycastTarget = true;
+        var rt = img.rectTransform;
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = rt.offsetMax = Vector2.zero;
+        for (float t = 0; t < duracao; t += Time.unscaledDeltaTime)
+        {
+            img.color = new Color(0f, 0f, 0f, t / duracao);
+            yield return null;
+        }
+        img.color = Color.black;
     }
 
     IEnumerator AnimateLogoScale()

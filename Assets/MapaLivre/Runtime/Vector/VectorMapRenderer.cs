@@ -58,6 +58,23 @@ namespace Niantic.Lightship.Maps.Vector
             ApplySky();
         }
 
+        /// <summary>
+        /// Refaz o mapa com o tema (larguras, prédios, névoa). Usado pelo Editor de Tema com o jogo rodando; os tiles
+        /// voltam do cache do disco, então é rápido. As cores mudam sozinhas (os materiais são os do tema).
+        /// </summary>
+        public void Reconstruir(MapaLivreTheme tema = null)
+        {
+            if (tema != null) _theme = tema;
+            if (_theme == null) return;
+            StopAllCoroutines();
+            foreach (var t in _tiles.Values) DestroyTile(t);
+            _tiles.Clear();
+            _active = 0;
+            _resolvingTemplate = false;
+            _build = CreateBuildSettings(_theme);
+            ApplySky();
+        }
+
         internal static BuildSettings CreateBuildSettings(MapaLivreTheme t)
         {
             var b = new BuildSettings
@@ -109,12 +126,19 @@ namespace Niantic.Lightship.Maps.Vector
                 cam.clearFlags = CameraClearFlags.SolidColor;
                 cam.backgroundColor = _theme.SkyColor;
             }
-            if (!_theme.UseFog) return;
-            _fogWas = RenderSettings.fog;
-            _fogModeWas = RenderSettings.fogMode;
-            _fogColorWas = RenderSettings.fogColor;
-            _fogStartWas = RenderSettings.fogStartDistance;
-            _fogEndWas = RenderSettings.fogEndDistance;
+            if (!_theme.UseFog)
+            {
+                if (_fogApplied) RenderSettings.fog = _fogWas;
+                return;
+            }
+            if (!_fogApplied) // (guarda a névoa de antes só na primeira vez)
+            {
+                _fogWas = RenderSettings.fog;
+                _fogModeWas = RenderSettings.fogMode;
+                _fogColorWas = RenderSettings.fogColor;
+                _fogStartWas = RenderSettings.fogStartDistance;
+                _fogEndWas = RenderSettings.fogEndDistance;
+            }
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = _theme.SkyColor;

@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// Tela "Storage" (Figma: 202508): coleção de Digimons em grade de 4 colunas, com busca.
-/// Tocar num Digimon escolhe ele como parceiro.
+/// Tocar num Digimon abre a página dele (TelaDigimon), onde dá para escolher como parceiro.
 /// </summary>
 public class TelaStorage : TelaFigma
 {
@@ -18,12 +18,12 @@ public class TelaStorage : TelaFigma
         _busca = CampoBusca(Raiz, 219f, _ => Atualizar());
         FigmaUI.Divisor(Raiz, 429f);
 
-        // Grade: 4 colunas de 215 x 214, espaço de 8, começando em x = 71, y = 465. Rola se passar da tela.
+        // Grade: 4 colunas de 215 x 214 (+ a barra de HP embaixo), espaço de 8, começando em x = 71, y = 465.
         var area = FigmaUI.Ret(Raiz, "Lista", 71f, 465f, 884f, 1500f);
         _grade = Rolagem(area);
         var g = _grade.gameObject.AddComponent<GridLayoutGroup>();
-        g.cellSize = new Vector2(215f, 214f);
-        g.spacing = new Vector2(8f, 6f);
+        g.cellSize = new Vector2(215f, 214f + AlturaBarraHp);
+        g.spacing = new Vector2(8f, 10f);
         g.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
         g.constraintCount = 4;
 
@@ -40,55 +40,148 @@ public class TelaStorage : TelaFigma
         var filtro = (_busca != null ? _busca.text : "").Trim().ToLowerInvariant();
         var lista = p.colecao
             .Where(d => string.IsNullOrEmpty(filtro) || (d.Ficha != null ? d.Ficha.Name : d.especie).ToLowerInvariant().Contains(filtro))
-            .OrderByDescending(d => d.id == p.parceiroId).ThenByDescending(d => d.nivel);
-        foreach (var d in lista) Celula(d, d.id == p.parceiroId);
+            .OrderByDescending(d => d.id == p.parceiroId).ThenByDescending(d => CrescimentoDigimon.DP(d));
+        foreach (var d in lista)
+        {
+            var alvo = d;
+            CuidadoDigimon.Atualizar(d); // HP volta com o tempo
+            Celula(_grade, d.Ficha, d.especie, d.Ficha != null ? CrescimentoDigimon.DP(d).ToString() : "", d.id == p.parceiroId, () => TelaDigimon.Abrir(alvo), vida: d.vida);
+        }
     }
 
-    /// <summary>Uma célula da grade, no desenho do Figma: fundo, moldura, selo de nível e canto de tipo.</summary>
-    private void Celula(DigimonSalvo d, bool parceiro)
+    /// <summary>
+    /// Uma célula de grade no desenho do Figma: fundo na cor do elemento, foto, moldura, selo (nível ou %),
+    /// canto do tipo (Va/Da/Vi/Fr) e ícone do elemento. Usada no Storage e na lista do Scan.
+    /// </summary>
+    /// <summary>Altura da barra de HP colada embaixo da moldura (Storage).</summary>
+    public const float AlturaBarraHp = 16f;
+
+    /// <param name="vida">HP atual (0 a 1): mostra a barra de HP embaixo da moldura. Null = sem barra (lista do Scan).</param>
+    public static RectTransform Celula(RectTransform grade, DigimonBase ficha, string nome, string selo, bool destaque,
+        System.Action aoTocar, float alfaFoto = 1f, float? vida = null)
     {
-        var ficha = d.Ficha;
-        var go = new GameObject(d.especie, typeof(RectTransform));
+        var go = new GameObject(nome, typeof(RectTransform));
         var rt = (RectTransform)go.transform;
-        rt.SetParent(_grade, false);
+        rt.SetParent(grade, false);
 
         var fundo = FigmaUI.Local(rt, "Fundo", 4f, 4f, 207f, 207f);
-        FigmaUI.Imagem(fundo, null, CorDoAtributo(ficha));
-        var foto = FigmaUI.Local(rt, "Foto", 4f, 4f, 207f, 207f);
-        var img = foto.gameObject.AddComponent<RawImage>();
-        img.texture = RetratoDigimon.Obter(ficha, 256);
-        img.raycastTarget = false;
-        if (img.texture == null) img.color = new Color(1, 1, 1, 0);
+        FigmaUI.Imagem(fundo, null, CorClaraDoElemento(ficha)); // cor do elemento bem clarinha
+        if (SpritesDigimon.Tem(ficha))
+        {
+            // Sprite pixel art animada, em pé no meio da célula (16 px x 9 = 144).
+            var sprite = FigmaUI.Imagem(FigmaUI.Local(rt, "Sprite", 35f, 38f, 144f, 144f), null, new Color(1, 1, 1, alfaFoto));
+            SpritesDigimon.Mostrar(sprite, ficha);
+        }
+        else
+        {
+            var foto = FigmaUI.Local(rt, "Foto", 4f, 4f, 207f, 207f);
+            var img = foto.gameObject.AddComponent<RawImage>();
+            img.texture = RetratoDigimon.Obter(ficha, 256);
+            img.raycastTarget = false;
+            img.color = new Color(1, 1, 1, img.texture == null ? 0f : alfaFoto);
+        }
 
-        FigmaUI.Imagem(FigmaUI.Local(rt, "SeloNivel", 99f, 168f, 115f, 46f), FigmaUI.S("tile_lv_fundo"));
-        var moldura = FigmaUI.Imagem(FigmaUI.Local(rt, "Moldura", 0, 0, 214.5f, 214f), FigmaUI.S("tile_moldura"));
-        if (parceiro) moldura.color = EstiloUI.Atual.Destaque; // o parceiro fica com a moldura amarela
-        var nivel = FigmaUI.Texto(rt, $"LV.{d.nivel}", 36f, FigmaUI.Peso.Negrito, TextAlignmentOptions.BottomRight);
-        var nr = nivel.rectTransform;
+        // Tarja do nível na cor do ícone de tipo (a cor forte do elemento).
+        var corTarja = CorForteDoElemento(ficha);
+        FigmaUI.Imagem(FigmaUI.Local(rt, "SeloNivel", 99f, 168f, 115f, 46f), FigmaUI.S("tile_lv_fundo_branco") ?? FigmaUI.S("tile_lv_fundo"), corTarja);
+        // Moldura na cor do elemento (o parceiro, ou o scan completo, continua com a moldura amarela de destaque).
+        var molduraBranca = FigmaUI.S("tile_moldura_branco");
+        var moldura = FigmaUI.Imagem(FigmaUI.Local(rt, "Moldura", 0, 0, 214.5f, 214f), molduraBranca != null ? molduraBranca : FigmaUI.S("tile_moldura"));
+        if (destaque) moldura.color = EstiloUI.Atual.Destaque;
+        else if (molduraBranca != null) moldura.color = corTarja;
+        var texto = FigmaUI.Texto(rt, selo, 36f, FigmaUI.Peso.Negrito, TextAlignmentOptions.BottomRight);
+        // Tarja clara (Light, Wind, Electric...): número escuro para dar para ler.
+        if (corTarja.r * 0.3f + corTarja.g * 0.59f + corTarja.b * 0.11f > 0.7f) texto.color = new Color(0.12f, 0.14f, 0.22f);
+        var nr = texto.rectTransform;
         nr.anchorMin = nr.anchorMax = new Vector2(0, 1);
         nr.pivot = new Vector2(1, 0);
         nr.anchoredPosition = new Vector2(209f, -213f);
         nr.sizeDelta = new Vector2(110f, 44f);
-        FigmaUI.Imagem(FigmaUI.Local(rt, "CantoTipo", 4f, 4.5f, 58f, 58f), FigmaUI.S("tile_tipo_canto"), CorDoTipo(ficha));
-        var letra = FigmaUI.Texto(FigmaUI.Local(rt, "Tipo", 4f, 4.5f, 58f, 58f), ficha != null ? LetraDoTipo(ficha.Type) : "?", 30f,
-            FigmaUI.Peso.Negrito, TextAlignmentOptions.Center, false);
-        FigmaUI.Esticar(letra.rectTransform);
+        // Tipo (Vírus = caveira, Data = cubo, Vacina = estrela, Free = traço) na cor do elemento, no canto de cima à esquerda,
+        // sobre uma plaquinha escura para não sumir no fundo da célula (que também é da cor do elemento).
+        // Quadradinho arredondado na cor do elemento, com o tipo em branco no centro.
+        var tipo = IconeTipoBranco(ficha);
+        if (tipo != null)
+        {
+            var corQuadro = corTarja;
+            if (corQuadro.r * 0.3f + corQuadro.g * 0.59f + corQuadro.b * 0.11f > 0.8f) corQuadro *= 0.72f; // Light/Wind: escurece um pouco para o branco aparecer
+            corQuadro.a = 1f;
+            FigmaUI.Imagem(FigmaUI.Local(rt, "QuadroTipo", 10f, 10f, 54f, 54f), FigmaUI.Arredondado(), corQuadro).type = Image.Type.Sliced;
+            FigmaUI.Imagem(FigmaUI.Local(rt, "Tipo", 16f, 16f, 42f, 42f), tipo).preserveAspect = true;
+        }
+        else
+        {
+            FigmaUI.Imagem(FigmaUI.Local(rt, "CantoTipo", 4f, 4.5f, 58f, 58f), FigmaUI.S("tile_tipo_canto"), CorDoTipo(ficha));
+            var letra = FigmaUI.Texto(FigmaUI.Local(rt, "Tipo", 4f, 4.5f, 58f, 58f), ficha != null ? LetraDoTipo(ficha.Type) : "?", 30f,
+                FigmaUI.Peso.Negrito, TextAlignmentOptions.Center, false);
+            FigmaUI.Esticar(letra.rectTransform);
+        }
 
-        var alvo = d;
-        FigmaUI.BotaoEm(rt, () => EscolherParceiro(alvo));
+        // Barra de HP colada embaixo da moldura (verde > amarelo > vermelho).
+        if (vida.HasValue)
+        {
+            var v = Mathf.Clamp01(vida.Value);
+            // Grudada na moldura, como uma peça só: o traço de cima é o mesmo da borda de baixo da moldura (y 208 a 214),
+            // com a mesma grossura (6) e cor; fundo escuro e a parte cheia por dentro.
+            const float traco = 6f, topo = 214f - traco, alturaBarra = 22f, larguraDentro = 214.5f - 2f * traco;
+            FigmaUI.Imagem(FigmaUI.Local(rt, "HpTraco", 0f, topo, 214.5f, alturaBarra), null, moldura.color);
+            FigmaUI.Imagem(FigmaUI.Local(rt, "HpFundo", traco, topo + traco, larguraDentro, alturaBarra - 2f * traco), null, new Color(0.1f, 0.12f, 0.18f, 1f));
+            if (v > 0.001f)
+            {
+                var cor = v > 0.5f ? new Color(0.3f, 0.85f, 0.35f) : v > 0.25f ? new Color(1f, 0.8f, 0.2f) : new Color(0.95f, 0.3f, 0.25f);
+                FigmaUI.Imagem(FigmaUI.Local(rt, "Hp", traco, topo + traco, Mathf.Max(2f, larguraDentro * v), alturaBarra - 2f * traco), null, cor);
+            }
+        }
+
+        FigmaUI.BotaoEm(rt, aoTocar);
+        return rt;
     }
 
-    private static void EscolherParceiro(DigimonSalvo d)
+    /// <summary>Ícone redondo do elemento (Resources/UI/Elementos). Null se não houver.</summary>
+    public static Sprite IconeElemento(DigimonBase f) => f != null ? IconeElemento(f.Atribute) : null;
+
+    public static Sprite IconeElemento(DigimonAttribute a) => Resources.Load<Sprite>("UI/Elementos/" + a);
+
+    /// <summary>
+    /// Símbolo do tipo (Vírus = caveira, Data = cubo, Vacina = estrela, Free = traço) na cor do elemento
+    /// (Resources/UI/Tipos/Elemento_Tipo). Null se não houver.
+    /// </summary>
+    public static Sprite IconeTipo(DigimonBase f) => f != null ? IconeTipo(f.Atribute, f.Type) : null;
+
+    public static Sprite IconeTipo(DigimonAttribute a, DigimonType t) => Resources.Load<Sprite>($"UI/Tipos/{a}_{t}");
+
+    /// <summary>Símbolo do tipo em branco (o do elemento Light, que é branco), para ir dentro do quadradinho colorido.</summary>
+    public static Sprite IconeTipoBranco(DigimonBase f) => f != null ? IconeTipo(DigimonAttribute.Light, f.Type) : null;
+
+    /// <summary>Cor forte do elemento, a mesma dos ícones de tipo (Resources/UI/Tipos).</summary>
+    public static Color CorForteDoElemento(DigimonBase f)
     {
-        var p = PerfilJogador.Atual;
-        if (d.id == p.parceiroId) return;
-        p.DefinirParceiro(d);
-        var controlador = FindFirstObjectByType<DigimonController>();
-        if (controlador != null && d.Ficha != null) controlador.SetDigimon(d.Ficha);
-        AvisoNaTela.Mostrar($"{(d.Ficha != null ? d.Ficha.Name.Trim() : d.especie)} is now your partner!");
+        if (f == null) return new Color(0.66f, 0.68f, 0.72f);
+        switch (f.Atribute)
+        {
+            case DigimonAttribute.Fire: return Hex(0xF46800);
+            case DigimonAttribute.Water: return Hex(0x3AA3F3);
+            case DigimonAttribute.Plant: return Hex(0x44D035);
+            case DigimonAttribute.Electric: return Hex(0xFFE700);
+            case DigimonAttribute.Earth: return Hex(0x9C6D1E);
+            case DigimonAttribute.Wind: return Hex(0xB5FEEB);
+            case DigimonAttribute.Light: return Hex(0xFFFEEA);
+            case DigimonAttribute.Dark: return Hex(0xC26EEB);
+            default: return Hex(0xA9AEB8);
+        }
     }
 
-    private static Color CorDoAtributo(DigimonBase f)
+    /// <summary>Cor do elemento bem clarinha (fundo das células do Storage e do Scan).</summary>
+    public static Color CorClaraDoElemento(DigimonBase f)
+    {
+        var c = CorForteDoElemento(f);
+        // Light/Wind já são quase brancos: um pouco mais de cor para não sumir no branco.
+        return Color.Lerp(Color.white, c, c.r + c.g + c.b > 2.6f ? 0.45f : 0.28f);
+    }
+
+    private static Color Hex(int rgb) => new Color(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f);
+
+    public static Color CorDoAtributo(DigimonBase f)
     {
         if (f == null) return new Color(0.4f, 0.5f, 0.6f);
         switch (f.Atribute)

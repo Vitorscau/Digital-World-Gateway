@@ -8,8 +8,60 @@ using UnityEngine;
 /// </summary>
 public static class DigimonVisual
 {
-    public static CriaturaArena Criar(DigimonBase ficha, GameObject modelo, Transform ponto, float altura, Transform pai = null)
+    /// <summary>
+    /// Fração da altura da luta para cada um, pelo tamanho da régua de tamanhos: o maior fica com a altura cheia (1)
+    /// e o outro proporcionalmente menor. Assim a arena e a câmera continuam enquadradas para o maior.
+    /// </summary>
+    public static void FracaoPorTamanho(DigimonBase a, DigimonBase b, out float fa, out float fb)
     {
+        var pa = TamanhoRegua(a);
+        var pb = TamanhoRegua(b);
+        var maior = Mathf.Max(pa, pb, 0.0001f);
+        fa = pa / maior;
+        fb = pb / maior;
+    }
+
+    // ------------------------------------------------------------ Tamanho da régua
+    // A régua de tamanhos grava a altura de cada modelo (pose idle, escala do prefab) em
+    // Resources/Digimons/altura_regua.txt, com a linha "_referencia" (o tamanho 1). O tamanho no jogo é
+    // altura / referência x Ajuste: o mesmo que se vê na régua.
+
+    private static Dictionary<string, float> _alturas;
+    private static float _referencia;
+
+    /// <summary>Tamanho do Digimon como na régua (1 = tamanho de referência). Já inclui o Ajuste.</summary>
+    public static float TamanhoRegua(DigimonBase ficha)
+    {
+        if (ficha == null) return 1f;
+        if (_alturas == null) CarregarAlturas();
+        var rel = _referencia > 0f && _alturas.TryGetValue(CatalogoDigimon.Normalizar(ficha.name), out var h) ? h / _referencia : 1f;
+        return rel * Ajuste(ficha);
+    }
+
+    private static void CarregarAlturas()
+    {
+        _alturas = new Dictionary<string, float>();
+        _referencia = 0f;
+        var texto = Resources.Load<TextAsset>("Digimons/altura_regua");
+        if (texto == null) return;
+        foreach (var linha in texto.text.Split('\n'))
+        {
+            var l = linha.Trim();
+            if (l.Length == 0 || l.StartsWith("#")) continue;
+            var i = l.IndexOf('=');
+            if (i <= 0) continue;
+            if (!float.TryParse(l.Substring(i + 1).Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var a) || a <= 0f) continue;
+            var nome = l.Substring(0, i).Trim();
+            if (nome == "_referencia") _referencia = a;
+            else _alturas[CatalogoDigimon.Normalizar(nome)] = a;
+        }
+    }
+
+    /// <param name="alturaVelocidade">Altura usada para a velocidade de andar (padrão: a própria). Na luta é a altura
+    /// cheia, para o de estágio menor não ficar mais lento só por estar menor.</param>
+    public static CriaturaArena Criar(DigimonBase ficha, GameObject modelo, Transform ponto, float altura, Transform pai = null, float alturaVelocidade = -1f)
+    {
+        var alturaAndar = (alturaVelocidade > 0f ? alturaVelocidade : altura) * Ajuste(ficha);
         var origem = modelo != null ? modelo : ficha != null ? ficha.Prefab : null;
         if (origem == null) return null;
 
@@ -57,7 +109,7 @@ public static class DigimonVisual
         rb.useGravity = false;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
 
-        altura *= Ajuste(ficha);
+        // (o Ajuste da régua já vem na altura pedida, pela FracaoPorTamanho)
         Normalizar(go, ponto.position, altura, animada: true);
 
         var criatura = go.AddComponent<CriaturaArena>();
@@ -74,7 +126,7 @@ public static class DigimonVisual
         criatura.animator = animator;
         if (animator != null) animator.enabled = true;
         criatura.podeLutar = false;
-        criatura.velocidadeMovimento = altura * 1.2f / Mathf.Max(0.0001f, go.transform.lossyScale.x);
+        criatura.velocidadeMovimento = alturaAndar * 1.2f / Mathf.Max(0.0001f, go.transform.lossyScale.x);
         criatura.distanciaParada = altura * 0.9f / Mathf.Max(0.0001f, go.transform.lossyScale.x);
         return criatura;
     }
@@ -196,8 +248,35 @@ public static class DigimonVisual
                 else b.Encapsulate(r.bounds);
             }
         }
-        Object.Destroy(malha);
+        if (Application.isPlaying) Object.Destroy(malha);
+        else Object.DestroyImmediate(malha);
         return b;
+    }
+
+    /// <summary>
+    /// Tamanho do anel do mapa (Ripple) proporcional ao Digimon: 1 = o anel do Palmon, para um Digimon de tamanho 1
+    /// da régua. Nos prefabs a escala do anel ficou aleatória (0,01 a 64) e ele usa só a própria escala.
+    /// </summary>
+    public static void AjustarRipple(GameObject go, DigimonBase ficha)
+    {
+        if (go == null) return;
+        var t = Mathf.Clamp(TamanhoRegua(ficha), 0.4f, 3f);
+        foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true))
+            if (ps.name.StartsWith("Ripple")) ps.transform.localScale = Vector3.one * t;
+    }
+
+    /// <summary>Limites reais do modelo na pose atual (malha deformada pelos ossos). Funciona também no Editor.</summary>
+    public static Bounds LimitesDaPose(GameObject go, out bool ok) => LimitesAnimados(go, out ok);
+
+    /// <summary>
+    /// Põe o modelo com os pés no chão e centralizado em <paramref name="ponto"/>, sem mudar a escala.
+    /// </summary>
+    public static void Assentar(Transform modelo, Vector3 ponto)
+    {
+        if (modelo == null) return;
+        var b = LimitesAnimados(modelo.gameObject, out var ok);
+        if (!ok || !Finito(b) || b.size.y <= 0.00001f) return;
+        modelo.position += new Vector3(ponto.x - b.center.x, ponto.y - b.min.y, ponto.z - b.center.z);
     }
 
     private static Bounds Limites(GameObject go, out bool ok)
