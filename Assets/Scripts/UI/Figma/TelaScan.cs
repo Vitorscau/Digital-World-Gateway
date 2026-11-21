@@ -168,6 +168,11 @@ public class TelaScan : TelaFigma
         if (_scans.Count == 0) return;
         var s = _scans[_indice];
         var p = PerfilJogador.Atual;
+        if (p.StorageCheio)
+        {
+            AvisoNaTela.Mostrar($"Your Storage is full ({p.colecao.Count}/{p.LimiteStorage}). Release a Digimon or buy more space in the Shop.");
+            return;
+        }
         var novo = p.ConcluirScan(s.especie);
         if (novo == null)
         {

@@ -2,88 +2,90 @@
 # Formato: Especie|Nome do ataque|Tipo|Elemento|Poder|Custo MP|Estilo visual|Cor (#RRGGBB, vazio = cor do elemento)|Escala (opcional: largura do efeito, 1 = normal)|Animacao (opcional: estado do Animator, ex.: special01; vazio = attack01/attack02)|Ajustes (opcional: area=1.5;vel=1.2;qtd=3;carga=0.8 — Vitrine de técnicas)
 # Estilo: Projetil | Rajada | EsferaGigante | Raio | Sopro | Relampago | Bolhas | Chuva | Tornado | Pilar | Onda | Golpe | Corte | Investida | Tremor | Aura | Espinhos | Torpedo | Garras | Congelante | Missil | Lasers | Portal | SeteEsferas | Detonacao | Espiral | Penas | Chicote
 # Tipo: Physical (de perto) | Magic (disparo de longe) | Support (fortalece o próprio Digimon)
-# Elemento: Fire, Water, Plant, Electric, Earth, Wind, Light, Dark, Neutral
+# Elemento: Fire, Water, Plant, Electric, Earth, Wind, Light, Dark, Steel, Null
 # Fresh
-Botamon|Bubble Blow|Magic|Neutral|30|2|Bolhas|#FFDE00|||cor2=#FFEE00
-Chibomon|Bubble Blow|Magic|Neutral|30|2|Bolhas|#FFDE00|||cor2=#FFEE00
-Conomon|Bubble Blow|Magic|Neutral|30|2|Bolhas|#FFDE00|||cor2=#FFEE00
+Botamon|Bubble Blow|Magic|Null|30|2|Bolhas|#FFDE00|||cor2=#FFEE00
+Chibomon|Bubble Blow|Magic|Null|30|2|Bolhas|#FFDE00|||cor2=#FFEE00
+Conomon|Bubble Blow|Magic|Null|30|2|Bolhas|#FFDE00|||cor2=#FFEE00
 # Dodomon: nenhum ataque oficial confirmado; usa o ataque padrão de bolhas dos Fresh
-Dodomon|Little Iron Beads|Magic|Neutral|30|2|Rajada|#A8B0B8
+Dodomon|Little Iron Beads|Magic|Null|30|2|Rajada|#A8B0B8
 Jyarimon|Pyro Bubbles|Magic|Fire|30|2|Bolhas|
 Kuramon|Glare Eye|Magic|Dark|32|2|Raio|
-Pabumon|Bubble Blow|Magic|Neutral|30|2|Bolhas|#FFDE00|||cor2=#FFEE00
+Pabumon|Bubble Blow|Magic|Null|30|2|Bolhas|#FFDE00|||cor2=#FFEE00
 Pichimon|Bubble Blow|Magic|Water|30|2|Bolhas|#FFDE00|||cor2=#FFEE00
 Poyomon|Bubble Blow|Magic|Water|30|2|Bolhas|#FFE800|||carga=0.4;cor2=#FBFF00
 Punimon|Bubble Blow|Magic|Water|30|2|Bolhas|#FFDE00|1.49
 # In-Training
 Bukamon|Bubble Blow|Magic|Water|40|2|Bolhas|#FFDE00|||cor2=#FFEE00
-DemiVeemon|Hop Attack|Physical|Neutral|40|0|Golpe|
-DemiVeemon|Bubble Blow|Magic|Neutral|38|2|Bolhas|#FFDE00|||cor2=#FFEE00
-Dorimon|Metal Drop|Magic|Neutral|42|2|Chuva|#A8B0B8
-Dorimon|Frothy Spit|Magic|Neutral|38|2|Bolhas|
+DemiVeemon|Hop Attack|Physical|Null|40|0|Golpe|
+DemiVeemon|Bubble Blow|Magic|Null|38|2|Bolhas|#FFDE00|||cor2=#FFEE00
+Dorimon|Metal Drop|Magic|Null|42|2|Chuva|#A8B0B8
+Dorimon|Frothy Spit|Magic|Null|38|2|Bolhas|
 Gigimon|Hot Bite|Physical|Fire|42|2|Garras|#FF432D|||cor2=#EE1F00
-Gummymon|Double Bubble|Magic|Neutral|40|2|Bolhas|
-Gummymon|Frothy Spit|Magic|Neutral|38|2|Bolhas|
-Kokomon|Double Bubble|Magic|Neutral|40|2|Bolhas|
-Kokomon|Frothy Spit|Magic|Neutral|38|2|Bolhas|
-Koromon|Bubble Blow|Magic|Neutral|40|2|Bolhas|#FFDE00|||cor2=#FFEE00
-Motimon|Bubble Blow|Magic|Neutral|40|2|Bolhas|#FFDE00|||cor2=#FFEE00
-Nyaromon|Bubble Blow|Magic|Neutral|40|2|Bolhas|#FFDE00|||cor2=#FFEE00
+Gummymon|Double Bubble|Magic|Null|40|2|Bolhas|
+Gummymon|Frothy Spit|Magic|Null|38|2|Bolhas|
+Kokomon|Double Bubble|Magic|Null|40|2|Bolhas|
+Kokomon|Frothy Spit|Magic|Null|38|2|Bolhas|
+Koromon|Bubble Blow|Magic|Null|40|2|Bolhas|#FFDE00|||cor2=#FFEE00
+Motimon|Bubble Blow|Magic|Null|40|2|Bolhas|#FFDE00|||cor2=#FFEE00
+Nyaromon|Bubble Blow|Magic|Null|40|2|Bolhas|#FFDE00|||cor2=#FFEE00
 Pagumon|Poison Bubbles|Magic|Dark|40|2|Bolhas|
 Tanemon|Bubble Blow|Magic|Plant|40|2|Bolhas|#FFDE00|||cor2=#FFEE00
-Tokomon|Bubble Blow|Magic|Neutral|40|2|Bolhas|#FFDB00|||cor2=#FFEE00
-Tsumemon|Nail Scratch|Physical|Dark|40|0|Corte|
-Tsumemon|Bubble Blow|Magic|Neutral|38|2|Bolhas|#FFDE00|||cor2=#FFEE00
-Tsunomon|Bubble Blow|Magic|Neutral|40|2|Bolhas|#FFDE00|||cor2=#FFEE00
-Wanyamon|Smile Fang|Physical|Neutral|40|0|Golpe|
-Wanyamon|Frothy Spit|Magic|Neutral|38|2|Bolhas|
+Tokomon|Bubble Blow|Magic|Null|40|2|Bolhas|#FFDB00|||cor2=#FFEE00
+Tsumemon|Nail Scratch|Physical|Dark|40|0|Garras|#FB00FF||attack01|qtd=1;cor2=#FF00E2
+Tsumemon|Bubble Blow|Magic|Null|38|2|Bolhas|#FFDE00||attack02|cor2=#FFEE00
+Tsunomon|Bubble Blow|Magic|Null|40|2|Bolhas|#FFDE00|||cor2=#FFEE00
+Wanyamon|Smile Fang|Physical|Null|40|0|Golpe|
+Wanyamon|Frothy Spit|Magic|Null|38|2|Bolhas|
 Yokomon|Bubble Blow|Magic|Plant|40|2|Bolhas|#FFDE00|||cor2=#FFEE00
 # Rookie
-Agumon|Pepper Breath|Magic|Fire|65|4|Projetil||0.9|attack02|vel=1.25;carga=0.32;arco=0.1;rastro=1.53;rastrocomp=1.22
-Agumon|Claw Attack|Physical|Neutral|50|2|Corte|
+Agumon|Pepper Breath|Magic|Fire|65|4|Projetil||0.9|attack02|vel=1.25;carga=0.32;arco=0.1;rastro=1.53;rastrocomp=1.22;forma=chama;origem=boca
+Agumon|Claw Attack|Physical|Null|50|2|Corte||2.61||vel=1.89;forma=x
 Agumon_black|Pepper Breath|Magic|Fire|65|4|Projetil||0.6||arco=0.15
 Agumon_black|Claw Attack|Physical|Fire|50|2|Corte|
 Armadillomon|Rolling Stone|Physical|Earth|62|3|Investida|
 Armadillomon|Diamond Shell|Support|Earth|50|4|Aura|
 Betamon|Electric Shock|Magic|Electric|62|4|Relampago|
-Biyomon|Spiral Twister|Magic|Fire|65|4|Espiral|#82F559|||qtd=12;cor2=#42FF00;rastrocomp=0.65;corimpacto=#4CD964;diametro=1.23;diamini=0.1;diamfim=0.8
+Biyomon|Spiral Twister|Magic|Fire|65|4|Espiral|#82F559|||qtd=12;cor2=#42FF00;rastrocomp=0.65;corimpacto=#4CD964;diametro=1.23;diamini=0.1;diamfim=0.8;som=Sons/Digimon/Biyomon/fx_special_attack_up_sfx;somloop=Sons/Digimon/Biyomon/fx_special_attack_Spiral_sfx
 DemiDevimon|Demi Dart|Magic|Dark|62|4|Rajada|
-Dorumon|Metal Cannon|Magic|Neutral|65|4|Projetil|#A8B0B8
-Dorumon|Dash Metal|Physical|Neutral|55|2|Investida|#A8B0B8
+Dorumon|Metal Cannon|Magic|Null|65|4|Projetil|#A8B0B8
+Dorumon|Dash Metal|Physical|Null|55|2|Investida|#A8B0B8
 Dracomon|Baby Breath|Magic|Fire|65|4|Sopro|
-Dracomon|Tail Smash|Physical|Neutral|55|2|Golpe|
+Dracomon|Tail Smash|Physical|Null|55|2|Golpe|
 Falcomon|Scratch Smash|Physical|Wind|60|3|Corte|
-Falcomon|Falco Rush|Physical|Neutral|55|0|Golpe|
-Gabumon|Blue Blaster|Magic|Fire|65|4|Sopro|#3A8DFF|0.76|special01|carga=1.19;duracao=1.46;sopini=0.13
-Gabumon|Little Horn|Physical|Neutral|50|0|Golpe|
-Gaomon|Double Backhand|Physical|Neutral|62|3|Golpe|
-Gaomon|Rolling Upper|Physical|Neutral|52|0|Golpe|
+Falcomon|Falco Rush|Physical|Null|55|0|Golpe|
+Gabumon|Blue Blaster|Magic|Fire|65|4|Sopro|#3A8DFF|0.76|special01|carga=1.19;duracao=1.46;sopini=0.13;som=-;somloop=Sons/Digimon/Gabumon/fx_special_attack_down_sfx
+Gabumon|Little Horn|Physical|Null|50|0|Golpe|||special02|voz=Sons/Digimon/Gabumon/fx_special_attack_up_dialog;somloop=Sons/Digimon/Gabumon/horn_attack_loop_sfx
+Gaomon|Double Backhand|Physical|Null|62|3|Golpe|
+Gaomon|Rolling Upper|Physical|Null|52|0|Golpe|
 Gazimon|Electric Stun Blast|Magic|Electric|62|4|Sopro|
 Goblimon|Goblin Strike|Magic|Fire|62|4|Projetil|
 Gomamon|Marching Fishes|Magic|Water|62|4|Rajada|
-Guilmon|Pyro Sphere|Magic|Fire|65|4|Projetil||0.75|attack02|carga=0.23;arco=0.3;projetil=meteoro
-Guilmon|Rock Breaker|Physical|Neutral|55|2|Corte|||special01
-Gumdramon|Ran-gum Break|Physical|Neutral|62|3|Golpe|
+Guilmon|Pyro Sphere|Magic|Fire|65|4|Projetil||0.75|attack02|carga=0.23;arco=0.3;projetil=meteoro;somloop=Sons/Digimon/Guilmon/fx_special_attack_up_sfx
+Guilmon|Rock Breaker|Physical|Null|55|2|Corte|||special01|som=-;voz=Sons/Digimon/Guilmon/fx_special_attack_down_dialog;somloop=Sons/Digimon/Guilmon/rock_breaker_land_sfx
+Gumdramon|Ran-gum Break|Physical|Null|62|3|Golpe|
 Gumdramon|Jacked Hammer|Physical|Earth|58|3|Tremor|
 Hagurumon|Darkness Gear|Magic|Dark|62|4|Projetil|
 Hawkmon|Feather Strike|Magic|Wind|62|4|Projetil|#F0E6D2
-Hawkmon|Beak Pummel|Physical|Neutral|50|0|Golpe|
-Jazamon|Knock Knock Peck|Physical|Neutral|60|3|Golpe|
-Kudamon|Bullet Whirlwind|Physical|Neutral|62|4|Tornado|
+Hawkmon|Beak Pummel|Physical|Null|50|0|Golpe|
+Jazamon|Knock Knock Peck|Physical|Null|60|3|Golpe|
+Kudamon|Bullet Whirlwind|Physical|Null|62|4|Tornado|
 Kudamon|Blinding Ray|Magic|Light|58|4|Raio|
 Lalamon|Seed Blast|Magic|Plant|62|4|Rajada|
 Lalamon|Lala Spiral|Physical|Plant|55|3|Investida|
 Lopmon|Blazing Ice|Magic|Water|62|4|Rajada|#BFEFFF
+Terriermon|Bunny Blast|Magic|Wind|60|4|EsferaGigante|#5AFF9D|0.7|attack02|vel=5;carga=0.24;rastro=0.92;rastrocomp=0.49
+Terriermon|Terrier Tornado|Physical|Wind|58|3|Tornado|#3FD45A||skill|carga=0;cor2=#B8FFC4;diamfim=2.29;forma=funil
 Lucemon|Grand Cross|Magic|Light|70|5|Rajada|
 Lucemon|Divine Feet|Magic|Light|58|3|Golpe|
 Palmon|Poison Ivy|Physical|Plant|62|3|Chicote|||special01
-Patamon|Boom Bubble|Magic|Wind|62|4|Projetil|#FFFFFF|2.83||vel=1.55;carga=0.71;rastro=1.53;impacto=corte;corimpacto=#3DFF81;impactotam=2.01
-Renamon|Diamond Storm|Magic|Neutral|65|4|Rajada|#DFF4FF
-Ryudamon|Katana Attack|Magic|Neutral|62|4|Projetil|
+Patamon|Boom Bubble|Magic|Wind|62|4|Projetil|#FFFFFF|2.83||vel=1.55;carga=0.71;rastro=1.53;impacto=corte;corimpacto=#3DFF81;impactotam=2.01;somloop=Sons/Digimon/Patamon/fx_special_attack_up_sfx
+Renamon|Diamond Storm|Magic|Plant|65|4|Penas|#0FFF00|||carga=0.69
+Ryudamon|Katana Attack|Magic|Null|62|4|Projetil|
 Ryudamon|Kabutogaeshi|Physical|Earth|55|2|Golpe|
 Salamon|Puppy Howl|Magic|Light|60|4|Onda|
 Shoutmon|Soul Crusher|Magic|Fire|65|4|Projetil|
-Shoutmon|Rowdy Rocker|Physical|Neutral|55|2|Golpe|
+Shoutmon|Rowdy Rocker|Physical|Null|55|2|Golpe|
 Solarmon|Solar Flare|Magic|Fire|62|4|Onda|
 Solarmon|Soul Shocker|Magic|Fire|66|5|Projetil|
 Syakomon|Black Pearl Blast|Magic|Water|62|4|Projetil|#2A2A3A
@@ -91,95 +93,95 @@ Syakomon|Water Pressure|Magic|Water|58|3|Sopro|
 Tentomon|Super Shocker|Magic|Electric|65|4|Relampago|
 ToyAgumon|Toy Flame|Magic|Fire|62|4|Projetil|
 Tsukaimon|Bad Message|Magic|Dark|62|4|Projetil|
-Veemon|Vee Headbutt|Physical|Neutral|62|3|Golpe|
-Veemon|Boom Boom Punch|Physical|Neutral|52|0|Golpe|
+Veemon|Vee Headbutt|Physical|Null|62|3|Golpe|
+Veemon|Boom Boom Punch|Physical|Null|52|0|Golpe|
 Vorvomon|Petit Flame|Magic|Fire|62|4|Projetil|
 Wormmon|Sticky Net|Magic|Plant|58|3|Sopro|#EDEDED
-Zubamon|Twentieth Dive|Physical|Neutral|62|3|Investida|
-Zubamon|20 Scratch|Physical|Neutral|52|0|Corte|
+Zubamon|Twentieth Dive|Physical|Null|62|3|Investida|
+Zubamon|20 Scratch|Physical|Null|52|0|Corte|
 # Champion
 Angemon|Hand of Fate|Magic|Light|90|7|Raio|#FFD54A|3.34||impactotam=1.95
 Angemon|Angel Rod|Physical|Light|75|4|Golpe|||attack01|impactotam=1.71
 Aquilamon|Blast Rings|Magic|Wind|88|6|Onda|
-Aquilamon|Grand Horn|Physical|Neutral|75|4|Investida|
+Aquilamon|Grand Horn|Physical|Null|75|4|Investida|
 Bakemon|Dark Claw|Physical|Dark|82|5|Corte|
 Birdramon|Meteor Wing|Magic|Fire|88|6|Penas||0.43||carga=0.34;rastro=1.48;rastrocomp=0.34;impactotam=2.2
 BlackGarurumon|Howling Blaster|Magic|Fire|88|6|Sopro||0.5
 BlackGatomon|Lightning Paw|Physical|Dark|82|5|Corte|
 BlackGatomon|Cat's Eye|Support|Dark|70|5|Aura|
 BlackGreymon|Nova Blast|Magic|Fire|90|6|EsferaGigante|
-BlackGreymon|Great Horns Attack|Physical|Neutral|75|4|Investida|
+BlackGreymon|Great Horns Attack|Physical|Null|75|4|Investida|
 BlueMeramon|Cold Flame|Magic|Fire|88|6|Projetil|#4FA8FF
-Clockmon|Chrono Breaker|Magic|Neutral|85|6|Onda|
+Clockmon|Chrono Breaker|Magic|Null|85|6|Onda|
 Coredramon_Blue|Blue Flare Breath|Magic|Fire|88|6|Sopro|#3A8DFF
-Coredramon_Blue|Strike Bomber|Physical|Neutral|75|4|Investida|
+Coredramon_Blue|Strike Bomber|Physical|Null|75|4|Investida|
 Coredramon_Green|Green Flare Breath|Magic|Fire|88|6|Sopro|#4CD964
-Coredramon_Green|Strike Bomber|Physical|Neutral|75|4|Investida|
+Coredramon_Green|Strike Bomber|Physical|Null|75|4|Investida|
 Cyclonemon|Hyper Heat|Magic|Fire|88|6|Sopro|
 Devimon|Touch of Evil|Physical|Dark|88|6|Golpe|
-Dorugamon|Power Metal|Magic|Neutral|88|6|Projetil|#A8B0B8
-Dorugamon|Cannonball|Physical|Neutral|75|4|Investida|#A8B0B8
+Dorugamon|Power Metal|Magic|Null|88|6|Projetil|#A8B0B8
+Dorugamon|Cannonball|Physical|Null|75|4|Investida|#A8B0B8
 ExVeemon|Vee Laser|Magic|Light|90|6|Raio|#FFE34D
 Frigimon|Subzero Ice Punch|Physical|Water|85|5|Golpe|
 Gaogamon|Spiral Blow|Magic|Wind|88|6|Tornado|
-Gaogamon|Dash Double Claw|Physical|Neutral|78|4|Corte|
-Gargomon|Gargo Laser|Magic|Neutral|86|6|Rajada|
-Gargomon|Bunny Pummel|Physical|Neutral|72|0|Golpe|
-Garurumon|Howling Blaster|Magic|Fire|88|6|Sopro|#00EDFF|0.5|special01|carga=0.49;cor2=#FFFFFF;duracao=1.21;sopini=0.58;semfumaca=1
+Gaogamon|Dash Double Claw|Physical|Null|78|4|Corte|
+Gargomon|Gargo Pellets|Magic|Null|86|6|Rajada|||attack02|qtd=14;forma=balas
+Gargomon|Bunny Pummel|Physical|Null|72|0|Golpe|#45FF4D||special01|forma=uppercut
+Garurumon|Howling Blaster|Magic|Fire|88|6|Sopro|#00EDFF|0.5|special01|carga=0.49;cor2=#FFFFFF;duracao=1.21;sopini=0.58;semfumaca=1;som=Sons/Digimon/Garurumon/fx_iciclecoat_sfx;somloop=Sons/Digimon/Garurumon/howling_blaster_loop_sfx
 Gatomon|Lightning Paw|Physical|Light|82|5|Corte|
 Gatomon|Cat's Eye|Support|Light|70|5|Aura|
-Gekomon|Symphony Crusher|Magic|Neutral|82|5|Onda|
+Gekomon|Symphony Crusher|Magic|Null|82|5|Onda|
 GeoGreymon|Mega Flame|Magic|Fire|90|6|Projetil|
 GeoGreymon|Mega Burst|Magic|Fire|85|6|Sopro|
 Geremon|Hyper Smell|Magic|Earth|80|5|Sopro|#9BAA3A
-Geremon|Party Time|Magic|Neutral|75|5|Rajada|
-Ginryumon|Metal Armor Blade|Magic|Neutral|88|6|Rajada|#C8D0D8
+Geremon|Party Time|Magic|Null|75|5|Rajada|
+Ginryumon|Metal Armor Blade|Magic|Null|88|6|Rajada|#C8D0D8
 GoldNumemon|Golden Rush|Magic|Light|80|5|Rajada|#FFC830
 GoldNumemon|Gold Junk|Magic|Light|75|5|Projetil|#FFC830
-Greymon|Nova Blast|Magic|Fire|90|6|EsferaGigante|
-Greymon|Great Horns Attack|Physical|Neutral|75|4|Investida|
+Greymon|Nova Blast|Magic|Fire|90|6|EsferaGigante||||origem=boca;som=Sons/Digimon/Greymon/fx_special_attack_up_sfx;somloop=Sons/Digimon/Greymon/nova_blast_loop_sfx
+Greymon|Great Horns Attack|Physical|Null|75|4|Investida|||attack01
 Growlmon|Exhaust Flame|Magic|Fire|90|6|Sopro||1.8|||alcance=1.4;sopini=1.4;sopfim=2.8
-Growlmon|Dragon Slash|Physical|Neutral|80|5|Corte|
-Guardromon|Guardian Barrage|Magic|Neutral|85|6|Rajada|
+Growlmon|Dragon Slash|Physical|Null|80|5|Corte|
+Guardromon|Guardian Barrage|Magic|Null|85|6|Rajada|
 IceDevimon|Frozen Claw|Physical|Water|85|5|Corte|
 IceLeomon|Fist of Ice|Magic|Water|88|6|Golpe|
 IceLeomon|Blizzard Breath|Magic|Water|82|6|Sopro|#BFEFFF
 Ikkakumon|Harpoon Torpedo|Magic|Water|88|6|Torpedo||0.69|special01|vel=1.51;carga=0.69
-Jazardmon|Laser Eye|Magic|Neutral|85|6|Raio|
-Jazardmon|Sonic Vulcan|Magic|Neutral|80|5|Rajada|
+Jazardmon|Laser Eye|Magic|Null|85|6|Raio|
+Jazardmon|Sonic Vulcan|Magic|Null|80|5|Rajada|
 Kabuterimon|Electro Shocker|Magic|Electric|90|6|Relampago|
-Kuwagamon|Scissor Claw|Physical|Neutral|85|5|Corte|
-Kyubimon|Fox Tail Inferno|Magic|Fire|88|6|Rajada|#4FA8FF
-Kyubimon|Dragon Wheel|Magic|Fire|82|6|Tornado|#4FA8FF
+Kuwagamon|Scissor Claw|Physical|Null|85|5|Corte|
+Kyubimon|Fox Tail Inferno|Magic|Fire|88|6|SeteEsferas|#3DB6FF|0.52||carga=0.44;origem=caudas
+Kyubimon|Dragon Wheel|Magic|Fire|82|6|Penas|#4FA8FF|1.44|attack02|carga=0.27;qtd=3;cor2=#2DF3FF;rastrocomp=1.55;diametro=1.06;forma=dragao
 Lavorvomon|Great Flame|Magic|Fire|88|6|Sopro|
 Lavorvomon|Earth Stomp|Physical|Earth|78|4|Tremor|
-Leomon|Fist of the Beast King|Magic|Neutral|90|6|Projetil|#FFA030
-Leomon|Beast Sword|Physical|Neutral|78|4|Corte|
-Meicoomon|X Scratch|Physical|Neutral|85|5|Corte|
+Leomon|Fist of the Beast King|Magic|Null|90|6|Projetil|#FFA030
+Leomon|Beast Sword|Physical|Null|78|4|Corte|
+Meicoomon|X Scratch|Physical|Null|85|5|Corte|
 Meicoomon|Trichobezoar|Magic|Dark|80|5|Projetil|
 Meramon|Fireball|Magic|Fire|85|6|Projetil|
 Meramon|Magma Blast|Magic|Fire|80|5|Rajada|#FF4A1A
-Nanimon|Power Punch|Physical|Neutral|80|5|Golpe|
+Nanimon|Power Punch|Physical|Null|80|5|Golpe|
 Nanimon|Dark Spell|Magic|Dark|78|5|Projetil|
 Numemon|Nume-Sludge|Magic|Earth|72|5|Projetil|#FF80C7
 Ogremon|Pummel Whack|Physical|Dark|85|5|Golpe|
 Peckmon|Kunai Wing|Magic|Wind|86|6|Rajada|
-Peckmon|Spiral Claw|Physical|Neutral|78|4|Corte|
-PlatinumSukamon|Metal Bomber|Magic|Neutral|82|5|Projetil|#D8DCE0
+Peckmon|Spiral Claw|Physical|Null|78|4|Corte|
+PlatinumSukamon|Metal Bomber|Magic|Null|82|5|Projetil|#D8DCE0
 PlatinumSukamon|Panic Wave|Magic|Plant|75|5|Onda|
 Reppamon|Razor Wind|Magic|Wind|88|6|Rajada|
-Reppamon|Lion Claw|Physical|Neutral|78|4|Corte|
+Reppamon|Lion Claw|Physical|Null|78|4|Corte|
 Seadramon|Ice Blast|Magic|Water|88|6|Sopro|#BFEFFF
-ShellNumemon|Mighty Magic|Magic|Neutral|80|5|Projetil|
-ShellNumemon|Shell's Attack|Physical|Neutral|72|0|Golpe|
+ShellNumemon|Mighty Magic|Magic|Null|80|5|Projetil|
+ShellNumemon|Shell's Attack|Physical|Null|72|0|Golpe|
 Sorcermon|Crystal Cloud|Magic|Water|88|6|Sopro|#CFEFFF
-Starmon|Meteor Squall|Magic|Neutral|85|6|Chuva|#FFE34D
+Starmon|Meteor Squall|Magic|Null|85|6|Chuva|#FFE34D
 Stingmon|Spiking Strike|Physical|Plant|88|6|Golpe|
-Sukamon|Poop Toss|Magic|Neutral|75|5|Projetil|#FF80C7
-Sukamon|Poop Blast|Magic|Neutral|72|5|Rajada|#FF80C7
+Sukamon|Poop Toss|Magic|Null|75|5|Projetil|#FF80C7
+Sukamon|Poop Blast|Magic|Null|72|5|Rajada|#FF80C7
 Sunflowmon|Sunshine Beam|Magic|Light|86|6|Raio|
 Togemon|Needle Spray|Physical|Plant|88|6|Espinhos|||special01
-Togemon|Lightspeed Jabbing|Physical|Neutral|78|4|Golpe|||attack01
+Togemon|Lightspeed Jabbing|Physical|Null|78|4|Golpe|||attack01
 Tyrannomon|Blaze Blast|Magic|Fire|88|6|Sopro|
 Veedramon|V-Breath Arrow|Magic|Fire|90|6|Raio|
 Vegiemon|Sweet Breath|Magic|Plant|80|5|Sopro|#F5A3C7
@@ -188,13 +190,13 @@ Waspmon|Turbo Stinger|Magic|Electric|86|6|Raio|
 Wizardmon|Thunder Ball|Magic|Electric|88|6|Projetil|
 Wizardmon|Magical Game|Magic|Dark|80|5|Onda|
 Woodmon|Branch Drill|Physical|Plant|84|5|Golpe|
-ZubaEagermon|Road To Decade|Physical|Neutral|88|6|Investida|
-ZubaEagermon|Vingtieme|Physical|Neutral|80|5|Corte|
+ZubaEagermon|Road To Decade|Physical|Null|88|6|Investida|
+ZubaEagermon|Vingtieme|Physical|Null|80|5|Corte|
 # Ultimate
 AeroVeedramon|Dragon Impulse|Magic|Wind|105|8|Projetil|#6FC8FF
-AeroVeedramon|Magnum Crusher|Physical|Neutral|95|7|Golpe|
+AeroVeedramon|Magnum Crusher|Physical|Null|95|7|Golpe|
 Andromon|Lightning Blade|Physical|Electric|102|8|Corte|
-Andromon|Gatling Attack|Magic|Neutral|95|7|Rajada|
+Andromon|Gatling Attack|Magic|Null|95|7|Rajada|
 Angewomon|Celestial Arrow|Magic|Light|105|8|Projetil|#FFB6E1
 Angewomon|Heaven's Charm|Magic|Light|95|7|Onda|
 BlackKingNumemon|Dark Pupil|Magic|Dark|100|8|Raio|
@@ -202,19 +204,19 @@ BlackKingNumemon|Poison Mucus|Magic|Plant|90|7|Sopro|#8FA040
 BlackMetalGreymon|Giga Destroyer|Magic|Fire|105|8|Rajada|
 Cherrymon|Pit Pelter|Magic|Plant|100|8|Rajada|#B22234
 DoruGreymon|Metal Meteor|Magic|Earth|105|8|EsferaGigante|#A8B0B8
-Duramon|Glass Rush|Physical|Neutral|102|8|Investida|
+Duramon|Glass Rush|Physical|Null|102|8|Investida|
 Duramon|Blinded|Magic|Light|95|7|Raio|
 Etemon|Dark Network|Magic|Dark|100|8|Onda|
 Etemon|Love Serenade|Magic|Dark|90|7|Onda|
 Garudamon|Wing Blade|Magic|Fire|105|8|Projetil|
 Gigadramon|Genocide Gear|Magic|Fire|102|8|Rajada|
-GrapLeomon|The King of Fists|Physical|Neutral|105|8|Golpe|
+GrapLeomon|The King of Fists|Physical|Null|105|8|Golpe|
 GrapLeomon|Cyclonic Kick|Physical|Wind|95|7|Golpe|
 Groundramon|Giga Crack|Physical|Earth|105|8|Tremor|
-Groundramon|Scrap Claw|Physical|Neutral|95|7|Corte|
-Hisyaryumon|Legendary Dragon Blade|Physical|Neutral|105|8|Corte|
-Jazarichmon|Messer Spiral|Physical|Neutral|102|8|Corte|
-Jazarichmon|N.S.B.M|Magic|Neutral|95|7|Rajada|
+Groundramon|Scrap Claw|Physical|Null|95|7|Corte|
+Hisyaryumon|Legendary Dragon Blade|Physical|Null|105|8|Corte|
+Jazarichmon|Messer Spiral|Physical|Null|102|8|Corte|
+Jazarichmon|N.S.B.M|Magic|Null|95|7|Rajada|
 Kimeramon|Heat Viper|Magic|Fire|105|8|Raio|
 LadyDevimon|Darkness Wave|Magic|Dark|102|8|Rajada|
 LadyDevimon|Evil Wing|Magic|Dark|92|7|Onda|
@@ -222,8 +224,8 @@ Lavogaritamon|Melding Blaze|Magic|Fire|105|8|Sopro|
 Lavogaritamon|Wild Blast|Magic|Earth|95|7|Pilar|
 Lilamon|Lila Shower|Magic|Plant|100|8|Rajada|
 Lucemon_Chaos_Mode|Paradise Lost|Physical|Dark|108|9|Golpe|
-Lucemon_Chaos_Mode|Dead or Alive|Magic|Neutral|100|8|EsferaGigante|
-MachGaogamon|Winning Knuckle|Physical|Neutral|105|8|Golpe|
+Lucemon_Chaos_Mode|Dead or Alive|Magic|Null|100|8|EsferaGigante|
+MachGaogamon|Winning Knuckle|Physical|Null|105|8|Golpe|
 MagnaAngemon|Gate of Destiny|Magic|Light|108|9|Portal||||carga=0.98;impactotam=1.72
 MagnaAngemon|Excalibur|Physical|Light|98|7|Corte|#FF00D3|1.85||impacto=impacto_Light;corimpacto=#FFEB00;impactotam=1.72
 Mamemon|Smiley Bomb|Magic|Fire|100|8|Projetil|
@@ -233,32 +235,32 @@ Megadramon|Genocide Attack|Magic|Fire|102|8|Rajada|
 Meicrackmon_Vicious_Mode|Berserk Thinking|Physical|Dark|105|8|Golpe|
 Meicrackmon_Vicious_Mode|Cursed Claw|Physical|Dark|95|7|Corte|
 MetalGreymon|Giga Blaster|Magic|Fire|105|8|Rajada|
-MetalGreymon|Mega Claw|Physical|Neutral|95|7|Corte|
+MetalGreymon|Mega Claw|Physical|Null|95|7|Corte|
 MetalMamemon|Energy Bomb|Magic|Electric|100|8|Projetil|
 MetalTyrannomon|Nuclear Laser|Magic|Electric|105|8|Raio|
 Monzaemon|Hearts Attack|Magic|Light|100|8|Rajada|#FF6FA8
-Okuwamon|Double Scissor Claw|Physical|Neutral|102|8|Corte|
-Paildramon|Desperado Blaster|Magic|Neutral|105|8|Rajada|
-Paildramon|Sting Strike|Physical|Neutral|95|7|Golpe|
+Okuwamon|Double Scissor Claw|Physical|Null|102|8|Corte|
+Paildramon|Desperado Blaster|Magic|Null|105|8|Rajada|
+Paildramon|Sting Strike|Physical|Null|95|7|Golpe|
 Pandamon|Bamboo Punch|Physical|Plant|100|8|Golpe|
 Pandamon|Animal Nail|Physical|Earth|90|7|Corte|
 Piximon|Pit Bomb|Magic|Fire|100|8|Projetil|
-Rapidmon|Rapid Fire|Magic|Neutral|105|8|Rajada|
-Rapidmon|Tri-Beam|Magic|Light|98|8|Raio|#66FF66
+Rapidmon|Rapid Fire|Magic|Null|105|8|Missil||0.31|attack02|carga=2.64;forma=maos
+Rapidmon|Tri-Beam|Magic|Light|98|8|Raio|#66FF66|||forma=triangulo
 RizeGreymon|Trident Revolver|Magic|Fire|105|8|Rajada|
 ShadowWereGarurumon|Shadow Claw|Physical|Dark|102|8|Corte|
 ShadowWereGarurumon|Full Moon Kick|Physical|Dark|95|7|Golpe|
-ShogunGekomon|Musical Fist|Magic|Neutral|100|8|Onda|
+ShogunGekomon|Musical Fist|Magic|Null|100|8|Onda|
 SkullGreymon|Dark Shot|Magic|Dark|108|9|Projetil|
 SkullMeramon|Metal Fireball|Magic|Fire|102|8|Projetil|#4FA8FF
-SuperStarmon|Halley Squall|Magic|Neutral|102|8|Chuva|#FFE34D
+SuperStarmon|Halley Squall|Magic|Null|102|8|Chuva|#FFE34D
 SuperStarmon|Galactic Eyes|Magic|Light|95|7|Raio|
-Taomon|Talisman of Light|Magic|Light|105|8|Rajada|
-Vademon|Abduction Beam|Magic|Neutral|100|8|Raio|#C080FF
+Taomon|Talisman of Light|Magic|Light|105|8|Portal|#3D8BFF|||vel=1.02;carga=0;forma=simbolo
+Vademon|Abduction Beam|Magic|Null|100|8|Raio|#C080FF
 WarGrowlmon|Atomic Blaster|Magic|Fire|108|9|Raio|
-WarGrowlmon|Radiation Blade|Physical|Neutral|98|7|Corte|
-WereGarurumon|Wolf Claw|Physical|Neutral|102|8|Garras|#F112E9||special01|carga=0.36
-WereGarurumon|Garuru Kick|Physical|Neutral|90|0|Golpe|#F813ED||special02|carga=2.99
+WarGrowlmon|Radiation Blade|Physical|Null|98|7|Corte|
+WereGarurumon|Wolf Claw|Physical|Null|102|8|Garras|#F112E9||special01|carga=0.36
+WereGarurumon|Garuru Kick|Physical|Null|90|0|Golpe|#F813ED||special02|carga=2.99
 Whamon|Tidal Wave|Magic|Water|100|8|Onda|
 Wingdramon|Blaze Sonic Breath|Magic|Fire|105|8|Raio|
 Wingdramon|Wing Blast|Magic|Wind|95|7|Onda|
@@ -266,17 +268,17 @@ Zudomon|Vulcan's Hammer|Physical|Electric|105|8|Tremor|
 # Mega
 Alphamon|Digitalize of Soul|Magic|Light|128|11|Raio|
 Alphamon|Blade of the Dragon King|Physical|Light|120|10|Corte|
-AncientGarurumon|Sharp Claymore|Physical|Neutral|122|10|Corte|
+AncientGarurumon|Sharp Claymore|Physical|Null|122|10|Corte|
 AncientGarurumon|Absolute Zero|Magic|Water|118|10|Sopro|#9FE8FF
 AncientGreymon|Gaia Tornado|Magic|Fire|125|11|Tornado|
 AncientGreymon|Omega Burst|Magic|Fire|118|10|Pilar|
 Apocalymon|Darkness Zone|Magic|Dark|128|12|EsferaGigante|
 Apocalymon|Total Annihilation|Magic|Dark|120|11|Onda|
 Armageddemon|Ultimate Flare|Magic|Dark|125|11|Sopro|
-Arresterdramon|Spin Caliber|Physical|Neutral|122|10|Investida|
-Arresterdramon|Mach Flicker|Physical|Neutral|110|9|Golpe|
+Arresterdramon|Spin Caliber|Physical|Null|122|10|Investida|
+Arresterdramon|Mach Flicker|Physical|Null|110|9|Golpe|
 BanchoLeomon|Burning Bantyo Punch|Physical|Fire|125|10|Golpe|
-BanchoLeomon|Lion Slash|Physical|Neutral|115|9|Corte|
+BanchoLeomon|Lion Slash|Physical|Null|115|9|Corte|
 Barbamon|Pandemonium Lost|Magic|Dark|125|11|Pilar|
 Beelzemon|Double Impact|Magic|Dark|122|10|Rajada|#C8102E
 Beelzemon|Darkness Claw|Physical|Dark|112|9|Corte|
@@ -289,7 +291,7 @@ Belphemon_Rage_Mode|Gift of Darkness|Magic|Dark|118|10|Onda|
 Belphemon_Sleep_Mode|Eternal Nightmare|Magic|Dark|115|10|Onda|
 Belphemon_Sleep_Mode|Lampranthus|Magic|Dark|110|10|Rajada|
 BlackMetalGarurumon|Cocytus Breath|Magic|Water|122|10|Sopro|#9FE8FF
-BlackMetalGarurumon|Garuru Tomahawk|Magic|Neutral|115|10|Projetil|
+BlackMetalGarurumon|Garuru Tomahawk|Magic|Null|115|10|Projetil|
 BlackWarGreymon|Terra Destroyer|Magic|Dark|125|11|EsferaGigante|
 BlackWarGreymon|Black Tornado|Physical|Wind|118|10|Investida|||special02
 # BlackWarGreymon_X: sem ataques próprios confirmados; usa os do BlackWarGreymon
@@ -297,22 +299,22 @@ BlackWarGreymon_X|Terra Destroyer|Magic|Dark|125|11|EsferaGigante|
 BlackWarGreymon_X|Hades Force|Magic|Dark|118|10|Rajada|
 BlitzGreymon|Plasma Stake|Physical|Electric|125|10|Golpe|
 BlitzGreymon|Thunder Vernier|Magic|Electric|118|10|Relampago|
-Boltmon|Tomahawk Stinger|Physical|Neutral|120|10|Corte|
+Boltmon|Tomahawk Stinger|Physical|Null|120|10|Corte|
 Breakdramon|Destructive Rush|Physical|Earth|122|10|Investida|
-Breakdramon|Infinity Boring|Physical|Neutral|115|9|Investida|
+Breakdramon|Infinity Boring|Physical|Null|115|9|Investida|
 ChaosGallantmon|Demon's Disaster|Physical|Dark|125|10|Golpe|
 ChaosGallantmon|Judecca Prison|Magic|Dark|120|11|Raio|
-Chaosdromon|Hyper Infinity Cannon|Magic|Neutral|125|11|Raio|
+Chaosdromon|Hyper Infinity Cannon|Magic|Null|125|11|Raio|
 Chaosdromon|Destroyed Hook|Magic|Dark|115|10|Projetil|
 # Craniamon_X: usa os ataques do Craniamon (forma base)
-Craniamon_X|Grand Gridr|Magic|Neutral|125|10|Projetil|#C8D0D8
+Craniamon_X|Grand Gridr|Magic|Null|125|10|Projetil|#C8D0D8
 Craniamon_X|Heodenings Waltz|Physical|Light|118|10|Onda|
 CresGarurumon|Beast Cyclone|Physical|Wind|122|10|Investida|
 CresGarurumon|Fury: Ice Moon Fang|Magic|Water|115|9|Rajada|#BFE8FF
 Crusadermon|Spiral Masquerade|Physical|Dark|122|10|Investida|
 Daemon|Evil Inferno|Magic|Fire|125|11|Pilar|
-Durandamon|Zwei Glanze|Physical|Neutral|122|10|Corte|
-Durandamon|Thron Messer|Physical|Neutral|115|9|Corte|
+Durandamon|Zwei Glanze|Physical|Null|122|10|Corte|
+Durandamon|Thron Messer|Physical|Null|115|9|Corte|
 Dynasmon_X|Dragon's Roar|Magic|Light|125|11|Raio|
 Dynasmon_X|Breath of Wyvern|Magic|Fire|118|10|Sopro|
 Ebemon|Brain Rupture|Magic|Electric|118|10|Onda|
@@ -325,11 +327,11 @@ Gallantmon_X|Final Elysion|Magic|Light|122|11|Raio|
 Gankoomon|Iron-Fisted Onslaught|Physical|Light|122|10|Golpe|
 Gankoomon|Table Flip|Physical|Earth|110|9|Tremor|
 GranKuwagamon|Dimension Scissor|Physical|Dark|122|10|Corte|
-GranLocomon|Wrecking Ball|Physical|Neutral|120|10|Investida|
-GranLocomon|Limited Express Attack|Physical|Neutral|110|9|Investida|
+GranLocomon|Wrecking Ball|Physical|Null|120|10|Investida|
+GranLocomon|Limited Express Attack|Physical|Null|110|9|Investida|
 HerculesKabuterimon|Giga Blaster|Magic|Electric|122|10|Projetil|
 HerculesKabuterimon|Mega Electro Shocker|Magic|Electric|115|10|Relampago|
-HiAndromon|Atomic Ray|Magic|Neutral|120|10|Raio|
+HiAndromon|Atomic Ray|Magic|Null|120|10|Raio|
 HiAndromon|Lightning Blade|Physical|Electric|112|9|Corte|
 Imperialdramon_Fighter_Mode|Positron Laser|Magic|Light|128|11|Raio|#FFD54A
 Imperialdramon_Paladin_Mode|Omega Blade|Physical|Light|128|11|Corte|
@@ -338,7 +340,7 @@ Jesmon|Un Pour Tous|Magic|Light|118|10|Raio|
 Jesmon_X|Ultimate Seibaken|Physical|Light|128|11|Corte|
 Jesmon_X|Iron-Fist Judgment|Physical|Light|118|10|Golpe|
 Jijimon|Death Hang|Magic|Light|110|10|Onda|
-Jijimon|Gentle Punch|Physical|Neutral|100|0|Golpe|
+Jijimon|Gentle Punch|Physical|Null|100|0|Golpe|
 Kentaurosmon_X|Surtr Brander|Magic|Fire|125|11|Projetil|
 Kentaurosmon_X|Niflheimr Arrest|Magic|Water|118|10|Sopro|#9FE8FF
 KingEtemon|Dark Spirits|Magic|Dark|120|10|EsferaGigante|
@@ -357,22 +359,22 @@ Magnadramon|Fire Tornado|Magic|Light|122|10|Tornado|
 Magnadramon|Apocalypse|Magic|Light|118|10|Chuva|
 MarineAngemon|Ocean Love|Support|Water|105|10|Aura|#FF8FC8
 Mastemon|Holy Desire|Magic|Light|125|11|Raio|
-Mastemon|Chaos Degradation|Magic|Neutral|120|10|EsferaGigante|#7A3CFF
+Mastemon|Chaos Degradation|Magic|Null|120|10|EsferaGigante|#7A3CFF
 MetalEtemon|Dark Recital|Magic|Dark|120|10|Onda|
-MetalEtemon|Metal Punch|Physical|Neutral|112|9|Golpe|
+MetalEtemon|Metal Punch|Physical|Null|112|9|Golpe|
 MetalGarurumon|Metal Wolf Claw|Magic|Water|122|10|Lasers|#2EC8FF||special01|qtd=2;rastro=1.57;rastrocomp=2.58
-MetalGarurumon|Garuru Tomahawk|Magic|Neutral|115|10|Missil|||special02
+MetalGarurumon|Garuru Tomahawk|Magic|Null|115|10|Missil|||special02
 MetalGarurumon_X|Cocytus Breath|Magic|Water|125|11|Sopro|#9FE8FF
-MetalGarurumon_X|Metal Storm|Magic|Neutral|115|10|Rajada|
+MetalGarurumon_X|Metal Storm|Magic|Null|115|10|Rajada|
 MetalSeadramon|River of Power|Magic|Water|122|10|Raio|
-Metallicdramon|Laser Cannon|Magic|Neutral|125|11|Raio|
-Metallicdramon|Laser Saber|Physical|Neutral|115|9|Corte|
+Metallicdramon|Laser Cannon|Magic|Null|125|11|Raio|
+Metallicdramon|Laser Saber|Physical|Null|115|9|Corte|
 Millenniummon|Dimension Destroyer|Magic|Dark|128|12|EsferaGigante|
 Millenniummon|Time Unlimited|Magic|Dark|120|11|Onda|
-Minervamon|Strike Roll|Physical|Neutral|120|10|Investida|
+Minervamon|Strike Roll|Physical|Null|120|10|Investida|
 Minervamon|Madness Merry-go-round|Physical|Wind|112|9|Investida|
 MirageGaogamon|Full Moon Blaster|Magic|Light|122|10|Raio|
-MirageGaogamon|Double Crescent Mirage|Physical|Neutral|112|9|Corte|
+MirageGaogamon|Double Crescent Mirage|Physical|Null|112|9|Corte|
 MirageGaogamon_Burst_Mode|Full Moon Meteor Impact|Magic|Light|128|11|EsferaGigante|
 MirageGaogamon_Burst_Mode|Final Mirage Burst|Magic|Light|120|10|Raio|
 Omnimon|Supreme Cannon|Magic|Water|128|11|Raio|#CFEFFF
@@ -393,16 +395,16 @@ Ophanimon|Eden's Javelin|Magic|Light|125|11|Raio|
 Ophanimon|Sefirot Crystal|Magic|Light|115|10|Rajada|
 Ophanimon_Falldown_Mode|Flame Hellscythe|Physical|Fire|125|10|Corte|
 Ophanimon_Falldown_Mode|Demonic Crystal|Magic|Dark|118|10|Rajada|
-Ouryumon|Eiseiryuoujin|Physical|Neutral|122|10|Corte|
-Ouryumon|Golden Armor|Physical|Neutral|100|9|Investida|#FFD54A
+Ouryumon|Eiseiryuoujin|Physical|Null|122|10|Corte|
+Ouryumon|Golden Armor|Physical|Null|100|9|Investida|#FFD54A
 Phoenixmon|Starlight Explosion|Magic|Fire|125|11|Chuva|
 Phoenixmon|Crimson Flame|Magic|Fire|115|10|Sopro|
 Piedmon|Trump Sword|Physical|Dark|122|10|Corte|
-PlatinumNumemon|Platinum Junk|Magic|Neutral|112|10|Rajada|#D8DCE0
+PlatinumNumemon|Platinum Junk|Magic|Null|112|10|Rajada|#D8DCE0
 PlatinumNumemon|Platinum Burp|Magic|Plant|105|9|Sopro|
 Plesiomon|Sorrow Blue|Magic|Water|122|10|Onda|#3A8DFF
 Plesiomon|Fin Attack|Physical|Water|110|9|Golpe|
-PrinceMamemon|Smiley Warhead|Magic|Neutral|120|10|Projetil|
+PrinceMamemon|Smiley Warhead|Magic|Null|120|10|Projetil|
 Puppetmon|Puppet Pummel|Physical|Earth|118|10|Golpe|
 Raguelmon|Form Taranis|Physical|Dark|125|11|Corte|
 Raguelmon|Realm of Darkness|Magic|Dark|118|10|Onda|
@@ -414,7 +416,7 @@ Rosemon_Burst_Mode|Kiss of Breath|Magic|Plant|125|11|Sopro|#FF5FA0
 Rosemon_Burst_Mode|Tifaret|Magic|Light|105|10|Rajada|
 RustTyranomon|Terror's Cluster|Magic|Electric|122|10|Rajada|
 RustTyranomon|Rust Breath|Magic|Fire|112|10|Sopro|#B7410E
-SaberLeomon|Infinity Arrow|Magic|Neutral|120|10|Rajada|
+SaberLeomon|Infinity Arrow|Magic|Null|120|10|Rajada|
 SaberLeomon|Howling Crusher|Physical|Earth|115|9|Golpe|
 Sakuyamon|Amethyst Wind|Magic|Wind|122|10|Tornado|#B388FF
 Sakuyamon|Spirit Strike|Magic|Light|112|10|Rajada|
@@ -431,8 +433,8 @@ Slayerdramon|Tenryu Slash|Physical|Light|125|10|Corte|
 Slayerdramon|Shoryu Slash|Physical|Wind|115|9|Corte|
 Susanoomon|Celestial Blade|Physical|Light|128|11|Corte|
 Susanoomon|Heaven's Thunder|Magic|Electric|122|11|Relampago|
-TigerVespamon|Mach Stinger V|Physical|Neutral|120|10|Corte|
-TigerVespamon|Gear Stinger|Physical|Neutral|110|9|Golpe|
+TigerVespamon|Mach Stinger V|Physical|Null|120|10|Corte|
+TigerVespamon|Gear Stinger|Physical|Null|110|9|Golpe|
 Titamon|Soul Core Attack|Magic|Dark|125|11|EsferaGigante|
 Titamon|Phantom Blade|Physical|Dark|115|9|Corte|
 UlforceVeedramon|Ray of Victory|Magic|Light|125|11|Raio|#6FC8FF
@@ -446,21 +448,232 @@ Volcanicdramon|Glide Blaze|Physical|Fire|112|9|Investida|
 WarGreymon|Terra Force|Magic|Fire|128|11|EsferaGigante|
 WarGreymon|Great Tornado|Physical|Wind|120|10|Investida|
 WarGreymon_X|Terra Force Zero|Magic|Fire|128|11|EsferaGigante|
-WarGreymon_X|Dramon Killer|Physical|Neutral|120|10|Corte|
+WarGreymon_X|Dramon Killer|Physical|Null|120|10|Corte|
 Yggdrasil_7D6|Huge Crystal|Magic|Light|125|11|Pilar|#CFEFFF
-Yggdrasil_7D6|Crystal Shards|Magic|Neutral|112|10|Rajada|#CFEFFF
+Yggdrasil_7D6|Crystal Shards|Magic|Null|112|10|Rajada|#CFEFFF
 # Armor
-Magnamon|Extreme Jihad|Magic|Light|92|7|Onda|#FFD54A
-Magnamon|Plasma Shoot|Magic|Light|82|6|Rajada|#FFD54A
+Magnamon|Extreme Jihad|Magic|Light|92|7|Detonacao|#FFD54A||attack02|carga=0.23
+Magnamon|Plasma Shoot|Magic|Light|82|6|EsferaGigante|#4ADEFF||attack02|vel=3.59
 Magnamon_X|Shining Gold Solar Storm|Magic|Light|95|7|Raio|#FFD54A
 Magnamon_X|Extreme Jihad|Magic|Light|88|6|Onda|#FFD54A
 Rapidmon_Armor|Golden Triangle|Magic|Light|92|7|Raio|#FFD54A
-Rapidmon_Armor|Rapid Fire|Magic|Neutral|85|6|Rajada|
+Rapidmon_Armor|Rapid Fire|Magic|Null|85|6|Rajada|
 Budmon|Poisonous Thorns|Magic|Plant|40|2|Rajada|
-Budmon|Frothy Spit|Magic|Neutral|35|2|Bolhas|
+Budmon|Frothy Spit|Magic|Null|35|2|Bolhas|
 YukimiBotamon|Diamond Dust|Magic|Water|36|2|Sopro|#CFEFFF
 YukimiBotamon|Bubble Blow|Magic|Water|34|0|Bolhas|#FFDE00|||cor2=#FFEE00
 Yuramon|Adhesive Bubble Blow|Magic|Plant|36|2|Bolhas|#D8F5A2
 Yuramon|Bubble Blow|Magic|Plant|34|0|Bolhas|#FFDE00|||cor2=#FFEE00
-Zerimon|Acid Bubbles|Magic|Neutral|36|2|Bolhas|#B8F27A
-Zerimon|Bubble Blow|Magic|Neutral|34|0|Bolhas|#FFDE00|||cor2=#FFEE00
+Zerimon|Acid Bubbles|Magic|Null|36|2|Bolhas|#B8F27A
+Zerimon|Bubble Blow|Magic|Null|34|0|Bolhas|#FFDE00|||cor2=#FFEE00
+Keramon|Crazy Giggle|Magic|Dark|62|4|Rajada|#C04DFF
+Keramon|Bug Blaster|Magic|Dark|56|3|Projetil|#FF3D7A
+Dinobeemon|Hell Masquerade|Physical|Plant|108|8|Garras|#7CFF3A
+Dinobeemon|Insect Blade|Physical|Plant|96|7|Corte|#B6FF5C
+Silphymon|Astral Laser|Magic|Light|110|9|EsferaGigante|#FF8AD8
+Silphymon|Top Gun|Physical|Wind|98|7|Investida|#BFFFE0
+Shakkoumon|Kachina Bombs|Magic|Earth|104|8|Rajada|#E8D9B0
+Shakkoumon|Justice Beam|Magic|Light|110|9|Raio|#FFE34D
+Flamedramon|Knuckle Fire|Physical|Fire|76|5|Projetil|#FF8A2A||attack02|carga=0.56;distancia=1;som=Sons/Digimon/Flamedramon/fx_in_air_side_attack_sfx;voz=Sons/Digimon/Flamedramon/fx_special_attack_up_dialog
+Flamedramon|Fire Rocket|Physical|Fire|92|8|Investida|#FF6A1A|1.95|flyingkick|impactotam=1.46;girofx=0;pausa=10;forma=voadora;som=-;voz=Sons/Digimon/Flamedramon/fx_special_attack_side_dialog;somloop=-
+Ankylomon|Tail Hammer|Physical|Earth|78|5|Golpe|
+Ankylomon|Megaton Press|Physical|Earth|84|6|Tremor|
+Raidramon|Blue Thunder|Magic|Electric|80|6|Relampago|#4FC3FF
+Raidramon|Thunder Blast|Physical|Electric|76|5|Investida|#7FD8FF
+Alphamon_Ouryuken|Ouryuken|Physical|Light|135|12|Corte|#FFD54A
+Alphamon_Ouryuken|Seiken Grade Alpha|Magic|Light|130|11|Raio|#FFE7A0
+Chaosmon|Bancho Mach Gun|Physical|Dark|130|11|Garras|#8A3DFF
+Chaosmon|Darkness Zone|Magic|Dark|135|12|Detonacao|#8A3DFF
+Chaosmon_Valdur_Arm|Valdur Cannon|Magic|Dark|140|12|Raio|#C04DFF
+Chaosmon_Valdur_Arm|Bancho Mach Gun|Physical|Dark|130|11|Garras|#8A3DFF
+Pegasusmon|Star Shower|Magic|Light|80|6|Chuva|#FFE34D
+Pegasusmon|Equus Beam|Magic|Light|76|5|Raio|#FFF2A0
+# Cyber Sleuth (leva de novembro/2026)
+Chuumon|Cheese Bomb|Magic|Null|58|3|Projetil|#FFD54A
+Chuumon|Panchichuu|Physical|Null|55|3|Golpe|
+Dracmon|Eye of Nightmare|Magic|Dark|62|4|Raio|#B040FF
+Dracmon|Cross Arrow|Physical|Dark|56|3|Garras|#8A2BE2
+Elecmon|Super Thunder Strike|Magic|Electric|62|4|Relampago|#FFE95A
+Elecmon|Tail Twister|Physical|Electric|56|3|Investida|
+FanBeemon|Pursuit Stinger|Magic|Electric|58|3|Projetil|#FFC83A
+FanBeemon|Hunting Needle|Physical|Electric|56|3|Investida|
+Gotsumon|Rock Fist|Physical|Earth|60|3|Golpe|
+Gotsumon|Angry Rock|Magic|Earth|58|4|Projetil|#A08060
+Hackmon|Baby Flame|Magic|Fire|60|4|Projetil|#FF8A2A
+Hackmon|Fifth Rush|Physical|Fire|58|3|Garras|
+Impmon|Bada Boom|Magic|Fire|62|4|Projetil|#FF5A1A
+Impmon|Summon|Magic|Dark|58|4|Rajada|#7A3AFF
+Lunamon|Tear Shoot|Magic|Water|60|4|Bolhas|#9AD8FF
+Lunamon|Lop-Ear Ripple|Physical|Water|56|3|Onda|#7FC8FF
+Monodramon|Beat Knuckle|Physical|Fire|60|3|Golpe|
+Monodramon|Break Wing|Magic|Wind|58|4|Rajada|#C8A0FF
+Mushroomon|Laughing Smasher|Magic|Plant|60|4|Projetil|#B058E0
+Mushroomon|Poison Smasher|Physical|Plant|56|3|Golpe|
+Otamamon|Lullaby Bubble|Magic|Water|58|4|Bolhas|#8FD0FF
+Otamamon|Tail Slap|Physical|Water|54|3|Golpe|
+Airdramon|Spinning Needle|Magic|Wind|82|6|Tornado|#BFE8FF
+Airdramon|Wing Cutter|Physical|Wind|76|5|Corte|
+BaoHuckmon|Shock Burst|Magic|Fire|84|6|Projetil|#FF6A2A
+BaoHuckmon|Bao Claw|Physical|Fire|78|5|Garras|
+Chrysalimon|Data Crusher|Magic|Dark|80|6|Raio|#FF4AD8
+Chrysalimon|Network Flappers|Physical|Dark|74|5|Chicote|#B050FF
+Coelamon|Bone Cannon|Magic|Water|82|6|Torpedo|#4AB8FF
+Coelamon|Ancient Destroy|Physical|Water|78|5|Investida|
+Golemon|Golem Punch|Physical|Earth|82|5|Golpe|
+Golemon|Crack Rock|Magic|Earth|78|6|Tremor|#A08060
+Icemon|Ice Ball Bomb|Magic|Water|80|6|Congelante|#CFF4FF
+Icemon|Iceberg Punch|Physical|Water|78|5|Golpe|
+Lekismon|Tear Arrow|Magic|Water|82|6|Projetil|#9AD8FF
+Lekismon|Moon Night Kick|Physical|Water|78|5|Investida|
+Monochromon|Volcanic Strike|Magic|Fire|82|6|Projetil|#FF7A2A
+Monochromon|Horn Attack|Physical|Earth|80|5|Investida|
+Raptordramon|Fine Blade|Physical|Electric|80|5|Corte|
+Raptordramon|Ultimate Slicer|Magic|Electric|78|6|Lasers|#FFE04A
+Raremon|Toxic Sludge|Magic|Dark|78|6|Sopro|#7ACF3A
+Raremon|Rot Bubble|Magic|Dark|72|5|Bolhas|#9ACF5A
+Sangloupmon|Shadow Sting|Physical|Dark|82|5|Garras|#B040FF
+Sangloupmon|Dark Shade|Magic|Dark|78|6|Rajada|#6A1AAF
+Strikedramon|Strike Fang|Physical|Fire|84|5|Garras|
+Strikedramon|Fire Shot|Magic|Fire|78|6|Projetil|#FF5A1A
+Tankmon|Hyper Cannon|Magic|Electric|84|6|Missil|#FFB04A
+Tankmon|Gatling Arm|Magic|Electric|76|5|Lasers|#FFD04A
+Turuiemon|Kakotsuki|Physical|Earth|80|5|Golpe|
+Turuiemon|Rabbit Ear Gale|Magic|Wind|76|6|Tornado|#D8FFB0
+Unimon|Aerial Attack|Magic|Wind|82|6|Projetil|#BFE8FF
+Unimon|Unicorn Horn|Physical|Wind|78|5|Investida|
+Antylamon|Bunny Blade|Physical|Earth|104|8|Corte|
+Antylamon|Treasure Axe|Physical|Earth|98|7|Golpe|
+CannonBeemon|Blitz Bomb|Magic|Electric|104|8|Missil|#FFC83A
+CannonBeemon|Cannon Beehive|Magic|Electric|96|7|Lasers|#FFD84A
+CatchMamemon|Catch Hammer|Physical|Null|102|7|Golpe|
+CatchMamemon|Smiley Bomb|Magic|Null|96|8|Detonacao|#FFB04A
+Chirinmon|Hoku Shinkuuken|Physical|Light|102|7|Investida|
+Chirinmon|Gaia Burst|Magic|Light|98|8|Pilar|#FFF0A0
+Crescemon|Lunatic Dance|Physical|Water|102|7|Corte|
+Crescemon|Dark Archery|Magic|Water|98|8|Projetil|#9AD8FF
+Crowmon|Shadow Wing|Magic|Wind|102|8|Penas|#3A3A5A
+Crowmon|Sun Burst|Magic|Fire|96|8|EsferaGigante|#FFB83A
+Cyberdramon|Desolation Claw|Physical|Electric|106|7|Garras|
+Cyberdramon|Cyber Nail|Magic|Electric|100|8|Relampago|#7AE8FF
+Datamon|Digital Bomb|Magic|Electric|100|8|Detonacao|#7AFFB0
+Datamon|Data Crusher|Magic|Electric|96|7|Lasers|#5AFF9A
+Digitamamon|Nightmare Syndrome|Magic|Dark|100|8|Rajada|#7A3AFF
+Digitamamon|Shell Bash|Physical|Null|96|7|Investida|
+Dragomon|Forbidden Trident|Physical|Water|104|7|Investida|
+Dragomon|Deep Sea Storm|Magic|Water|100|8|Onda|#2A6AFF
+Grademon|Grade Slash|Physical|Light|106|7|Corte|
+Grademon|Cross Slash|Physical|Light|100|7|Corte|#FFF6C8
+HippoGryphonmon|Southern Cross|Magic|Wind|102|8|Raio|#CFEFFF
+HippoGryphonmon|Feather Storm|Magic|Wind|96|7|Penas|#FFFFFF
+Infermon|Network Grenade|Magic|Dark|104|8|Missil|#FF4AD8
+Infermon|Spider Shooter|Magic|Dark|96|7|Rajada|#B050FF
+KendoGarurumon|Howling Spinning|Physical|Earth|102|7|Investida|
+KendoGarurumon|Solar Laser|Magic|Light|98|8|Lasers|#FFE87A
+Knightmon|Berserk Sword|Physical|Light|104|7|Corte|
+Knightmon|Knight Guard|Support|Light|70|6|Aura|#FFF0A0
+Lillymon|Flower Cannon|Magic|Plant|104|8|EsferaGigante|#8AFF7A
+Lillymon|Ring of Flowers|Magic|Plant|96|7|Espinhos|#FF9AD8
+Matadormon|Arte de Dança|Physical|Dark|104|7|Corte|
+Matadormon|Ola Fogo|Magic|Fire|98|8|Sopro|#FF3A3A
+Meteormon|Cosmo Flash|Magic|Light|102|8|Chuva|#FFE87A
+Meteormon|Meteor Shower|Magic|Earth|98|8|Chuva|#C8A060
+Myotismon|Crimson Lightning|Magic|Dark|106|8|Chicote|#E0202A
+Myotismon|Nightmare Claw|Magic|Dark|100|8|Rajada|#6A1AAF
+Phantomon|Shadow Scythe|Physical|Dark|104|7|Corte|
+Phantomon|Soul Chopper|Magic|Dark|98|8|Rajada|#8A3AFF
+Pumpkinmon|Trick or Treat|Magic|Plant|100|8|Projetil|#FF9A2A
+Pumpkinmon|Pumpkin Party|Physical|Plant|94|7|Golpe|
+SaviorHuckmon|Final Slash|Physical|Fire|106|7|Corte|
+SaviorHuckmon|Silver Blaze|Magic|Fire|100|8|Sopro|#FFFFFF
+SkullSatamon|Nail Bone|Magic|Dark|104|8|Raio|#B040FF
+SkullSatamon|Skull Hammer|Physical|Dark|98|7|Golpe|
+Triceramon|Tri-Horn Attack|Physical|Earth|104|7|Investida|
+Triceramon|Tail Hammer|Physical|Earth|98|7|Tremor|#A08060
+Volcamon|Grand Lava|Magic|Fire|104|8|Pilar|#FF5A1A
+Volcamon|Volcano Punch|Physical|Fire|98|7|Golpe|
+Wisemon|Pandora Dialogue|Magic|Dark|104|8|Portal|#7A3AFF
+Wisemon|Ether Shot|Magic|Dark|96|7|Projetil|#B07AFF
+Cherubimon Virtue|Heaven's Judgment|Magic|Light|128|11|Relampago|#FFF6A0
+Cherubimon Virtue|Holy Arrow|Magic|Light|120|10|Projetil|#FFFFFF
+Cherubimon Vice|Lightning Spear|Magic|Dark|128|11|Relampago|#B040FF
+Cherubimon Vice|Heaven's Judgment|Magic|Dark|120|10|Raio|#6A1AAF
+Craniamon|Brave Snatcher|Physical|Light|130|10|Investida|
+Craniamon|End Waltz|Physical|Light|122|10|Corte|
+Diaboromon|Catastrophe Cannon|Magic|Dark|128|11|Raio|#FF4AD8
+Diaboromon|Web Wrecker|Physical|Dark|120|10|Chicote|#B050FF
+Dianamon|Arrow of Artemis|Magic|Water|128|11|Congelante|#BFF0FF
+Dianamon|Dark Archery|Magic|Dark|120|10|Projetil|#6A6AFF
+Dorugoramon|Brave Metal|Physical|Dark|130|10|Investida|
+Dorugoramon|Power Metal|Magic|Dark|124|11|EsferaGigante|#B0B0C8
+Dynasmon|Breath of Wyvern|Magic|Light|130|11|Sopro|#FFE8A0
+Dynasmon|Dragon's Roar|Magic|Light|122|10|Onda|#FFF0B0
+Goldramon|Holy Flame|Magic|Light|130|11|Sopro|#FFE04A
+Goldramon|Golden Destroyer|Physical|Light|124|10|Garras|
+GranDracmon|Eye of Gorgon|Magic|Dark|130|11|Raio|#B020FF
+GranDracmon|Endless Nightmare|Magic|Dark|122|10|Portal|#4A0A6A
+Gryphonmon|Grand Gale|Magic|Wind|128|11|Tornado|#CFEFFF
+Gryphonmon|Lion Claw|Physical|Wind|120|10|Garras|
+Justimon|Justice Kick|Physical|Electric|130|10|Investida|
+Justimon|Voltage Blitz|Magic|Electric|124|11|Relampago|#7AE8FF
+Kentaurosmon|Hunter Arrow|Magic|Light|130|11|Projetil|#FFF6C8
+Kentaurosmon|Rising Destroyer|Physical|Light|122|10|Investida|
+Leopardmon|Ten Hundred Slash|Physical|Light|132|10|Corte|
+Leopardmon|Sky Saw|Magic|Light|122|11|Lasers|#FFF0A0
+Lotosmon|Seraphic Melody|Magic|Plant|128|11|Aura|#FFB0E8
+Lotosmon|Lotus Laser|Magic|Plant|120|10|Lasers|#FF8AC8
+MegaGargomon|Mega Barrage|Magic|Earth|132|11|Missil|#FFB04A
+MegaGargomon|Gargo Pellets|Magic|Earth|122|10|Lasers|#FFD84A
+Megidramon|Megiddo Flame|Magic|Fire|134|12|Sopro|#FF2A1A
+Megidramon|Hell Howling|Magic|Dark|124|11|Onda|#8A1A1A
+Merukimon|Arctic Blizzard|Magic|Water|130|11|Congelante|#CFF4FF
+Merukimon|Ice Fist|Physical|Water|122|10|Golpe|
+Neptunemon|Ocean Storm|Magic|Water|130|11|Onda|#2A8AFF
+Neptunemon|Royal Trident|Physical|Water|122|10|Investida|
+PileVolcamon|Pile Bunker|Physical|Fire|132|10|Golpe|
+PileVolcamon|Volcanic Smash|Magic|Fire|124|11|Pilar|#FF5A1A
+Ravemon|Celestial Blade|Physical|Wind|130|10|Corte|
+Ravemon|Black Hole|Magic|Wind|122|11|Portal|#2A2A5A
+Samudramon|Shichiseiken|Physical|Water|130|10|Corte|
+Samudramon|Kaibakuken|Magic|Water|122|11|Onda|#4AB8FF
+TyrantKabuterimon|Hyper Mega Blast|Magic|Electric|132|11|EsferaGigante|#7AE8FF
+TyrantKabuterimon|Blitz Tornado|Physical|Electric|122|10|Investida|
+Valkyrimon|Fenrir Sword|Physical|Wind|130|10|Corte|
+Valkyrimon|Feather Slash|Magic|Wind|122|11|Penas|#FFFFFF
+Varodurumon|Blood Lotus|Magic|Plant|128|11|Espinhos|#FF4A8A
+Varodurumon|Nyoroku Brand|Physical|Plant|122|10|Chicote|
+VenomMyotismon|Venom Infusion|Magic|Dark|134|12|Raio|#B020FF
+VenomMyotismon|Chaos Flare|Magic|Dark|124|11|Rajada|#6A1AAF
+OmniShoutmon|Omni Shout|Magic|Fire|132|11|Onda|#FF8A2A
+OmniShoutmon|Victorize Banzai|Physical|Fire|124|10|Investida|
+Examon|Pendragon's Glory|Magic|Fire|140|12|Raio|#FF4A2A
+Examon|Avalon's Gate|Support|Light|90|9|Aura|#FFE8A0
+Lucemon Shadowlord Mode|Paradise Lost Punch|Physical|Dark|138|11|Golpe|
+Lucemon Shadowlord Mode|Ragnarok|Magic|Dark|140|12|EsferaGigante|#4A0A6A
+# Time Stranger (Choromon, Kapurimon, Shamamon, SnowGoblimon)
+Choromon|Bubble Blow|Magic|Electric|30|2|Bolhas|#C8E8FF
+Kapurimon|Bubble Blow|Magic|Electric|40|2|Bolhas|#C8E8FF
+Shamamon|Dancing Bone|Magic|Earth|62|4|Projetil|#F0E6C8
+Shamamon|Bone Baton|Physical|Earth|56|3|Golpe|
+SnowGoblimon|Snowball|Magic|Water|62|4|Projetil|#EAF7FF
+SnowGoblimon|Ice Club|Physical|Water|58|3|Golpe|
+# Time Stranger (Coronamon, Tapirmon, Bearmon, Crabmon, Hyokomon, Kamemon, Kokuwamon, Kotemon, Penmon, Muchomon)
+Coronamon|Corona Flame|Magic|Fire|62|4|Projetil|#FF7A1A
+Coronamon|Corona Knuckle|Physical|Fire|58|3|Golpe|
+Tapirmon|Nightmare Mist|Magic|Dark|60|4|Rajada|#B07AE8
+Tapirmon|Tapir Tackle|Physical|Null|54|3|Investida|
+Bearmon|Bear Fist|Physical|Earth|62|3|Golpe|
+Bearmon|Bear Bash|Physical|Earth|56|3|Investida|
+Crabmon|Scissor Arm|Physical|Water|60|3|Corte|
+Crabmon|Bubble Shot|Magic|Water|56|4|Bolhas|#8FD0FF
+Hyokomon|Chick Slash|Physical|Wind|60|3|Corte|
+Hyokomon|Feather Flurry|Magic|Wind|56|4|Penas|#FFE07A
+Kamemon|Shell Shower|Magic|Water|60|4|Chuva|#8FD0FF
+Kamemon|Shell Press|Physical|Water|56|3|Investida|
+Kokuwamon|Beetle Ray|Magic|Electric|62|4|Raio|#7AE8FF
+Kokuwamon|Pincer Attack|Physical|Electric|56|3|Garras|
+Kotemon|Fire Men|Physical|Fire|62|3|Golpe|#FF7A1A
+Kotemon|Thunder Kote|Physical|Electric|58|3|Corte|#FFE95A
+Penmon|Slide Attack|Physical|Water|58|3|Investida|
+Penmon|Ice Breath|Magic|Water|60|4|Sopro|#CFF4FF
+Muchomon|Flame Rotor|Magic|Fire|62|4|Tornado|#FF8A2A
+Muchomon|Beak Strike|Physical|Fire|56|3|Investida|

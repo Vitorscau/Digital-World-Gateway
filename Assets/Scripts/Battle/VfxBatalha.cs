@@ -134,5 +134,5 @@ public class VfxBatalha : ScriptableObject
     }
 
     /// <summary>Chave de impacto do elemento (ex.: "impacto_Fire").</summary>
-    public static string Impacto(DigimonAttribute a) => "impacto_" + a;
+    public static string Impacto(DigimonAttribute a) => "impacto_" + (a == DigimonAttribute.Null || a == DigimonAttribute.Steel ? "Neutral" : a.ToString()); // Null/Steel usam o impacto neutro
 }

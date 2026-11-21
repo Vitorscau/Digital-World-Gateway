@@ -66,9 +66,19 @@ public static class CalculoDano
         var nivel = 1f + atacante.Level / NivelDobraDano;
         var bruto = t.Poder * FatorDano * razao * nivel;
         // Técnica do mesmo elemento do Digimon é mais forte.
-        if (!t.Basica && t.Atributo == atacante.Base.Atribute && t.Atributo != DigimonAttribute.Neutral) bruto *= 1.2f;
-        var atributo = t.Basica ? atacante.Base.Atribute : t.Atributo;
-        return bruto * VantagemTipo(atacante.Base.Type, defensor.Base.Type) * VantagemAtributo(atributo, defensor.Base.Atribute);
+        if (!t.Basica && t.Atributo == atacante.Base.Atribute && t.Atributo != DigimonAttribute.Null) bruto *= 1.2f;
+        var atributo = t.Basica ? DigimonAttribute.Null : t.Atributo; // golpe básico é Null (como no Time Stranger)
+        return bruto * VantagemTipo(atacante.Base.Type, defensor.Base.Type) * VantagemElemento(atributo, defensor.Base);
+    }
+
+    /// <summary>
+    /// Elemento do golpe contra quem leva: pelas afinidades da espécie no Time Stranger (DadosTS: fraco, resiste,
+    /// imune...); espécie sem esses dados usa a tabela antiga pelo elemento dela.
+    /// </summary>
+    public static float VantagemElemento(DigimonAttribute elemento, DigimonBase defensor)
+    {
+        if (defensor == null) return 1f;
+        return DadosTS.Multiplicador(defensor, elemento) ?? VantagemAtributo(elemento, defensor.Atribute);
     }
 
     public static int Calcular(Digimon atacante, Digimon defensor, Tecnica t, bool critico, float bonusAtaque = 1f)

@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using Firebase.Firestore;
+using UnityEngine;
 
 /// <summary>
 /// Amigos pela nuvem (precisa de conta Google conectada).
@@ -16,6 +17,8 @@ public static class Amigos
     {
         public string Uid, Nome, Codigo, Parceiro;
         public long Nivel, VistoEm;
+        /// <summary>A raid em que o amigo entrou (com a sala aberta, se houver); null = nenhuma agora.</summary>
+        public InfoRaid Raid;
         public bool Online => Rede.Agora - VistoEm < 5 * 60;
 
         public string VistoTexto
@@ -76,7 +79,29 @@ public static class Amigos
         Parceiro = Rede.Ler(d, "parceiro", ""),
         Nivel = Rede.Ler(d, "nivel", 1L),
         VistoEm = Rede.Ler(d, "vistoEm", 0L),
+        Raid = Raids.DeDados(Rede.Ler<Dictionary<string, object>>(d, "raid")),
     };
+
+    /// <summary>Quantos pedidos de amizade estão esperando resposta (da última verificação; mostrado no ícone Friends).</summary>
+    public static int PedidosPendentes;
+
+    private const string ChaveAvisados = "amigos_pedidos_avisados";
+
+    /// <summary>O jogo já mostrou a janela deste pedido? (para não repetir a cada verificação nem ao reabrir)</summary>
+    public static bool JaAvisado(string uid) => ("," + PlayerPrefs.GetString(ChaveAvisados, "") + ",").Contains("," + uid + ",");
+
+    /// <summary>Marca o pedido como mostrado (no jogo e para a notificação do celular não repetir).</summary>
+    public static void MarcarAvisado(string uid)
+    {
+        if (string.IsNullOrEmpty(uid)) return;
+        AvisosOnline.MarcarVisto("pedido_" + uid);
+        if (JaAvisado(uid)) return;
+        var atual = PlayerPrefs.GetString(ChaveAvisados, "");
+        var lista = new List<string>(atual.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) { uid };
+        if (lista.Count > 100) lista.RemoveRange(0, lista.Count - 100);
+        PlayerPrefs.SetString(ChaveAvisados, string.Join(",", lista));
+        PlayerPrefs.Save();
+    }
 
     /// <summary>Manda um pedido de amizade pelo código. <paramref name="fim"/> recebe a mensagem para mostrar.</summary>
     public static IEnumerator EnviarPedido(string codigo, Action<string> fim)
@@ -89,14 +114,28 @@ public static class Amigos
         var ler = Rede.Banco.Collection("codigos").Document(codigo).GetSnapshotAsync();
         string erro = null;
         yield return Rede.Esperar(ler, e => erro = e);
-        if (erro != null) { fim?.Invoke("Couldn't connect. Try again."); yield break; }
+        if (erro != null) { fim?.Invoke(Motivo(erro, "Couldn't connect")); yield break; }
         var uid = Rede.Ler(ler.Result, "uid", "");
         if (string.IsNullOrEmpty(uid)) { fim?.Invoke("No Tamer found with this code."); yield break; }
 
         var p = PerfilJogador.Atual;
         var pedido = new Dictionary<string, object> { { "nome", p.nome }, { "codigo", MeuCodigo }, { "nivel", p.nivel }, { "em", Rede.Agora } };
         yield return Rede.Esperar(Publico(uid).Collection("pedidos").Document(Rede.Uid).SetAsync(pedido), e => erro = e);
-        fim?.Invoke(erro == null ? "Friend request sent!" : "Couldn't send the request.");
+        fim?.Invoke(erro == null ? "Friend request sent!" : Motivo(erro, "Couldn't send the request"));
+    }
+
+    /// <summary>
+    /// Mensagem de erro com o motivo: "permissão negada" quase sempre é a regra do Firestore que não foi publicada
+    /// (firestore.rules); sem resposta é a internet.
+    /// </summary>
+    private static string Motivo(string erro, string inicio)
+    {
+        var e = (erro ?? "").ToLowerInvariant();
+        if (e.Contains("permission")) return inicio + ": the server refused it (friend rules not set up on the server).";
+        if (e.Contains("no response") || e.Contains("unavailable") || e.Contains("network") || e.Contains("offline"))
+            return inicio + ": no internet connection. Try again.";
+        if (e.Contains("unauthenticated") || e.Contains("auth")) return inicio + ": sign in again with Google (Settings).";
+        return inicio + $" ({(erro.Length > 60 ? erro.Substring(0, 60) : erro)}). Try again.";
     }
 
     /// <summary>Pedidos de amizade recebidos.</summary>

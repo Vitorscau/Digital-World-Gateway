@@ -25,7 +25,8 @@ public static class Digitamas
 
     private static Color H(string hex) => ColorUtility.TryParseHtmlString(hex, out var c) ? c : Color.magenta;
 
-    public static readonly Tipo[] Todos =
+    /// <summary>Todos os ovos, inclusive os de bebês indisponíveis (para mostrar ovos que o jogador já tem).</summary>
+    public static readonly Tipo[] Tipos =
     {
         new Tipo { Fresh = "Botamon", Descricao = "Orange egg with yellow polka dots", Base = H("#C07A10"), Detalhe = H("#E8C93A"), Padrao = Padrao.Bolinhas, Textura = "egg01" },
         new Tipo { Fresh = "Punimon", Descricao = "Light blue egg with dark blue markings", Base = H("#2BA6F2"), Detalhe = H("#0A5BD8"), Padrao = Padrao.Manchas, Textura = "egg02" },
@@ -41,7 +42,24 @@ public static class Digitamas
         // Sem ovo no Next Order: desenho próprio inspirado na linha evolutiva.
         new Tipo { Fresh = "Dodomon", Descricao = "Blue egg with red triangles", Base = H("#2F5FD0"), Detalhe = H("#E0302A"), Padrao = Padrao.Triangulos },
         new Tipo { Fresh = "Chibomon", Descricao = "Light red egg with white V marks", Base = H("#F06A5E"), Detalhe = H("#FFFFFF"), Padrao = Padrao.Vs },
+        new Tipo { Fresh = "Choromon", Descricao = "Silver egg with red lightning zigzags", Base = H("#D9DDE3"), Detalhe = H("#D42A2A"), Padrao = Padrao.Triangulos },
     };
+
+    private static Tipo[] _disponiveis;
+
+    /// <summary>Os ovos que podem ser escolhidos/sorteados: só os de bebês disponíveis (CatalogoDigimon.Disponivel).</summary>
+    public static Tipo[] Todos
+    {
+        get
+        {
+            if (_disponiveis != null) return _disponiveis;
+            var l = System.Array.FindAll(Tipos, t => CatalogoDigimon.Disponivel(t.Fresh));
+            return _disponiveis = l.Length > 0 ? l : Tipos;
+        }
+    }
+
+    /// <summary>Relê a disponibilidade (a ferramenta chama depois de salvar).</summary>
+    public static void Recarregar() => _disponiveis = null;
 
     // ------------------------------------------------------------ Malha
 

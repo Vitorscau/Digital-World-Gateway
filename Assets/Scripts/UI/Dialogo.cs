@@ -31,6 +31,7 @@ public class Dialogo : MonoBehaviour
 
     private const float LetrasPorSegundo = 45f;
     private const float AlturaCaixa = 495f;   // sem contar a área da barra de gestos (330 + 50%)
+    private const float AlturaJanela = 380f;  // tema Windows 95: a janela de e-mail flutuante é mais baixa
     private const int TamanhoRetrato = 1536;
     private const float LarguraCaixa = 1045f;  // um pouco mais larga que o painel de missão da HUD (999)
 
@@ -46,6 +47,7 @@ public class Dialogo : MonoBehaviour
     private Canvas _canvas;
     private RectTransform _fundoCanvas, _caixa, _seta, _area, _personagem;
     private RawImage _imagemPersonagem;
+    private RawImage _retratoJanela; // tema Windows 95: o retrato dentro da janela de e-mail
     private RetratoVivo _retrato;
     private TMP_Text _quem, _texto;
     private bool _tocou, _pular;
@@ -185,14 +187,83 @@ public class Dialogo : MonoBehaviour
         FigmaUI.Imagem(_caixa, FigmaUI.S("hud_painel_missao")).raycastTarget = false; // o toque passa para o "Toque" (avançar)
         _personagem.anchoredPosition = new Vector2(0f, AlturaCaixa + inset - 60f);
 
-        // Nome (título), divisória e fala, como no painel de missão.
-        _quem = FigmaUI.Texto(Topo(_caixa, "Quem", 60f, 34f, 60f, 64f), quem, 46f, FigmaUI.Peso.Negrito, TextAlignmentOptions.MidlineLeft);
-        FigmaUI.Esticar(_quem.rectTransform);
-        FigmaUI.Imagem(Topo(_caixa, "Divisor", 60f, 102f, 60f, 4f), FigmaUI.S("divisor"));
-        _texto = FigmaUI.Texto(Topo(_caixa, "Fala", 60f, 122f, 70f, AlturaCaixa - 150f), "", 36f, FigmaUI.Peso.Normal, TextAlignmentOptions.TopLeft);
-        FigmaUI.Esticar(_texto.rectTransform);
-        _texto.textWrappingMode = TextWrappingModes.Normal;
-        _texto.lineSpacing = -4f;
+        if (TemaUI.Win95)
+        {
+            // Tema Windows 95 (referência: o e-mail de Digimon Adventure / Tamers): uma janela de e-mail com o nome de
+            // quem fala na barra de título, o retrato numa moldura à esquerda e a fala à direita, sobre o fundo lilás
+            // quadriculado. O busto grande por cima não aparece (o retrato está dentro da janela).
+            // Janela flutuante: mais estreita que a tela e solta acima da barra de tarefas (dá para arrastar).
+            _caixa.sizeDelta = new Vector2(LarguraCaixa - 110f, AlturaJanela);
+            _caixa.anchoredPosition = new Vector2(0f, inset + 120f);
+            _personagem.localScale = Vector3.zero;
+            var borda = 3f * Win95UI.Pixel;
+            const float alturaTitulo = 48f;
+            var barra = Topo(_caixa, "Titulo", borda, borda, borda, alturaTitulo);
+            FigmaUI.Imagem(barra, Win95UI.Liso, Win95UI.Azul);
+            var icone = FigmaUI.Local(barra, "Icone", 8f, 5f, 38f, 38f);
+            FigmaUI.Imagem(icone, Win95UI.Icone("globo")).preserveAspect = true;
+            _quem = FigmaUI.Texto(barra, TituloJanela(quem), 30f, FigmaUI.Peso.Negrito, TextAlignmentOptions.MidlineLeft, false);
+            FigmaUI.Esticar(_quem.rectTransform);
+            _quem.rectTransform.offsetMin = new Vector2(54f, 0f);
+            _quem.rectTransform.offsetMax = new Vector2(-150f, 0f);
+            _quem.color = Color.white;
+            // Minimizar / maximizar / fechar (enfeite, como na referência).
+            for (var i = 0; i < 3; i++)
+            {
+                var b = FigmaUI.Local(barra, "Botao" + i, 0, 0, 40f, 36f);
+                b.anchorMin = b.anchorMax = new Vector2(1f, 0.5f);
+                b.pivot = new Vector2(1f, 0.5f);
+                b.anchoredPosition = new Vector2(-4f - (2 - i) * 42f - (i < 2 ? 4f : 0f), 0f);
+                FigmaUI.Imagem(b, Win95UI.Elevado);
+                var t = FigmaUI.Texto(b, i == 0 ? "_" : i == 1 ? "□" : "x", 26f, FigmaUI.Peso.Negrito, TextAlignmentOptions.Center, false);
+                FigmaUI.Esticar(t.rectTransform);
+            }
+            var corpo = Topo(_caixa, "Corpo", borda, borda + alturaTitulo + 2f, borda, AlturaJanela - 2f * borda - alturaTitulo - 2f);
+            FigmaUI.Imagem(corpo, Win95UI.Liso, new Color32(0xD6, 0xD6, 0xEA, 0xFF)); // lilás claro liso (sem quadriculado)
+            // Retrato (o mesmo busto renderizado) numa moldura afundada com céu azul atrás.
+            var lado = AlturaJanela - 2f * borda - alturaTitulo - 70f;
+            var moldura = FigmaUI.Local(corpo, "Retrato", 26f, 32f, lado, lado); // quadrada
+            FigmaUI.Imagem(moldura, Win95UI.AfundadoFino);
+            var ceu = FigmaUI.Local(moldura, "Ceu", 0, 0, 1, 1);
+            FigmaUI.Esticar(ceu);
+            ceu.offsetMin = new Vector2(Win95UI.Pixel, Win95UI.Pixel);
+            ceu.offsetMax = new Vector2(-Win95UI.Pixel, -Win95UI.Pixel);
+            FigmaUI.Imagem(ceu, Win95UI.Liso, new Color(0.62f, 0.78f, 0.95f));
+            ceu.gameObject.AddComponent<RectMask2D>();
+            _retratoJanela = new GameObject("Busto", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+            _retratoJanela.rectTransform.SetParent(ceu, false);
+            _retratoJanela.rectTransform.anchorMin = new Vector2(0.5f, 0f);
+            _retratoJanela.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+            _retratoJanela.rectTransform.pivot = new Vector2(0.5f, 0f);
+            // O busto é renderizado com folga em volta: ampliado, a cabeça e o peito enchem a moldura.
+            _retratoJanela.rectTransform.sizeDelta = new Vector2(lado * 2.1f, lado * 2.1f);
+            _retratoJanela.rectTransform.anchoredPosition = new Vector2(0f, -lado * 0.42f);
+            _retratoJanela.raycastTarget = false;
+            _retratoJanela.texture = _imagemPersonagem.texture;
+            _retratoJanela.enabled = _imagemPersonagem.texture != null;
+            // A fala fica num campo de texto do Windows 95 (caixa branca afundada), à direita do retrato.
+            var campo = FigmaUI.Local(corpo, "Campo", 0, 0, 1, 1);
+            FigmaUI.Esticar(campo);
+            campo.offsetMin = new Vector2(26f + lado + 26f, 32f);
+            campo.offsetMax = new Vector2(-26f, -32f);
+            FigmaUI.Imagem(campo, Win95UI.Afundado);
+            _texto = FigmaUI.Texto(campo, "", 34f, FigmaUI.Peso.Normal, TextAlignmentOptions.TopLeft, false);
+            FigmaUI.Esticar(_texto.rectTransform);
+            _texto.rectTransform.offsetMin = new Vector2(22f, 50f);
+            _texto.rectTransform.offsetMax = new Vector2(-22f, -18f);
+            _texto.textWrappingMode = TextWrappingModes.Normal;
+        }
+        else
+        {
+            // Nome (título), divisória e fala, como no painel de missão.
+            _quem = FigmaUI.Texto(Topo(_caixa, "Quem", 60f, 34f, 60f, 64f), quem, 46f, FigmaUI.Peso.Negrito, TextAlignmentOptions.MidlineLeft);
+            FigmaUI.Esticar(_quem.rectTransform);
+            FigmaUI.Imagem(Topo(_caixa, "Divisor", 60f, 102f, 60f, 4f), FigmaUI.S("divisor"));
+            _texto = FigmaUI.Texto(Topo(_caixa, "Fala", 60f, 122f, 70f, AlturaCaixa - 150f), "", 36f, FigmaUI.Peso.Normal, TextAlignmentOptions.TopLeft);
+            FigmaUI.Esticar(_texto.rectTransform);
+            _texto.textWrappingMode = TextWrappingModes.Normal;
+            _texto.lineSpacing = -4f;
+        }
 
         // Setinha piscando no canto: "toque para continuar" (a seta do balão do Scan, apontando para baixo).
         _seta = new GameObject("Seta", typeof(RectTransform)).GetComponent<RectTransform>();
@@ -200,7 +271,7 @@ public class Dialogo : MonoBehaviour
         _seta.anchorMin = _seta.anchorMax = new Vector2(1f, 1f);
         _seta.pivot = new Vector2(0.5f, 0.5f);
         _seta.sizeDelta = new Vector2(40f, 40f);
-        _seta.anchoredPosition = new Vector2(-70f, -(AlturaCaixa - 50f));
+        _seta.anchoredPosition = TemaUI.Win95 ? new Vector2(-75f, -(AlturaJanela - 85f)) : new Vector2(-70f, -(AlturaCaixa - 50f)); // Windows 95: dentro do campo de texto
         _seta.localEulerAngles = new Vector3(0, 0, 180f);
         FigmaUI.Imagem(_seta, FigmaUI.S("scan_seta_balao"));
 
@@ -213,6 +284,16 @@ public class Dialogo : MonoBehaviour
         toque.SetAsFirstSibling();
         _area.SetAsLastSibling();
         foreach (var g in _caixa.GetComponentsInChildren<Graphic>(true)) g.raycastTarget = false;
+        if (TemaUI.Win95)
+        {
+            // A barra de título arrasta a janela (e não avança a fala); o resto continua passando o toque.
+            var barraTitulo = _caixa.Find("Titulo");
+            if (barraTitulo != null)
+            {
+                barraTitulo.GetComponent<Image>().raycastTarget = true;
+                barraTitulo.gameObject.AddComponent<ArrastarJanela>().Alvo = _caixa;
+            }
+        }
 
         MostrarCaixa(false);
         StartCoroutine(Entrar());
@@ -243,17 +324,25 @@ public class Dialogo : MonoBehaviour
     private float AreaGestos()
     {
         var escala = _canvas != null ? _canvas.scaleFactor : 1f;
-        return escala > 0f ? Screen.safeArea.yMin / escala : 0f;
+        return escala > 0f ? (Screen.safeArea.yMin + Win95Shell.BaixoPx) / escala : 0f; // + barra de tarefas do tema Windows 95
     }
+
+    /// <summary>Título da caixa: no tema Windows 95 é a barra de título do WordPad ("Jijimon - WordPad").</summary>
+    private static string TituloJanela(string quem) => TemaUI.Win95 && !string.IsNullOrEmpty(quem) ? quem + " - Digi-Mail" : quem;
 
     /// <summary>Troca quem está falando (nome e modelo em busto).</summary>
     public void TrocarPersonagem(string quem, DigimonBase ficha)
     {
-        if (_quem != null) _quem.text = quem;
+        if (_quem != null) _quem.text = TituloJanela(quem);
         if (_retrato != null) Destroy(_retrato.gameObject);
         _retrato = ficha != null ? RetratoVivo.Criar(ficha, TamanhoRetrato, false, true) : null;
         _imagemPersonagem.texture = _retrato != null ? _retrato.Textura : null;
         _imagemPersonagem.enabled = _retrato != null;
+        if (_retratoJanela != null)
+        {
+            _retratoJanela.texture = _imagemPersonagem.texture;
+            _retratoJanela.enabled = _retrato != null;
+        }
     }
 
     /// <summary>Entrada: o personagem e a caixa sobem do pé da tela.</summary>
@@ -324,7 +413,8 @@ public class Dialogo : MonoBehaviour
         var img = _seta.GetComponent<Image>();
         while (!_tocou)
         {
-            img.color = new Color(1, 1, 1, 0.45f + 0.55f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 4f)));
+            var rgb = TemaUI.Win95 ? 0f : 1f; // seta preta na folha branca do tema Windows 95
+            img.color = new Color(rgb, rgb, rgb, 0.45f + 0.55f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 4f)));
             yield return null;
         }
         _tocou = false;

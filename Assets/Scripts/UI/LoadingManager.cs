@@ -90,8 +90,23 @@ public class LoadingManager : MonoBehaviour
     }
 
     /// <summary>Barra fina + dica, dentro da área segura (não fica embaixo da barra de gestos).</summary>
+    private CarregamentoDos _dos;
+
     private void MontarBarra()
     {
+        if (TemaUI.Win95)
+        {
+            // Tema Windows 95: prompt do MS-DOS com o programa "rodando" e a caixa com o Agumon levando a carta.
+            var tela = FigmaUI.Tela(transform, "CarregamentoDos", 960);
+            _dos = CarregamentoDos.Montar(tela);
+            _grupo = _dos.Grupo;
+            _grupo.blocksRaycasts = true; // a caixa pode ser arrastada
+            _trilho = _dos.BarraTrilho;
+            _cheia = _dos.BarraCheia;
+            _dica = _dos.Dica;
+            _dica.text = TelaCarregamento.ProximaDica(ref _indiceDica);
+            return;
+        }
         var canvas = GetComponentInParent<Canvas>();
         var escala = canvas != null ? canvas.GetComponent<CanvasScaler>() : null;
         var area = (RectTransform)new GameObject("Carregamento", typeof(RectTransform)).transform;
@@ -125,6 +140,9 @@ public class LoadingManager : MonoBehaviour
     /// <summary>Tempo mínimo na tela (só para dar para ler a dica); o resto é carregamento de verdade.</summary>
     private const float TempoMinimoNaTela = 2.5f;
 
+    /// <summary>Windows 95: tempo do prompt na tela (o programa "roda" e o Digimon leva a carta até o globo).</summary>
+    private const float DuracaoWin95 = 14f;
+
     // Etapas do carregamento e quanto cada uma vale na barra (soma 1).
     private const float PesoConta = 0.08f, PesoPerfil = 0.02f, PesoFichas = 0.45f, PesoTabelas = 0.1f, PesoCena = 0.35f;
 
@@ -136,6 +154,7 @@ public class LoadingManager : MonoBehaviour
     IEnumerator Carregar()
     {
         var tempoMinimo = Mathf.Min(Random.Range(minLoadTime, maxLoadTime), TempoMinimoNaTela);
+        if (TemaUI.Win95) tempoMinimo = Mathf.Max(tempoMinimo, DuracaoWin95); // dá tempo de ver o programa "rodando" e o Digimon levar a carta
         StartCoroutine(AnimarBarra());
 
         // 1) Conta: recupera a sessão e o save da nuvem (ou mostra o login) antes de decidir a primeira cena,
@@ -206,21 +225,25 @@ public class LoadingManager : MonoBehaviour
         while (_mostrado < 0.999f || _tempo < tempoMinimo) yield return null;
 
         // Barra e dica somem e o logo entra.
-        for (var t = 0f; t < 0.3f; t += Time.deltaTime)
+        // (Windows 95: o prompt fica na tela até escurecer, sem mostrar a cena do menu por trás.)
+        if (!TemaUI.Win95)
         {
-            _grupo.alpha = 1f - t / 0.3f;
-            yield return null;
+            for (var t = 0f; t < 0.3f; t += Time.deltaTime)
+            {
+                _grupo.alpha = 1f - t / 0.3f;
+                yield return null;
+            }
+            _grupo.gameObject.SetActive(false);
         }
-        _grupo.gameObject.SetActive(false);
 
-        if (gameLogo != null)
+        if (gameLogo != null && !TemaUI.Win95) // Windows 95: sem a tela do logo, vai direto do prompt para o jogo
         {
             gameLogo.gameObject.SetActive(true);
             yield return StartCoroutine(AnimateLogoScale());
         }
 
         // Entra sozinho: escurece até ficar preta e troca de cena.
-        yield return new WaitForSeconds(0.6f);
+        if (!TemaUI.Win95) yield return new WaitForSeconds(0.6f);
         yield return Escurecer(0.6f);
         if (!AtivarCenaPreCarregada()) TelaCarregamento.Ir(Cenas.Inicio);
     }
@@ -238,8 +261,11 @@ public class LoadingManager : MonoBehaviour
                 _dica.text = TelaCarregamento.ProximaDica(ref _indiceDica);
             }
             // Anda rápido até o real, mas sem pular (fica gostoso de ver mesmo quando uma etapa termina de uma vez).
-            _mostrado = Mathf.MoveTowards(_mostrado, _progresso, Time.unscaledDeltaTime * 1.2f);
+            // Windows 95: a barra também acompanha o tempo mínimo (o Digimon anda até o globo sem parar no meio).
+            var alvo = TemaUI.Win95 ? Mathf.Min(_progresso, _tempo / DuracaoWin95) : _progresso;
+            _mostrado = Mathf.MoveTowards(_mostrado, alvo, Time.unscaledDeltaTime * 1.2f);
             TelaCarregamento.AtualizarBarraFina(_trilho, _cheia, _mostrado);
+            if (_dos != null) _dos.Progresso(_mostrado);
             if (loadingBar != null) loadingBar.value = _mostrado;
             yield return null;
         }
@@ -249,6 +275,7 @@ public class LoadingManager : MonoBehaviour
     private void Etapa(string texto)
     {
         if (_etapa != null) _etapa.text = texto;
+        if (_dos != null) _dos.Linha(texto);
     }
 
     /// <summary>Tela preta por cima de tudo, aparecendo aos poucos.</summary>

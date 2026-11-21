@@ -19,6 +19,10 @@ using Random = UnityEngine.Random;
 ///   finaliza com a técnica mais barata que resolve, guarda MP para o golpe final, recua quando está mal,
 ///   esquiva disparos para o lado e dá um passo para trás contra golpes de perto. Os disparos vão em linha reta
 ///   (mirando onde o alvo vai estar), então dá para escapar deles andando.
+/// - Também com Brains: revê o plano enquanto a barra enche; com golpe de perto, espera fora do alcance e só entra
+///   pronto; sai do alcance quando o inimigo vai bater e ele não pode responder; ziguezagueia quando um disparo vem;
+///   entra na brecha logo depois do ataque do inimigo; contra-ataca depois de defender ou desviar; desvia para
+///   dentro da arena (não para a parede).
 ///
 /// Com Configurar(...), usa a ficha do Digimon. Sem ficha, luta com os valores do Inspector.
 /// </summary>
@@ -75,6 +79,36 @@ public partial class CriaturaArena : MonoBehaviour
     public event Action<CriaturaArena, int> RecebeuDano;
     /// <summary>Disparado quando usa uma técnica com nome (quem usou, técnica).</summary>
     public event Action<CriaturaArena, Tecnica> UsouTecnica;
+    /// <summary>Disparado quando este Digimon acerta um golpe (dano causado). Raid: cada Tamer registra só o do próprio parceiro.</summary>
+    public event Action<int> CausouDano;
+    /// <summary>
+    /// Luta em grupo (raid): quando o alvo atual cai, quem atacar em seguida (null = acabou, comemora).
+    /// </summary>
+    public Func<CriaturaArena> ProximoAlvo;
+    /// <summary>Ritmo próprio (chefe de raid: age mais devagar e anda mais devagar). 1 = normal.</summary>
+    public float MultIntervalo = 1f, MultVelocidade = 1f;
+    /// <summary>
+    /// Chefe de raid: não foge, não recua depois de atacar e não fica se afastando (é grande e lento; o alcance dele,
+    /// medido pelo tamanho, é enorme e o levava para fora da arena).
+    /// </summary>
+    [HideInInspector] public bool Chefe;
+
+    /// <summary>Troca o alvo (raid: o chefe vai de um aliado para outro).</summary>
+    public void MudarAlvo(CriaturaArena novo)
+    {
+        if (novo == null || novo == inimigo || !novo.Vivo) return;
+        inimigo = novo;
+        _plano = null;
+        DueloRede.Alvo(this, novo); // raid ao vivo: os outros celulares trocam o alvo junto
+    }
+
+    /// <summary>O alvo caiu: em grupo, passa para o próximo; sozinho, comemora.</summary>
+    private void AlvoCaiu()
+    {
+        var proximo = ProximoAlvo?.Invoke();
+        if (proximo != null && proximo.Vivo) MudarAlvo(proximo);
+        else Vencer();
+    }
 
     private enum Estado { Livre, Agindo, Defendendo, Esquivando, Atordoado, Caido }
 
@@ -89,7 +123,7 @@ public partial class CriaturaArena : MonoBehaviour
     private int _mpMax = 10;
     private float _barraAcao;
     private float _tempoSemAlcance;
-    private float _bonusAtaque = 1f, _fimBonusAtaque;
+    private float _bonusAtaque => BuffAtaque; // Attack Charge (CriaturaArena.Buffs.cs)
     private float _fimFirmeza; // não cambaleia até esse tempo
     private float _fimDefesa;
     private int _ladoCirculo = 1;
@@ -114,6 +148,7 @@ public partial class CriaturaArena : MonoBehaviour
     private Vector3 _direcaoAndando;
     private Vector3 _posAnterior;
     private Vector3 _velocidade;      // para quem atira mirar onde ele vai estar
+    private float _reavaliarEm;       // próxima vez que o esperto revê a técnica planejada (a luta mudou)
 
     // ------------------------------------------------------------ Preparação
 
@@ -222,6 +257,12 @@ public partial class CriaturaArena : MonoBehaviour
     /// <summary>Alcance de um golpe de perto, em unidades do mundo.</summary>
     private float Perto => distanciaParada * Escala;
     private float Esperteza => Dados != null ? Dados.Esperteza : 0.5f;
+    /// <summary>Esperteza com técnicas de longe (sobe com o treino de INT).</summary>
+    private float EspertezaLonge => Dados != null ? Dados.EspertezaLonge : 0.5f;
+    /// <summary>Esperteza no corpo a corpo (sobe com o treino de ATK).</summary>
+    private float EspertezaPerto => Dados != null ? Dados.EspertezaPerto : 0.5f;
+    /// <summary>A esperteza que vale para esta técnica: de longe (INT) ou de perto (ATK).</summary>
+    private float EspertezaCom(Tecnica t) => t != null && t.ADistancia ? EspertezaLonge : EspertezaPerto;
     private DigimonPersonalities Personalidade => Dados != null ? Dados.Personalidade : DigimonPersonalities.Fighter;
     private bool InimigoVivo => inimigo != null && inimigo.Vivo;
 
@@ -229,9 +270,9 @@ public partial class CriaturaArena : MonoBehaviour
     {
         var rel = Dados != null && inimigo != null && inimigo.Dados != null
             ? CalculoDano.Relativo(Dados.Speed, inimigo.Dados.Speed) : 0.5f;
-        var v = velocidadeMovimento * Escala * Mathf.Lerp(0.75f, 1.35f, rel) * _velocidadeItem;
+        var v = velocidadeMovimento * Escala * Mathf.Lerp(0.75f, 1.35f, rel) * _velocidadeItem * BuffVelocidade * FatorParalisia;
         if (Personalidade == DigimonPersonalities.Nimble) v *= 1.15f;
-        return v;
+        return v * MultVelocidade;
     }
 
     /// <summary>Segundos entre uma ação e outra: quem tem mais Speed age mais vezes.</summary>
@@ -241,20 +282,23 @@ public partial class CriaturaArena : MonoBehaviour
         if (Dados != null && inimigo != null && inimigo.Dados != null)
             t *= Mathf.Clamp((inimigo.Dados.Speed + 10f) / (Dados.Speed + 10f), 0.6f, 1.6f);
         if (Personalidade == DigimonPersonalities.Lively) t *= 0.85f;
-        return t / Mathf.Max(0.1f, _velocidadeItem); // Hi Speed Disk: age mais vezes
+        return t * MultIntervalo / Mathf.Max(0.1f, _velocidadeItem * BuffVelocidade); // Hi Speed Disk / Speed Charge: age mais vezes
     }
 
     // ------------------------------------------------------------ Laço principal
 
     void Update()
     {
-        if (animator != null && temIsMoving) animator.SetBool("isMoving", estaMovendo && _estado == Estado.Livre);
+        if (animator != null && temIsMoving) animator.SetBool("isMoving", (Espelho ? MovendoRemoto : estaMovendo) && _estado == Estado.Livre);
+        if (Espelho && _estado == Estado.Defendendo && Time.time > _fimDefesa) _estado = Estado.Livre; // a IA não roda no convidado
         if (!podeLutar || !Vivo) return;
+        AtualizarStatus(); // veneno tira vida; efeitos vencidos acabam
+        if (!Vivo) return;
 
         // MP volta devagar (mais rápido para quem é esperto).
         _mp = Mathf.Min(_mpMax, _mp + _mpMax * (0.02f + 0.02f * Esperteza) * Time.deltaTime);
         if (_estado == Estado.Defendendo && Time.time > _fimDefesa) _estado = Estado.Livre;
-        if (_estado == Estado.Livre && InimigoVivo) _barraAcao += Time.deltaTime / IntervaloAcao();
+        if (_estado == Estado.Livre && InimigoVivo) _barraAcao += Time.deltaTime / IntervaloAcao() * RitmoBarraStatus;
     }
 
     void FixedUpdate()
@@ -269,6 +313,7 @@ public partial class CriaturaArena : MonoBehaviour
         _velocidade = (transform.position - _posAnterior) / Time.fixedDeltaTime;
         _posAnterior = transform.position;
         if (_noAr || Time.time < _empurradoAte) return; // voando/caído/sendo empurrado: não anda por conta própria
+        if (Imobilizado) return; // dormindo ou preso no cristal
         if (_estado == Estado.Livre && Fugindo)
         {
             Fugir();
@@ -277,19 +322,29 @@ public partial class CriaturaArena : MonoBehaviour
         // Andando para trás (recuando): vira de costas e olha para onde vai; senão, encara o inimigo.
         var deCostas = _andandoDeCostas && _estado == Estado.Livre;
         _andandoDeCostas = false; // o Mover deste quadro decide de novo
-        Olhar(deCostas ? transform.position + _direcaoAndando : inimigo.transform.position);
+        if (!_girandoNoTornado) Olhar(deCostas ? transform.position + _direcaoAndando : inimigo.transform.position); // girando no tornado: não vira
         if (_estado != Estado.Livre) return;
 
         // Inimigo cambaleando: um Digimon esperto não espera a barra encher toda para aproveitar.
-        if (inimigo._estado == Estado.Atordoado && _barraAcao >= 0.8f - 0.2f * Esperteza && Esperteza > 0.45f)
+        if (inimigo._estado == Estado.Atordoado && _barraAcao >= 0.8f - 0.2f * EspertezaPerto && EspertezaPerto > 0.45f)
             _barraAcao = 1f;
 
-        if (_plano == null || (_plano.CustoMP > _mp)) _plano = EscolherTecnica();
+        // Brecha: o inimigo acabou de atacar e está recuando com a barra vazia. O esperto corta o próprio recuo e entra.
+        var brecha = inimigo._estado == Estado.Livre && Time.time < inimigo._recuarAte && inimigo._barraAcao < 0.3f;
+        if (brecha && Esperteza > 0.5f && _barraAcao >= 0.95f - 0.3f * Esperteza)
+        {
+            _barraAcao = 1f;
+            _recuarAte = 0f;
+        }
+
+        if (_plano == null || (_plano.CustoMP > _mp) || (Silenciado && !_plano.Basica)) _plano = EscolherTecnica();
+        // A luta muda (vida, MP, guarda, distância): o esperto revê o plano de tempos em tempos, antes de se comprometer.
+        else if (Time.time > _reavaliarEm && Esperteza > 0.4f && _barraAcao < 0.85f) _plano = EscolherTecnica();
         var distancia = DistanciaAte(inimigo);
-        var alvo = DistanciaDesejada(_plano);
+        var alvo = AjustarDistancia(DistanciaDesejada(_plano));
 
         // Acabou de atacar: recua para uma distância segura e circula; só depois volta a atacar.
-        if (Time.time < _recuarAte)
+        if (Time.time < _recuarAte && !Chefe)
         {
             Mover(distancia, Mathf.Max(alvo, Perto * 3f));
             return;
@@ -300,7 +355,7 @@ public partial class CriaturaArena : MonoBehaviour
         {
             // Inimigo em guarda: o esperto segura a técnica grande e circula até a guarda cair (no máximo um pouco).
             if (inimigo._estado == Estado.Defendendo && !_plano.Basica && _plano.Tipo != TipoTecnica.Suporte &&
-                _esperandoGuarda < 0.4f + 1.2f * Esperteza && Esperteza > 0.35f)
+                _esperandoGuarda < 0.4f + 1.2f * EspertezaCom(_plano) && EspertezaCom(_plano) > 0.35f)
             {
                 _esperandoGuarda += Time.fixedDeltaTime;
                 Mover(distancia, Mathf.Max(alvo, Perto * 1.6f));
@@ -370,7 +425,7 @@ public partial class CriaturaArena : MonoBehaviour
     /// <summary>Inimigo levou um golpe forte: talvez fuja por um tempo (depende da personalidade e da vida).</summary>
     private void TalvezFugir(float peso)
     {
-        if (doJogador || !Vivo) return;
+        if (doJogador || Chefe || !Vivo) return;
         var chance = 0.65f + 0.3f * peso;
         switch (Personalidade)
         {
@@ -392,6 +447,8 @@ public partial class CriaturaArena : MonoBehaviour
         _chaoY = transform.position.y;
         _centroArena = (transform.position + inimigo.transform.position) * 0.5f;
         _raioArena = Mathf.Max(DistanciaAte(inimigo) * 0.9f, Perto * 5f); // espaço para voar longe nos golpes fortes
+        // Chefe: o alcance dele (pelo tamanho) é enorme, e Perto * 5 deixava ele andar para fora da arena.
+        if (Chefe) _raioArena = DistanciaAte(inimigo) * 0.9f;
     }
 
     private float DistanciaAte(CriaturaArena outro)
@@ -422,6 +479,27 @@ public partial class CriaturaArena : MonoBehaviour
         return d;
     }
 
+    /// <summary>A barra do inimigo está quase cheia e ele vai bater de perto (o esperto lê a postura).</summary>
+    private bool InimigoProntoDePerto => inimigo._barraAcao >= 0.7f && inimigo._plano != null && !inimigo._plano.ADistancia &&
+                                         inimigo._plano.Tipo != TipoTecnica.Suporte;
+
+    /// <summary>A barra do inimigo está quase cheia e ele vai disparar de longe.</summary>
+    private bool InimigoProntoDeLonge => inimigo._barraAcao >= 0.7f && inimigo._plano != null && inimigo._plano.ADistancia;
+
+    /// <summary>
+    /// Espaçamento: com golpe de perto planejado e a barra ainda enchendo, o esperto espera fora do alcance (em vez de
+    /// grudar no inimigo e apanhar de graça) e só entra quando está pronto. Se o inimigo vai bater de perto e ele ainda
+    /// não pode responder, sai do alcance. Fighter não tem paciência para isso: fica colado.
+    /// </summary>
+    private float AjustarDistancia(float desejada)
+    {
+        if (Chefe || Esperteza < 0.45f || Personalidade == DigimonPersonalities.Fighter || inimigo == null) return desejada;
+        var meuGolpeDePerto = _plano != null && !_plano.ADistancia && _plano.Tipo != TipoTecnica.Suporte;
+        if (meuGolpeDePerto && _barraAcao < 0.8f) desejada = Mathf.Max(desejada, Perto * Mathf.Lerp(1.4f, 2f, Esperteza));
+        if (InimigoProntoDePerto && _barraAcao < 0.6f) desejada = Mathf.Max(desejada, Perto * 2.2f);
+        return desejada;
+    }
+
     /// <summary>Chega na distância da técnica planejada e, perto dela, anda em volta do inimigo.</summary>
     private void Mover(float distancia, float desejada)
     {
@@ -430,18 +508,21 @@ public partial class CriaturaArena : MonoBehaviour
         var dir = paraInimigo.sqrMagnitude > 1e-8f ? paraInimigo.normalized : transform.forward;
         var lateral = Vector3.Cross(Vector3.up, dir) * _ladoCirculo;
 
+        // Disparo a caminho: o esperto muda de direção (o disparo mira onde ele vai estar) e não para de andar de lado.
+        var fugindoDaMira = Esperteza > 0.4f && InimigoProntoDeLonge;
         if (Time.time > _trocaLado)
         {
             _ladoCirculo = Random.value < 0.5f ? -1 : 1;
-            _trocaLado = Time.time + Random.Range(1f, 2.5f);
+            _trocaLado = Time.time + (fugindoDaMira ? Random.Range(0.4f, 0.9f) : Random.Range(1f, 2.5f));
         }
 
         var erro = distancia - desejada;
         var movimento = Vector3.zero;
         if (Mathf.Abs(erro) > Perto * 0.25f) movimento += dir * Mathf.Sign(erro);
         // Circular: mais para quem é ágil ou esperto, e quando já está na distância certa.
-        var circulo = Personalidade == DigimonPersonalities.Nimble ? 0.8f : 0.25f + 0.35f * Esperteza;
-        if (Mathf.Abs(erro) < Perto * 0.8f) movimento += lateral * circulo;
+        var circulo = Personalidade == DigimonPersonalities.Nimble ? 0.8f : 0.25f + 0.35f * EspertezaPerto;
+        if (fugindoDaMira) circulo += 0.5f * Esperteza;
+        if (Mathf.Abs(erro) < Perto * 0.8f || fugindoDaMira) movimento += lateral * circulo;
         if (movimento.sqrMagnitude < 0.01f) return;
         // Se afastando do inimigo: no próximo quadro ele vira de costas (FixedUpdate).
         if (Vector3.Dot(movimento.normalized, dir) < -0.35f)
@@ -450,7 +531,10 @@ public partial class CriaturaArena : MonoBehaviour
             _direcaoAndando = movimento.normalized;
         }
 
-        var passo = movimento.normalized * Velocidade() * Mathf.Min(1f, movimento.magnitude) * Time.fixedDeltaTime;
+        // Indo dar um golpe de perto: quem treinou ATK avança mais decidido (até ~17% mais rápido).
+        var investida = _plano != null && !_plano.ADistancia && _plano.Tipo != TipoTecnica.Suporte && erro > Perto * 0.25f && _barraAcao >= 0.85f
+            ? 1f + 0.25f * Mathf.Max(0f, EspertezaPerto - 0.3f) : 1f;
+        var passo = movimento.normalized * Velocidade() * investida * Mathf.Min(1f, movimento.magnitude) * Time.fixedDeltaTime;
         var destino = transform.position + passo;
         // Não sai da arena.
         var doCentro = destino - _centroArena;
@@ -469,7 +553,8 @@ public partial class CriaturaArena : MonoBehaviour
     /// </summary>
     private Tecnica EscolherTecnica(bool preferirDistancia = false)
     {
-        if (_repertorio == null || _repertorio.Count == 0) _repertorio = new List<Tecnica> { Tecnica.Basico(DigimonAttribute.Neutral) };
+        _reavaliarEm = Time.time + Mathf.Lerp(1.8f, 0.8f, Esperteza);
+        if (_repertorio == null || _repertorio.Count == 0) _repertorio = new List<Tecnica> { Tecnica.Basico(DigimonAttribute.Null) };
         if (Dados == null || inimigo == null || inimigo.Dados == null)
         {
             // Sem ficha: comportamento antigo (às vezes o especial).
@@ -487,14 +572,14 @@ public partial class CriaturaArena : MonoBehaviour
         Tecnica finalizadora = null;
         foreach (var t in _repertorio)
         {
-            if (t.CustoMP > _mp || t.Tipo == TipoTecnica.Suporte) continue;
+            if (t.CustoMP > _mp || t.Tipo == TipoTecnica.Suporte || (Silenciado && !t.Basica)) continue;
             var garantido = CalculoDano.Estimar(Dados, inimigo.Dados, t, _bonusAtaque) * 0.9f; // pior caso da sorte
             if (garantido < inimigo.vidaAtual) continue;
             if (finalizadora == null || t.CustoMP < finalizadora.CustoMP ||
                 (t.CustoMP == finalizadora.CustoMP && !t.ADistancia && distancia <= Perto * 1.5f))
                 finalizadora = t;
         }
-        if (finalizadora != null && Random.value < 0.5f + 0.5f * Esperteza) return finalizadora;
+        if (finalizadora != null && Random.value < 0.5f + 0.5f * EspertezaCom(finalizadora)) return finalizadora;
 
         // Técnica forte que vale guardar MP para usar depois (o golpe final).
         var melhorCaro = 0;
@@ -505,21 +590,23 @@ public partial class CriaturaArena : MonoBehaviour
 
         foreach (var t in _repertorio)
         {
-            if (t.CustoMP > _mp) continue;
+            if (t.CustoMP > _mp || (Silenciado && !t.Basica)) continue;
             float nota;
-            if (t.Tipo == TipoTecnica.Suporte)
+            if (t.Tipo == TipoTecnica.Suporte && !t.Fortalece)
             {
-                // Attack Charge e parecidos: vale quando a luta ainda vai demorar e ainda não está ativo.
-                var ativo = Time.time < _fimBonusAtaque;
-                var golpesParaVencer = inimigo.vidaAtual / Mathf.Max(1f, basico);
-                nota = ativo || golpesParaVencer < 4f || minhaVida < 0.35f ? 0f : basico * 1.5f;
-                if (Personalidade == DigimonPersonalities.Builder) nota *= 1.6f;
+                // Cura (Heal) com pouca vida; purificar (Meditator) quando está com algum efeito.
+                nota = NotaSuporteCura(t, basico, minhaVida);
+            }
+            else if (t.Tipo == TipoTecnica.Suporte)
+            {
+                // Buffs e debuffs: valem quando a luta ainda vai demorar e o efeito ainda não está ativo.
+                nota = NotaBuff(t, basico, minhaVida);
             }
             else
             {
                 // Dano esperado: o que acerta de fato (o inimigo pode desviar) e o que passa da guarda.
                 nota = CalculoDano.Estimar(Dados, inimigo.Dados, t, _bonusAtaque);
-                nota *= 1f - CalculoDano.ChanceDesvio(Dados, inimigo.Dados, t) * Esperteza;
+                nota *= 1f - CalculoDano.ChanceDesvio(Dados, inimigo.Dados, t) * EspertezaCom(t);
                 if (inimigoEmGuarda) nota *= t.Basica ? 0.7f : 0.4f;
                 // Golpe de perto com o inimigo longe: demora para chegar (e ele pode fugir).
                 if (!t.ADistancia)
@@ -534,6 +621,9 @@ public partial class CriaturaArena : MonoBehaviour
                 if (Personalidade == DigimonPersonalities.Fighter && !t.ADistancia) nota *= 1.25f;
                 if (Personalidade == DigimonPersonalities.Brainy && t.ADistancia) nota *= 1.25f;
                 if (preferirDistancia && t.ADistancia) nota *= 1.5f;
+                // Causa um efeito que o inimigo ainda não tem: vale mais (o esperto usa melhor).
+                if (t.Efeito != EfeitoStatus.Nenhum && !inimigo.TemStatus(t.Efeito))
+                    nota += basico * t.ChanceEfeito * (0.8f + EspertezaCom(t));
             }
             // Variedade: repetir sempre a mesma técnica fica previsível.
             if (t == _ultima && !t.Basica) nota *= 0.85f;
@@ -542,7 +632,7 @@ public partial class CriaturaArena : MonoBehaviour
         if (opcoes.Count == 0) return _repertorio[0];
 
         opcoes.Sort((a, b) => b.nota.CompareTo(a.nota));
-        if (Random.value < Esperteza) return opcoes[0].t;
+        if (Random.value < EspertezaCom(opcoes[0].t)) return opcoes[0].t;
         // Escolha "sem pensar": sorteio pelas notas, às vezes totalmente aleatório.
         if (Random.value < 0.4f) return opcoes[Random.Range(0, opcoes.Count)].t;
         var soma = 0f;
@@ -565,6 +655,17 @@ public partial class CriaturaArena : MonoBehaviour
         _tempoSemAlcance = 0f;
         _plano = null;
         _ultima = t;
+        // Duelo: o anfitrião sorteia se perde a vez (paralisia/confusão) e grava; o convidado repete o mesmo.
+        var perda = Espelho ? _perdaForcada : PerdaPorStatus();
+        if (Espelho) { if (perda != 0) MostrarPerda(perda); }
+        else DueloRede.Agir(this, t, perda);
+        if (perda != 0)
+        {
+            yield return new WaitForSeconds(0.4f);
+            if (_estado == Estado.Agindo) _estado = Estado.Livre;
+            ComecarRecuo();
+            yield break;
+        }
         _mp -= t.CustoMP;
 
         if (!t.Basica)
@@ -572,9 +673,12 @@ public partial class CriaturaArena : MonoBehaviour
             TextoDeBatalha.Mostrar(Topo(), t.Nome, TextoDeBatalha.CorTecnica, 46f, 60f);
             UsouTecnica?.Invoke(this, t);
         }
+        Sons.Tecnica(Dados?.Base, t); // grito + efeito (escolhidos na Vitrine, ou os da espécie)
         // Técnica com animação própria (coluna Animacao do tecnicas.txt, ex.: Howling Blaster = special01).
         // Ataque especial (Magic): special01 no primeiro, special02 no segundo (de quem tiver); senão, o padrão (attack02).
-        if (!TocarEstado(t.Animacao) && !(t.Tipo == TipoTecnica.Magica && !t.Basica && TocarEstado(AnimacaoEspecial(t))))
+        // (Metralhadora, forma=balas: a animação começa só depois da cena do especial, no próprio efeito, para os
+        //  braços irem para a frente junto com as balas. CriaturaArena.Armas.cs.)
+        if (!AnimaNoEfeito(t) && !TocarEstado(t.Animacao) && !(t.Tipo == TipoTecnica.Magica && !t.Basica && TocarEstado(AnimacaoEspecial(t))))
             Animar(t.Tipo == TipoTecnica.Fisica ? nomeAnimacaoAtaque : nomeAnimacaoEspecial);
         if (t.Tipo != TipoTecnica.Suporte && inimigo != null) inimigo.VerGolpeVindo(this, t);
 
@@ -592,8 +696,8 @@ public partial class CriaturaArena : MonoBehaviour
         if (!t.Basica && t.Estilo != EstiloTecnica.Padrao && t.Estilo != EstiloTecnica.Aura && t.Tipo != TipoTecnica.Suporte)
         {
             yield return ExecutarEstilo(t, cor);
-            if (Time.time > _fimBonusAtaque) _bonusAtaque = 1f;
-            if (TerminaDePerto(t.Estilo) && Vivo && _estado == Estado.Agindo) yield return Recuo(0.25f);
+            if (TerminaDePerto(t) && Vivo && _estado == Estado.Agindo) yield return Recuo(_duracaoRecuo);
+            _duracaoRecuo = 0.25f;
             yield return new WaitForSeconds(0.2f);
             if (_estado == Estado.Agindo) _estado = Estado.Livre;
             ComecarRecuo();
@@ -614,27 +718,39 @@ public partial class CriaturaArena : MonoBehaviour
 
         switch (t.Tipo)
         {
-            case TipoTecnica.Suporte:
-                _bonusAtaque = 1.3f;
-                _fimBonusAtaque = Time.time + 10f;
-                _fimFirmeza = Time.time + 10f;
+            case TipoTecnica.Suporte when !t.Fortalece:
+                if (!Espelho) // no convidado do duelo, a cura e a purificação chegam como eventos
+                {
+                    if (t.Cura > 0f) Curar(t.Cura);
+                    if (t.Purifica) Purificar();
+                }
                 EfeitosBatalha.Aura(transform, _altura, cor);
-                VfxBatalha.Tocar("aura", transform.position, Quaternion.identity, _altura, transform);
-                TextoDeBatalha.Mostrar(Topo(), "Offense ↑", TextoDeBatalha.CorDefesa, 44f);
+                break;
+            case TipoTecnica.Suporte:
+                // Buff, debuff ou Safety Guard (CriaturaArena.Buffs.cs).
+                AplicarSuporte(t, cor);
                 break;
             case TipoTecnica.Magica:
                 if (InimigoVivo) StartCoroutine(Disparo(t, inimigo));
                 break;
+            case TipoTecnica.Fisica when t.ADistancia:
+                // Física de longe (ex.: pedra arremessada, chute de energia): sai como disparo, mas o dano é físico.
+                if (InimigoVivo) StartCoroutine(Disparo(t, inimigo));
+                break;
             default:
+                if (Espelho) break; // convidado: acerto ou "Miss" chegam do anfitrião
                 if (InimigoVivo && DistanciaAte(inimigo) <= Perto * 1.5f * FxArea(t)) inimigo.ReceberGolpe(this, t);
-                else TextoDeBatalha.Mostrar(Topo(), "Miss", TextoDeBatalha.CorDefesa, 44f);
+                else
+                {
+                    TextoDeBatalha.Mostrar(Topo(), "Miss", TextoDeBatalha.CorDefesa, 44f);
+                    DueloRede.Errou(this);
+                }
                 break;
         }
-        if (Time.time > _fimBonusAtaque) _bonusAtaque = 1f;
-
         // Depois de um golpe de perto, volta um pouco (como um pulo para trás).
-        if (t.Tipo == TipoTecnica.Fisica && Vivo) yield return Recuo(0.25f);
-        yield return new WaitForSeconds(t.Tipo == TipoTecnica.Fisica ? 0.15f : 0.35f);
+        var dePerto = t.Tipo == TipoTecnica.Fisica && !t.ADistancia;
+        if (dePerto && Vivo) yield return Recuo(0.25f);
+        yield return new WaitForSeconds(dePerto ? 0.15f : 0.35f);
         if (_estado == Estado.Agindo) _estado = Estado.Livre;
         ComecarRecuo();
     }
@@ -697,6 +813,24 @@ public partial class CriaturaArena : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Chance de aguentar firme um golpe (não ser arremessado e quase não ser empurrado): DEF contra o ATK de quem bateu
+    /// nos golpes de perto, SPI contra o INT nas técnicas de longe. Metade = 20%; iguais = 50%; o dobro ou mais = 80%.
+    /// Crítico do adversário ignora o firme.
+    /// </summary>
+    private float ChanceFirme(CriaturaArena atacante, Tecnica t)
+    {
+        if (Dados == null) return 0f;
+        var deLonge = t != null && (t.ADistancia || t.Tipo == TipoTecnica.Magica);
+        float meu = deLonge ? Dados.Spirit : Dados.Defense;
+        float dele = atacante != null && atacante.Dados != null ? (deLonge ? atacante.Dados.Brains : atacante.Dados.Offense) : meu;
+        var razao = meu / Mathf.Max(1f, dele);
+        // 0 → 0%, 0,5 → 20%, 1 → 50%, 2 → 80% (linear entre esses pontos; teto de 80%).
+        if (razao <= 0.5f) return 0.4f * razao;
+        if (razao <= 1f) return Mathf.Lerp(0.2f, 0.5f, (razao - 0.5f) / 0.5f);
+        return Mathf.Lerp(0.5f, 0.8f, Mathf.Clamp01(razao - 1f));
+    }
+
     /// <summary>Empurrão ao levar um golpe (mais forte no crítico e nos golpes que tiram muito).</summary>
     private IEnumerator Empurrao(CriaturaArena atacante, float forca)
     {
@@ -724,7 +858,8 @@ public partial class CriaturaArena : MonoBehaviour
     {
         _noAr = true;
         // Com animação de queda ("Down"), ele cai com ela; sem ela, o corpo tomba girando (abaixo).
-        var temQueda = animator != null && _triggers.Contains("Down");
+        // (só vale com a de levantar: sem ela, o "down" de alguns, como o DemiVeemon, é um pulinho que termina de pé)
+        var temQueda = animator != null && _triggers.Contains("Down") && DuracaoLevantar() > 0f;
         if (!ko)
         {
             StopCoroutine(nameof(Cambalear));
@@ -896,7 +1031,7 @@ public partial class CriaturaArena : MonoBehaviour
         var velocidade = Perto * 7f * FxVel(t);
         // Vai em linha reta. Quem é esperto mira onde o alvo vai estar quando o disparo chegar.
         var tempoVoo = Vector3.Distance(inicio, alvo.Centro()) / Mathf.Max(0.0001f, velocidade);
-        var mira = alvo.Centro() + new Vector3(alvo._velocidade.x, 0f, alvo._velocidade.z) * tempoVoo * Esperteza;
+        var mira = alvo.Centro() + new Vector3(alvo._velocidade.x, 0f, alvo._velocidade.z) * tempoVoo * EspertezaLonge;
         var direcao = (mira - inicio).normalized;
         var alcance = Vector3.Distance(inicio, mira) + _altura;
         var raioAcerto = tamanho * 0.5f + alvo._altura * 0.35f * FxArea(t);
@@ -933,6 +1068,7 @@ public partial class CriaturaArena : MonoBehaviour
     /// </summary>
     public void VerGolpeVindo(CriaturaArena atacante, Tecnica t)
     {
+        if (Espelho) return; // convidado: a reação (esquiva/guarda) vem do anfitrião
         if (!Vivo || !podeLutar || _estado != Estado.Livre) return;
 
         // Quanto esse golpe me machuca (0 = nada, 1 = me derruba).
@@ -950,6 +1086,7 @@ public partial class CriaturaArena : MonoBehaviour
         if (!t.ADistancia) chanceEsquiva *= 0.6f; // golpe de perto é mais difícil de evitar
         if (Random.value < chanceEsquiva)
         {
+            DueloRede.Reacao(this, 1, t.ADistancia, 0f);
             StartCoroutine(Esquivar(atacante, t.ADistancia));
             return;
         }
@@ -960,6 +1097,7 @@ public partial class CriaturaArena : MonoBehaviour
         if (vidaAtual < vidaMaxima * 0.3f) chance += 0.1f;
         if (!t.Basica) chance += 0.05f; // técnica grande é mais fácil de ver
         if (Random.value > chance) return;
+        DueloRede.Reacao(this, 2, t.ADistancia, t.ADistancia ? 1.4f : 0.9f);
         _estado = Estado.Defendendo;
         _fimDefesa = Time.time + (t.ADistancia ? 1.4f : 0.9f);
         Animar("Guard");
@@ -973,7 +1111,23 @@ public partial class CriaturaArena : MonoBehaviour
         var deLa = atacante != null ? transform.position - atacante.transform.position : -transform.forward;
         deLa.y = 0;
         deLa = deLa.sqrMagnitude > 1e-8f ? deLa.normalized : -transform.forward;
-        var dir = deDisparo ? Vector3.Cross(Vector3.up, deLa) * (Random.value < 0.5f ? -1 : 1) : deLa;
+        var dir = deLa;
+        if (deDisparo)
+        {
+            var lateral = Vector3.Cross(Vector3.up, deLa);
+            var lado = Random.value < 0.5f ? -1f : 1f;
+            if (Random.value < Esperteza)
+            {
+                // O disparo mira onde ele ia estar: o esperto inverte o sentido em que estava andando...
+                var andando = Vector3.Dot(_velocidade, lateral);
+                if (Mathf.Abs(andando) > Velocidade() * 0.3f) lado = andando > 0f ? -1f : 1f;
+                // ...e, perto da borda, desvia para o lado de dentro da arena (não fica encurralado).
+                var paraCentro = _centroArena - transform.position;
+                paraCentro.y = 0f;
+                if (_arenaDefinida && paraCentro.magnitude > _raioArena * 0.7f) lado = Vector3.Dot(lateral, paraCentro) >= 0f ? 1f : -1f;
+            }
+            dir = lateral * lado;
+        }
         var distancia = deDisparo ? Perto * 2.2f : Perto * 1.4f;
         const float duracao = 0.25f;
         EfeitosBatalha.Poeira(transform.position, _altura * 0.6f);
@@ -989,6 +1143,7 @@ public partial class CriaturaArena : MonoBehaviour
     /// <summary>Move até o ponto sem sair da arena.</summary>
     private void MoverPara(Vector3 destino)
     {
+        if (Espelho) return; // convidado: a posição vem do anfitrião
         if (_arenaDefinida)
         {
             var doCentro = destino - _centroArena;
@@ -1002,32 +1157,48 @@ public partial class CriaturaArena : MonoBehaviour
     /// <summary>Um golpe chegou: desvio, defesa, crítico e dano.</summary>
     public void ReceberGolpe(CriaturaArena atacante, Tecnica t, float fracao = 1f)
     {
+        if (Espelho) return; // duelo (convidado): o resultado de cada golpe vem do anfitrião (GolpeRemoto)
+        ReceberGolpeInterno(atacante, t, fracao, null);
+    }
+
+    /// <param name="r">Resultado já decidido pelo anfitrião do duelo (null = decide aqui, com os sorteios).</param>
+    private void ReceberGolpeInterno(CriaturaArena atacante, Tecnica t, float fracao, ResultadoGolpe r)
+    {
         if (!Vivo) return;
         var a = atacante != null ? atacante.Dados : null;
 
-        if (a != null && Dados != null && _estado != Estado.Agindo && _estado != Estado.Atordoado && _estado != Estado.Esquivando &&
-            Random.value < CalculoDano.ChanceDesvio(a, Dados, t))
+        var desviou = r != null ? r.Desviou
+            : a != null && Dados != null && _estado != Estado.Agindo && _estado != Estado.Atordoado && _estado != Estado.Esquivando &&
+              Random.value < CalculoDano.ChanceDesvio(a, Dados, t);
+        if (desviou)
         {
+            if (r == null) DueloRede.Golpe(this, atacante, t, fracao, new ResultadoGolpe { Desviou = true });
             TextoDeBatalha.Mostrar(Topo(), "Miss", TextoDeBatalha.CorDefesa, 48f);
             StartCoroutine(PassoDeLado());
+            Contragolpe();
             return;
         }
 
         int dano;
         var critico = false;
-        if (a != null && Dados != null)
+        if (r != null) { dano = r.Dano; critico = r.Critico; }
+        else
         {
-            critico = Random.value < CalculoDano.ChanceCritico(a, Dados);
-            dano = CalculoDano.Calcular(a, Dados, t, critico, atacante._bonusAtaque * atacante._ataqueItem);
+            if (a != null && Dados != null)
+            {
+                critico = Random.value < CalculoDano.ChanceCritico(a, Dados);
+                dano = CalculoDano.Calcular(a, Dados, t, critico, atacante._bonusAtaque * atacante._ataqueItem);
+            }
+            else dano = t != null && !t.Basica ? 20 : 10; // sem ficha: valores antigos
+            // Itens de batalha (Offense/Defense Disk, Protection): mais dano de quem bate, menos em quem leva.
+            var fatorItens = fracao / Mathf.Max(0.1f, _defesaItem * BuffDefesa); // Guard Field: leva menos
+            if (!Mathf.Approximately(fatorItens, 1f)) dano = Mathf.Max(1, Mathf.RoundToInt(dano * fatorItens));
         }
-        else dano = t != null && !t.Basica ? 20 : 10; // sem ficha: valores antigos
-        // Itens de batalha (Offense/Defense Disk, Protection): mais dano de quem bate, menos em quem leva.
-        var fatorItens = fracao / Mathf.Max(0.1f, _defesaItem);
-        if (!Mathf.Approximately(fatorItens, 1f)) dano = Mathf.Max(1, Mathf.RoundToInt(dano * fatorItens));
+        var vaiCair = r != null ? r.Derrubou : dano >= vidaAtual; // este golpe derruba?
 
-        var defendeu = _estado == Estado.Defendendo;
+        var defendeu = r != null ? r.Defendeu : _estado == Estado.Defendendo;
         var corGolpe = t != null && t.Cor.HasValue ? t.Cor.Value
-            : CorDoElemento(t == null || t.Basica ? (a != null ? a.Base.Atribute : DigimonAttribute.Neutral) : t.Atributo);
+            : CorDoElemento(t == null || t.Basica ? (a != null ? a.Base.Atribute : DigimonAttribute.Null) : t.Atributo);
         var forte = critico || (t != null && !t.Basica && Forca(t) > 0.5f);
         if (defendeu)
         {
@@ -1047,7 +1218,7 @@ public partial class CriaturaArena : MonoBehaviour
             {
                 EfeitosBatalha.Impacto(Centro(), _altura * (0.5f + 0.3f * Forca(t)) * Mathf.Lerp(0.6f, 1f, fracao) * tamImpacto, corImpacto, forte);
                 // Efeito pronto: o escolhido na Vitrine ou o do elemento do golpe (fogo, água, folhas...).
-                var elemento = t == null || t.Basica ? (a != null ? a.Base.Atribute : DigimonAttribute.Neutral) : t.Atributo;
+                var elemento = t == null || t.Basica ? (a != null ? a.Base.Atribute : DigimonAttribute.Null) : t.Atributo;
                 var chave = t != null && !string.IsNullOrEmpty(t.Impacto) ? t.Impacto : VfxBatalha.Impacto(elemento);
                 VfxBatalha.Tocar(chave, Centro(), Quaternion.identity, _altura * Mathf.Lerp(0.6f, 1f, fracao) * tamImpacto, null, t != null ? t.CorImpacto : null);
             }
@@ -1073,9 +1244,34 @@ public partial class CriaturaArena : MonoBehaviour
         var impulso = (defendeu ? 0.6f : 1.3f + 1.8f * peso + (critico ? 0.8f : 0f) + (forte ? 0.6f : 0f)) * Mathf.Lerp(0.6f, 1f, fracao);
         if (t != null && t.Tipo == TipoTecnica.Fisica) impulso *= 1.2f;
         // Golpe forte (ou o que derruba): voa longe, quica no chão, fica caído e levanta.
-        var arremessa = !defendeu && fracao > 0.5f && (forte || critico || peso > 0.55f || dano >= vidaAtual);
+        var arremessa = !defendeu && fracao > 0.5f && (forte || critico || peso > 0.55f || vaiCair);
 
-        ReceberDano(dano);
+        // Firme: DEF (golpes de perto) e SPI (técnicas de longe) dão chance de aguentar o empurrão sem ser jogado.
+        // (crítico do adversário ignora o firme)
+        var firme = r != null ? r.Firme : !defendeu && !critico && !vaiCair && Vivo && Random.value < ChanceFirme(atacante, t);
+        if (firme)
+        {
+            arremessa = false;
+            impulso *= 0.35f;
+            TextoDeBatalha.Mostrar(Topo() + Vector3.up * _altura * 0.15f, "Firm", TextoDeBatalha.CorDefesa, 36f);
+        }
+
+        if (r == null)
+        {
+            if (atacante != null) atacante.CausouDano?.Invoke(Mathf.Min(dano, vidaAtual));
+            ReceberDano(dano);
+            if (!defendeu) StatusAoLevarGolpe(atacante, t, fracao);
+            DueloRede.Golpe(this, atacante, t, fracao, new ResultadoGolpe
+            {
+                Dano = dano, Critico = critico, Defendeu = defendeu, Firme = firme, Derrubou = !Vivo,
+            });
+        }
+        else if (r.Derrubou) AplicarVidaRemota(0f); // caiu no anfitrião: cai aqui também
+        // Som do golpe e, às vezes, o "ai!" de quem levou.
+        if (!string.IsNullOrEmpty(t?.SomImpacto)) { if (t.SomImpacto != "-") Sons.Tocar(t.SomImpacto, 0.9f); } // som escolhido na Vitrine
+        else if (t != null && t.Estilo == EstiloTecnica.Bolhas && !defendeu) Sons.Tocar(Sons.Bolha, 0.9f, Random.Range(0.85f, 1.1f)); // bolha estourando no alvo
+        else Sons.Golpe(peso + (forte ? 0.35f : 0f), critico, defendeu, t == null || t.Tipo == TipoTecnica.Fisica);
+        if (Vivo && !defendeu && (critico || Random.value < 0.4f)) Sons.Digimon(Dados?.Base, "ouch", 0.8f);
         // Game feel: congela, treme, pisca e amassa (no nocaute quem cuida é o Morrer).
         if (Vivo) FeelBatalha.Golpe(this, (peso + (forte ? 0.35f : 0f)) * Mathf.Lerp(0.5f, 1f, fracao), critico, defendeu, corGolpe);
         if (!Vivo)
@@ -1090,7 +1286,11 @@ public partial class CriaturaArena : MonoBehaviour
             return; // o resto (cambalear/fugir) acontece quando ele levanta
         }
         StartCoroutine(Empurrao(atacante, impulso));
-        if (defendeu) return;
+        if (defendeu)
+        {
+            Contragolpe();
+            return;
+        }
         if (forte || peso > 0.5f) TalvezFugir(peso);
 
         // Golpe forte faz cambalear (perde parte da barra de ação).
@@ -1100,6 +1300,17 @@ public partial class CriaturaArena : MonoBehaviour
             StopCoroutine(nameof(Cambalear));
             StartCoroutine(nameof(Cambalear));
         }
+    }
+
+    /// <summary>
+    /// Defendeu ou desviou: o inimigo ficou exposto depois de errar. O esperto já sai preparando a resposta
+    /// (a barra sobe e ele não perde tempo recuando).
+    /// </summary>
+    private void Contragolpe()
+    {
+        if (Espelho || !Vivo || Esperteza < 0.4f) return;
+        _barraAcao = Mathf.Min(1f, _barraAcao + 0.4f * Esperteza);
+        _recuarAte = 0f;
     }
 
     private IEnumerator Cambalear()
@@ -1126,9 +1337,23 @@ public partial class CriaturaArena : MonoBehaviour
 
     private bool _aguentou;
 
+    /// <summary>Duelo (convidado): põe a vida na fração que o anfitrião gravou (0 = cai).</summary>
+    public void AplicarVidaRemota(float fracao)
+    {
+        if (vidaAtual <= 0) return;
+        var nova = Mathf.Clamp(Mathf.RoundToInt(vidaMaxima * Mathf.Clamp01(fracao)), 0, vidaMaxima);
+        if (fracao > 0f && nova == 0) nova = 1;
+        if (nova == vidaAtual) return;
+        vidaAtual = nova;
+        if (hpBar != null) hpBar.SetHP(vidaAtual);
+        if (vidaAtual <= 0) Morrer();
+    }
+
     public void ReceberDano(int dano)
     {
         if (vidaAtual <= 0) return;
+        if (Espelho) return; // duelo (convidado): os números de dano vêm do anfitrião (DanoRemoto)
+        var aguentouAntes = _aguentou;
         // Amizade alta: uma vez por luta, pode aguentar firme com 1 de vida.
         if (dano >= vidaAtual && !_aguentou && Dados != null && Dados.Amizade >= 50 && vidaAtual > 1 &&
             Random.value < Dados.Amizade / 250f)
@@ -1143,6 +1368,7 @@ public partial class CriaturaArena : MonoBehaviour
         // Número maior quanto mais o golpe tirou.
         var tamanho = Mathf.Lerp(56f, 96f, Mathf.Clamp01(dano / (float)Mathf.Max(1, vidaMaxima) * 3f));
         TextoDeBatalha.Mostrar(Topo(), dano.ToString(), EhParceiro() ? TextoDeBatalha.CorDanoParceiro : TextoDeBatalha.CorDanoInimigo, tamanho);
+        DueloRede.Dano(this, dano, _aguentou && !aguentouAntes);
         RecebeuDano?.Invoke(this, dano);
         if (Imortal && vidaAtual <= 0) { vidaAtual = vidaMaxima; if (hpBar != null) hpBar.SetHP(vidaAtual); } // vitrine de técnicas
         if (vidaAtual <= 0) Morrer();
@@ -1152,20 +1378,51 @@ public partial class CriaturaArena : MonoBehaviour
 
     void Morrer()
     {
+        _status.Clear();
         podeLutar = false;
         _estado = Estado.Caido;
         StopAllCoroutines();
         LimparDisparos();
+        Sons.Digimon(Dados?.Base, "deathknell");
+        Sons.Tocar("Sons/Comum/knockdown_land", 0.7f);
         FeelBatalha.Nocaute(this);
         if (doJogador) FeelBatalha.VidaParceiro(0f);
         Derrotado?.Invoke(this);
-        if (inimigo != null) inimigo.Vencer();
-        if (_triggers.Contains("Down"))
+        if (inimigo != null) inimigo.AlvoCaiu();
+        if (_triggers.Contains("Down") && DuracaoLevantar() > 0f)
         {
             Animar("Down");
             StartCoroutine(Sumir(1.6f));
         }
+        else if (CorpoParaTombar() != null)
+        {
+            // Sem uma queda de verdade (o "down" do DemiVeemon é um pulinho): o corpo tomba de costas.
+            if (_triggers.Contains("Damage")) Animar("Damage");
+            StartCoroutine(Tombar());
+            StartCoroutine(Sumir(1.6f));
+        }
         else StartCoroutine(Sumir(0f));
+    }
+
+    /// <summary>O modelo (filho do suporte) que pode girar sem mexer na física, ou null.</summary>
+    private Transform CorpoParaTombar() =>
+        animator != null && animator.transform != transform && animator.transform.IsChildOf(transform) ? animator.transform : null;
+
+    /// <summary>Derrotado sem animação de queda: o corpo tomba de costas e fica deitado.</summary>
+    private IEnumerator Tombar()
+    {
+        var corpo = CorpoParaTombar();
+        if (corpo == null) yield break;
+        var inicio = corpo.localRotation;
+        for (float k = 0; k < 0.4f; k += Time.deltaTime)
+        {
+            if (corpo == null) yield break;
+            var p = Mathf.SmoothStep(0f, 1f, k / 0.4f);
+            corpo.localRotation = inicio * Quaternion.Euler(-80f * p, 0f, 0f);
+            yield return null;
+        }
+        if (corpo != null) corpo.localRotation = inicio * Quaternion.Euler(-80f, 0f, 0f);
+        EfeitosBatalha.Poeira(transform.position, _altura * 0.6f);
     }
 
     /// <summary>O inimigo caiu: comemora.</summary>
@@ -1225,6 +1482,7 @@ public partial class CriaturaArena : MonoBehaviour
 
     void LateUpdate()
     {
+        if (Espelho && _temPoseRemota) AplicarPoseRemota(); // duelo (convidado): a posição vem do anfitrião
         if (modeloVisual != null)
             modeloVisual.position = transform.position;
     }
@@ -1270,6 +1528,7 @@ public partial class CriaturaArena : MonoBehaviour
             case DigimonAttribute.Wind: return new Color(0.75f, 1f, 0.9f);
             case DigimonAttribute.Light: return new Color(1f, 1f, 0.8f);
             case DigimonAttribute.Dark: return new Color(0.55f, 0.2f, 0.8f);
+            case DigimonAttribute.Steel: return new Color(0.72f, 0.76f, 0.82f);
             default: return new Color(0.55f, 0.6f, 1f); // neutro: azul-lilás (branco sumia na arena branca)
         }
     }

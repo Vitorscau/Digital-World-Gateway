@@ -77,7 +77,12 @@ public class TelaNivelParceiro : MonoBehaviour
         _painel.anchorMin = _painel.anchorMax = _painel.pivot = new Vector2(0.5f, 0.5f);
         _painel.sizeDelta = new Vector2(395f * F, 410f * F);
         _painel.anchoredPosition = new Vector2(0f, -40f);
-        Img(Ret(_painel, "Fundo", 0f, 0f, 395f, 410f), Sprite("painel"));
+        if (TemaUI.Win95)
+        {
+            FigmaUI.Janela(Ret(_painel, "Fundo", 0f, 0f, 395f, 410f), "Status Up!", () => Destroy(gameObject), 58f);
+            _painel.gameObject.AddComponent<ContrasteWin95>();
+        }
+        else Img(Ret(_painel, "Fundo", 0f, 0f, 395f, 410f), Sprite("painel"));
 
         // Título em cima do painel.
         var titulo = Texto(_painel, "STATUS UP!", 90f);
@@ -88,6 +93,7 @@ public class TelaNivelParceiro : MonoBehaviour
         trt.sizeDelta = new Vector2(1000f, 120f);
         titulo.outlineWidth = 0.2f;
         titulo.outlineColor = new Color32(0, 60, 110, 255);
+        if (TemaUI.Win95) titulo.gameObject.SetActive(false); // o título fica na barra da janela
 
         // Retrato do parceiro, com cantoneiras.
         const float rx = 137f, ry = 40f, rl = 120f;
@@ -95,16 +101,24 @@ public class TelaNivelParceiro : MonoBehaviour
         retrato.raycastTarget = false;
         retrato.texture = _r.FichaParceiro != null ? RetratoDigimon.Obter(_r.FichaParceiro, 256) : null;
         if (retrato.texture == null) retrato.color = new Color(1f, 1f, 1f, 0.15f);
-        Img(Ret(_painel, "CantoEC", rx - 4f, ry - 4f, 17f, 15f), Sprite("canto_esq_cima"));
-        Img(Ret(_painel, "CantoDC", rx + rl - 13f, ry - 4f, 17f, 15f), Sprite("canto_dir_cima"));
-        Img(Ret(_painel, "CantoEB", rx - 4f, ry + rl - 11f, 17f, 15f), Sprite("canto_esq_baixo"));
-        Img(Ret(_painel, "CantoDB", rx + rl - 13f, ry + rl - 11f, 17f, 15f), Sprite("canto_dir_baixo"));
+        if (TemaUI.Win95)
+        {
+            var moldura = Img(Ret(_painel, "Moldura", rx - 3f, ry - 3f, rl + 6f, rl + 6f), Win95UI.MolduraAfundada);
+            moldura.type = Image.Type.Sliced;
+        }
+        else
+        {
+            Img(Ret(_painel, "CantoEC", rx - 4f, ry - 4f, 17f, 15f), Sprite("canto_esq_cima"));
+            Img(Ret(_painel, "CantoDC", rx + rl - 13f, ry - 4f, 17f, 15f), Sprite("canto_dir_cima"));
+            Img(Ret(_painel, "CantoEB", rx - 4f, ry + rl - 11f, 17f, 15f), Sprite("canto_esq_baixo"));
+            Img(Ret(_painel, "CantoDB", rx + rl - 13f, ry + rl - 11f, 17f, 15f), Sprite("canto_dir_baixo"));
+        }
 
         // Linhas: nome e os status que subiram (antes → depois).
         Linha("Digimon", _r.NomeParceiro, 184f);
-        Img(Ret(_painel, "Separador1", 63f, 203f, 265f, 2f), Sprite("separador"));
+        Img(Ret(_painel, "Separador1", 63f, 203f, 265f, 2f), TemaUI.Win95 ? Win95UI.Linha : Sprite("separador"));
         var partes = new System.Collections.Generic.List<string>();
-        foreach (var (sigla, antes, depois) in _r.ListaGanhos) partes.Add($"{sigla} {antes} → <color=#FFE066>{depois}</color>");
+        foreach (var (sigla, antes, depois) in _r.ListaGanhos) partes.Add($"{sigla} {antes} → <color={(TemaUI.Win95 ? "#000080" : "#FFE066")}>{depois}</color>");
         var ganhos = Texto(_painel, string.Join("   ", partes), 19f * F);
         Posicionar(ganhos.rectTransform, 30f, 218f, 335f);
         ganhos.rectTransform.sizeDelta = new Vector2(335f * F, 26f * F);
@@ -113,14 +127,37 @@ public class TelaNivelParceiro : MonoBehaviour
         ganhos.fontSizeMin = 11f * F;
 
         // Barra (fundo escuro + parte cheia amarela).
-        var fundo = Ret(_painel, "BarraFundo", 40f, 246f, 315f, 12f);
-        fundo.gameObject.AddComponent<Image>().color = new Color(0f, 0.25f, 0.42f, 1f);
-        _cheio = new GameObject("Cheio", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
-        _cheio.SetParent(fundo, false);
-        _cheio.anchorMin = Vector2.zero;
-        _cheio.anchorMax = new Vector2(0f, 1f);
-        _cheio.offsetMin = _cheio.offsetMax = Vector2.zero;
-        _cheio.GetComponent<Image>().color = new Color(1f, 0.88f, 0.4f);
+        var fundo = Ret(_painel, "BarraFundo", 40f, TemaUI.Win95 ? 242f : 246f, 315f, TemaUI.Win95 ? 16f : 12f);
+        if (TemaUI.Win95)
+        {
+            // Barra de progresso do Windows 95: campo afundado e blocos azuis.
+            var campo = fundo.gameObject.AddComponent<Image>();
+            campo.sprite = Win95UI.AfundadoFino;
+            campo.type = Image.Type.Sliced;
+            var m = 2f * Win95UI.Pixel;
+            var trilho = new GameObject("Trilho", typeof(RectTransform)).GetComponent<RectTransform>();
+            trilho.SetParent(fundo, false);
+            trilho.anchorMin = Vector2.zero;
+            trilho.anchorMax = Vector2.one;
+            trilho.offsetMin = new Vector2(m, m);
+            trilho.offsetMax = new Vector2(-m, -m);
+            _cheio = new GameObject("Cheio", typeof(RectTransform)).GetComponent<RectTransform>();
+            _cheio.SetParent(trilho, false);
+            _cheio.anchorMin = Vector2.zero;
+            _cheio.anchorMax = new Vector2(0f, 1f);
+            _cheio.offsetMin = _cheio.offsetMax = Vector2.zero;
+            FigmaUI.BlocosNaBarra(_cheio, 16f * F - 2f * m);
+        }
+        else
+        {
+            fundo.gameObject.AddComponent<Image>().color = new Color(0f, 0.25f, 0.42f, 1f);
+            _cheio = new GameObject("Cheio", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
+            _cheio.SetParent(fundo, false);
+            _cheio.anchorMin = Vector2.zero;
+            _cheio.anchorMax = new Vector2(0f, 1f);
+            _cheio.offsetMin = _cheio.offsetMax = Vector2.zero;
+            _cheio.GetComponent<Image>().color = new Color(1f, 0.88f, 0.4f);
+        }
         Encher(0f);
 
         var aviso = Texto(_painel, $"{_r.NomeParceiro} grew stronger in battle!", 17f * F);
@@ -131,6 +168,11 @@ public class TelaNivelParceiro : MonoBehaviour
         aviso.textWrappingMode = TextWrappingModes.Normal;
 
         // OK.
+        if (TemaUI.Win95)
+        {
+            FigmaUI.BotaoWin95(Ret(_painel, "OK", 118f, 335f, 160f, 46f), "OK", 40f, () => Destroy(gameObject));
+            return;
+        }
         var ok = Ret(_painel, "OK", 123f, 330f, 148f, 50f);
         var okImg = Img(ok, Sprite("botao_ok"));
         okImg.preserveAspect = true;
@@ -140,7 +182,9 @@ public class TelaNivelParceiro : MonoBehaviour
 
     private void Encher(float fracao)
     {
-        if (_cheio != null) _cheio.anchorMax = new Vector2(Mathf.Clamp01(fracao), 1f);
+        if (_cheio == null) return;
+        _cheio.anchorMax = new Vector2(Mathf.Clamp01(fracao), 1f);
+        _cheio.gameObject.SetActive(fracao > 0.01f);
     }
 
     private void Linha(string rotulo, string valor, float y)

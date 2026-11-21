@@ -37,6 +37,7 @@ public static class EditorVfxBatalha
         ("corte_Water", CFXR + "Sword Trails/Ice/CFXR4 Sword Hit ICE (Cross).prefab", 0.8f, 2f),
         ("relampago", CFXR + "Electric/CFXR3 Hit Electric C (Air).prefab", 0.9f, 2f),
         ("aura", Hovl + "Character auras/Buff.prefab", 0.5f, 2.5f),
+        ("fogo_corpo", CFXR + "Fire/CFXR Fire.prefab", 1.1f, 6f), // chama cartoon saindo do corpo (Fire Rocket)
     };
 
     [MenuItem("Tools/Digimon Nexus/VFX de batalha (criar ou completar)")]

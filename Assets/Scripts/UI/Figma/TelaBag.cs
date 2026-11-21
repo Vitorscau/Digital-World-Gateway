@@ -12,9 +12,26 @@ public class TelaBag : TelaFigma
     private RectTransform _lista;
     private TMP_InputField _busca;
 
+    private ExplorerWin95 _explorer;
+
     protected override void Construir()
     {
-        MontarMolduraComTitulo("Bag");
+        if (TemaUI.Win95)
+        {
+            Titulo = "Items";
+            _explorer = ExplorerWin95.Montar(Raiz, Atualizar, ("All", ""), ("Heal", "Cura"), ("Food", "Comida"), ("Battle", "Batalha"), ("Skills", "Skill"), ("Care", "Cuidado"), ("Key", "Especial"));
+            _busca = _explorer.Busca;
+            _lista = TelaStorage.Rolagem(_explorer.Lista);
+            var lv = _lista.gameObject.AddComponent<VerticalLayoutGroup>();
+            lv.spacing = 30f;
+            lv.childControlHeight = false;
+            lv.childControlWidth = false;
+            lv.childForceExpandHeight = false;
+            lv.childForceExpandWidth = false;
+            Atualizar();
+            return;
+        }
+        MontarMolduraComTitulo("Items");
         _busca = TelaStorage.CampoBusca(Raiz, 219f, _ => Atualizar());
         FigmaUI.Divisor(Raiz, 429f);
 
@@ -27,7 +44,9 @@ public class TelaBag : TelaFigma
         v.childForceExpandHeight = false;
         v.childForceExpandWidth = false;
 
-        FigmaUI.BotaoBack(Raiz, (FigmaUI.Largura - 395f) / 2f, 2061.5f, Fechar);
+        // Back e Shop lado a lado.
+        FigmaUI.BotaoBack(Raiz, FigmaUI.Largura / 2f - 395f - 20f, 2061.5f, Fechar);
+        FigmaUI.BotaoBack(Raiz, FigmaUI.Largura / 2f + 20f, 2061.5f, () => Abrir<TelaLoja>(), "Shop");
         Atualizar();
     }
 
@@ -41,9 +60,13 @@ public class TelaBag : TelaFigma
         // Agrupados por tipo (comida, batalha, chips, cuidado), na ordem do catálogo.
         var itens = p.itens.Where(i => i.quantidade > 0).Select(i => (salvo: i, def: Itens.Buscar(i.id)))
             .Where(x => x.def != null && (string.IsNullOrEmpty(filtro) || x.def.Nome.ToLowerInvariant().Contains(filtro)))
+            .Where(x => _explorer == null || _explorer.Filtro == "" || x.def.Categoria.ToString() == _explorer.Filtro
+                || (_explorer.Filtro == "Cuidado" && x.def.Categoria == CategoriaItem.Chip))
             .OrderBy(x => (int)x.def.Categoria).ThenBy(x => Itens.Todos.ToList().IndexOf(x.def));
         var algum = false;
-        foreach (var (salvo, def) in itens) { Linha(def, salvo.quantidade); algum = true; }
+        var n = 0;
+        foreach (var (salvo, def) in itens) { Linha(def, salvo.quantidade); algum = true; n++; }
+        if (_explorer != null) _explorer.Status.text = $"{n} object(s)";
         if (!algum)
         {
             var vazio = new GameObject("Vazio", typeof(RectTransform));
@@ -82,6 +105,8 @@ public class TelaBag : TelaFigma
             case CategoriaItem.Comida: return new Color(0.98f, 0.7f, 0.3f);    // laranja
             case CategoriaItem.Batalha: return new Color(0.36f, 0.6f, 0.95f);  // azul
             case CategoriaItem.Chip: return new Color(0.65f, 0.45f, 0.92f);    // roxo (treino)
+            case CategoriaItem.Skill: return new Color(0.95f, 0.78f, 0.25f);   // dourado (ensina técnica)
+            case CategoriaItem.Especial: return new Color(0.35f, 0.35f, 0.45f); // grafite (item de missão)
             default: return new Color(0.32f, 0.78f, 0.62f);                    // verde-água (cuidado)
         }
     }
@@ -96,6 +121,7 @@ public class TelaBag : TelaFigma
 
         // Ícone (188 x 188 em 11, 11) recortado como no Figma, com fundo cinza claro.
         IconeRecortado(FigmaUI.Local(rt, "Icone", 11f, 16f, 188f, 188f), def.Id);
+        if (TemaUI.Win95) FigmaUI.Imagem(FigmaUI.Local(rt, "Moldura", 5f, 10f, 200f, 200f), Win95UI.MolduraAfundada); // inside_04
 
         // Cantos de mira (62 x 56) nos quatro cantos do ícone, como no Figma.
         var a = FigmaUI.S("item_canto_a");

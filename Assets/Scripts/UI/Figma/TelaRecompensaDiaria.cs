@@ -71,10 +71,27 @@ public class TelaRecompensaDiaria : TelaFigma
         FigmaUI.TelaCheia(veu);
         FigmaUI.Imagem(veu, null, new Color(0, 0, 0, 0.55f)).raycastTarget = true;
 
-        var painel = FigmaUI.PainelAzul(FigmaUI.Ret(Raiz, "Painel", PX, PY, PW, PH));
+        RectTransform painel;
+        if (TemaUI.Win95)
+        {
+            // Janela de verdade: barra de título "Daily Reward" com o X (fechar = coletar e sair).
+            var janela = FigmaUI.Ret(Raiz, "Janela", PX, PY - AlturaTitulo, PW, PH + AlturaTitulo);
+            painel = FigmaUI.Janela(janela, "Daily Reward", Fechar, AlturaTitulo);
+            Titulo = "Daily Reward";
+        }
+        else
+        {
+            painel = FigmaUI.PainelAzul(FigmaUI.Ret(Raiz, "Painel", PX, PY, PW, PH));
+            // X no canto de cima, como nas janelas (fechar = coletar e sair).
+            var x = FigmaUI.Ret(Raiz, "Fechar", PX + PW - 110f, PY + 20f, 90f, 90f);
+            var t = FigmaUI.Texto(x, "X", 56f, FigmaUI.Peso.Negrito, TextAlignmentOptions.Center);
+            FigmaUI.Esticar(t.rectTransform);
+            FigmaUI.BotaoEm(x, Fechar);
+        }
         var titulo = FigmaUI.TextoLocal(painel, 0f, 40f, PW, 80f, "Daily Reward", 60f, FigmaUI.Peso.Negrito);
         titulo.color = Amarelo;
-        FigmaUI.TextoLocal(painel, 0f, 125f, PW, 55f, $"Day {_dia} in a row", 38f, FigmaUI.Peso.Normal);
+        if (TemaUI.Win95) titulo.gameObject.SetActive(false); // o nome já está na barra de título
+        FigmaUI.TextoLocal(painel, 0f, TemaUI.Win95 ? 60f : 125f, PW, 55f, $"Day {_dia} in a row", 38f, FigmaUI.Peso.Normal);
 
         // Dias 1-4 na primeira linha; 5, 6 e o 7º (largo) na segunda.
         var largura = 4 * CelW + 3 * Vao;
@@ -144,9 +161,26 @@ public class TelaRecompensaDiaria : TelaFigma
         return string.Join("  +  ", partes);
     }
 
+    private const float AlturaTitulo = 58f;
+
+    /// <summary>X da janela: se ainda não coletou, coleta antes de sair (o mapa reabriria a tela enquanto estiver pendente).</summary>
+    public override void Fechar()
+    {
+        if (!_coletou) Coletar();
+        base.Fechar();
+    }
+
     private void AoTocarBotao()
     {
         if (_coletou) { Fechar(); return; }
+        Coletar();
+        StartCoroutine(Coletar(_celulas[_dia - 1]));
+    }
+
+    /// <summary>Entrega o prêmio de hoje (uma vez).</summary>
+    private void Coletar()
+    {
+        if (_coletou) return;
         _coletou = true;
         var perfil = PerfilJogador.Atual;
         var premio = Premios[_dia - 1];
@@ -158,7 +192,6 @@ public class TelaRecompensaDiaria : TelaFigma
         perfil.Salvar();
         AvisoNaTela.Mostrar($"Day {_dia} reward: {Descrever(premio)}");
         if (_botaoTexto != null) _botaoTexto.text = "OK";
-        StartCoroutine(Coletar(_celulas[_dia - 1]));
     }
 
     private System.Collections.IEnumerator Coletar(RectTransform cel)

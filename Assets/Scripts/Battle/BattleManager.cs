@@ -44,6 +44,7 @@ public class BattleManager : MonoBehaviour
     private void Start()
     {
         navMeshArena = FindFirstObjectByType<NavMeshHowTo>();
+        Sons.Musica(BatalhaDigimon.MusicaBatalha); // tema de batalha também na batalha em AR
 
         if (battleButton != null)
         {
@@ -115,7 +116,7 @@ public class BattleManager : MonoBehaviour
         // Ficha + nível de cada um, ligados às barras de vida da HUD da arena.
         CrescimentoDigimon.IniciarBatalha();
         var dadosJogador = encontro.Parceiro != null ? new Digimon(encontro.Parceiro) : new Digimon(encontro.FichaParceiro, 5);
-        var dadosInimigo = new Digimon(encontro.FichaInimigo, Mathf.Max(1, encontro.NivelInimigo));
+        var dadosInimigo = Digimon.Selvagem(encontro.FichaInimigo, Mathf.Max(1, encontro.NivelInimigo));
         AcharHud("Enemy", out var hudInimigo, out var barraInimigo);
         AcharHud("Player", out var hudJogador, out var barraJogador);
         if (hudJogador != null) hudJogador.SetData(dadosJogador);

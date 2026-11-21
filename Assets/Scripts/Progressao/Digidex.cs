@@ -41,12 +41,15 @@ public static class Digidex
         {
             if (_todos != null && _todos.Count > 0) return _todos;
             _todos = CatalogoDigimon.Todos.Distinct()
-                .Where(f => f != null && f.Prefab != null)
+                .Where(f => CatalogoDigimon.Disponivel(f))
                 .OrderBy(f => OrdemEstagio(f.Stage)).ThenBy(f => f.Name.Trim(), System.StringComparer.OrdinalIgnoreCase)
                 .ToList();
             return _todos;
         }
     }
+
+    /// <summary>Monta a lista de novo (depois de mudar quem está disponível).</summary>
+    public static void Recarregar() => _todos = null;
 
     public static int Numero(DigimonBase ficha) => Todos.IndexOf(ficha) + 1;
 

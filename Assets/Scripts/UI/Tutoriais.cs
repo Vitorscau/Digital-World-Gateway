@@ -18,6 +18,7 @@ public static class Tutoriais
         (typeof(TelaStorage), "menu_storage"),
         (typeof(TelaScanLista), "menu_scan"),
         (typeof(TelaPerfil), "menu_perfil"),
+        (typeof(TelaParceiro), "menu_parceiro"),
         (typeof(TelaSettings), "menu_settings"),
         (typeof(TelaRecompensaDiaria), "recompensa_diaria"),
         (typeof(TelaDigidex), "menu_digidex"),

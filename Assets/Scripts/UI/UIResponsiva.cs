@@ -60,9 +60,9 @@ public static class UIResponsiva
     /// Área segura da tela (Screen.safeArea) no espaço local de <paramref name="pai"/>.
     /// <paramref name="deslocamento"/>: fração da altura da tela para baixo (para acompanhar uma tela deslizando).
     /// </summary>
-    public static Rect AreaSeguraLocal(RectTransform pai, Canvas canvas, bool telaToda = false, float deslocamento = 0f)
+    public static Rect AreaSeguraLocal(RectTransform pai, Canvas canvas, bool telaToda = false, float deslocamento = 0f, bool ignorarJanela = false)
     {
-        var area = telaToda ? new Rect(0, 0, Screen.width, Screen.height) : Screen.safeArea;
+        var area = telaToda ? new Rect(0, 0, Screen.width, Screen.height) : ignorarJanela ? Screen.safeArea : Win95Shell.Recortar(Screen.safeArea);
         area.y -= deslocamento * Screen.height;
         var cam = canvas == null || canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
         RectTransformUtility.ScreenPointToLocalPointInRectangle(pai, area.min, cam, out var min);
@@ -81,12 +81,16 @@ public class AreaDeDesenho : MonoBehaviour
 {
     public Vector2 Tamanho = new Vector2(FigmaUI.Largura, FigmaUI.Altura);
 
+    /// <summary>true: usa a área segura inteira, sem descontar a janela do tema Windows 95 (telas por cima dela).</summary>
+    public bool IgnorarJanela;
+
     /// <summary>Fração da altura da tela para baixo (0 = no lugar, 1 = fora da tela, embaixo).</summary>
     public float Deslocamento { get; set; }
 
     private Vector3 _escalaOriginal;
     private Vector2Int _tela;
     private Rect _seguro;
+    private int _versaoJanela = -1;
     private Vector2 _posicaoBase;
     private float _alturaPai;
     private bool _ajustada;
@@ -98,8 +102,8 @@ public class AreaDeDesenho : MonoBehaviour
     private void LateUpdate()
     {
         var tela = new Vector2Int(Screen.width, Screen.height);
-        if (tela != _tela || Screen.safeArea != _seguro)
-            if (Ajustar()) { _tela = tela; _seguro = Screen.safeArea; }
+        if (tela != _tela || Screen.safeArea != _seguro || _versaoJanela != Win95Shell.Versao)
+            if (Ajustar()) { _tela = tela; _seguro = Screen.safeArea; _versaoJanela = Win95Shell.Versao; }
         if (_ajustada) ((RectTransform)transform).anchoredPosition = _posicaoBase + new Vector2(0f, -Deslocamento * _alturaPai);
     }
 
@@ -110,7 +114,7 @@ public class AreaDeDesenho : MonoBehaviour
         var canvas = GetComponentInParent<Canvas>();
         if (pai == null || canvas == null) return false;
         Canvas.ForceUpdateCanvases(); // garante a escala do CanvasScaler deste quadro
-        var area = UIResponsiva.AreaSeguraLocal(pai, canvas);
+        var area = UIResponsiva.AreaSeguraLocal(pai, canvas, false, 0f, IgnorarJanela);
         if (area.width <= 1f || area.height <= 1f) return false;
 
         var k = Mathf.Min(area.width / Tamanho.x, area.height / Tamanho.y);

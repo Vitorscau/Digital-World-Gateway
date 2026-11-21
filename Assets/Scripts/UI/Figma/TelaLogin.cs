@@ -2,8 +2,7 @@ using TMPro;
 using UnityEngine;
 
 /// <summary>
-/// Tela de login (ao abrir o jogo pela primeira vez): entrar com a conta Google (save na nuvem) ou jogar
-/// sem conta (save só no aparelho; dá para entrar depois em Settings).
+/// Tela de login (ao abrir o jogo sem conta conectada): só entrar com a conta Google (save na nuvem).
 /// </summary>
 public class TelaLogin : TelaFigma
 {
@@ -13,14 +12,11 @@ public class TelaLogin : TelaFigma
     {
         MontarMolduraComTitulo("Account");
         FigmaUI.TextoEm(Raiz, 87f, 330f, 855f, 220f,
-            "Sign in with your Google account to save your progress in the cloud and continue on any phone.",
+            "Sign in with your Google account to play. Your progress is saved in the cloud and continues on any phone.",
             40f, FigmaUI.Peso.Normal);
         _rotuloGoogle = FigmaUI.BotaoLargo(Raiz, 87f, 700f, "Sign in with Google", Entrar).GetComponentInChildren<TMP_Text>();
-        FigmaUI.BotaoLargo(Raiz, 87f, 880f, "Play without account", JogarSemConta);
-        _aviso = FigmaUI.TextoEm(Raiz, 87f, 1060f, 855f, 200f, "", 32f, FigmaUI.Peso.Normal);
+        _aviso = FigmaUI.TextoEm(Raiz, 87f, 880f, 855f, 200f, "", 32f, FigmaUI.Peso.Normal);
         _aviso.color = new Color(1f, 0.85f, 0.4f);
-        FigmaUI.TextoEm(Raiz, 87f, 1300f, 855f, 120f, "You can sign in later in Settings.", 32f, FigmaUI.Peso.Normal)
-            .color = new Color(1, 1, 1, 0.75f);
         ContaJogador.Mudou += Atualizar;
         Atualizar();
     }
@@ -35,10 +31,4 @@ public class TelaLogin : TelaFigma
     }
 
     private void Entrar() => ContaJogador.Instancia.EntrarComGoogle(entrou => { if (entrou && this != null) Fechar(); });
-
-    private void JogarSemConta()
-    {
-        ContaJogador.JogarSemConta = true;
-        Fechar();
-    }
 }

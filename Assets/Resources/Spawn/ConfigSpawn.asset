@@ -21,32 +21,32 @@ MonoBehaviour:
   estagios:
   - estagio: 0
     peso: 0.025
-    nivel: {x: 1, y: 2}
+    nivel: {x: 1, y: 1}
     tamerMinimo: 0
   - estagio: 1
     peso: 0.03
     nivel: {x: 1, y: 5}
-    tamerMinimo: 0
+    tamerMinimo: 6
   - estagio: 2
     peso: 0.02
     nivel: {x: 3, y: 12}
-    tamerMinimo: 6
+    tamerMinimo: 10
   - estagio: 3
     peso: 0.008
     nivel: {x: 10, y: 22}
-    tamerMinimo: 10
+    tamerMinimo: 20
   - estagio: 6
     peso: 0.008
     nivel: {x: 10, y: 22}
-    tamerMinimo: 10
+    tamerMinimo: 20
   - estagio: 4
     peso: 0.003
     nivel: {x: 20, y: 35}
-    tamerMinimo: 15
+    tamerMinimo: 30
   - estagio: 5
     peso: 0.001
     nivel: {x: 35, y: 50}
-    tamerMinimo: 20
+    tamerMinimo: 60
   especies:
   - nome: Tsumemon
     desligado: 0
@@ -137,5 +137,12 @@ MonoBehaviour:
     multiplicador: 1.5
     habitatProprio: 0
     habitats: 2
+    periodoProprio: 0
+    periodo: 0
+  - nome: Kuramon
+    desligado: 0
+    multiplicador: 2.5
+    habitatProprio: 0
+    habitats: 7
     periodoProprio: 0
     periodo: 0

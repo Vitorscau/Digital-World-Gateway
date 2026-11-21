@@ -59,6 +59,7 @@ public class HUDParceiro : MonoBehaviour
     private readonly List<(Image img, int indice)> _pecas = new List<(Image, int)>();
     private Vector2Int _telaLayout;
     private Rect _seguroLayout;
+    private int _versaoJanela = -1;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Registrar()
@@ -72,7 +73,9 @@ public class HUDParceiro : MonoBehaviour
     {
         if (cena.name != Cenas.Mapa || FindFirstObjectByType<HUDParceiro>() != null) return;
         if (IrParaDigitamaSePreciso()) return;
-        new GameObject("HUDParceiro").AddComponent<HUDParceiro>();
+        var hud = new GameObject("HUDParceiro");
+        hud.AddComponent<HUDParceiro>();
+        hud.AddComponent<AmigosNoMapa>(); // amigos por perto aparecem no mapa (e veem você)
     }
 
     private void Start()
@@ -89,6 +92,7 @@ public class HUDParceiro : MonoBehaviour
                 if (b == null) b = img.gameObject.AddComponent<Button>();
                 b.onClick.AddListener(() => abrir());
                 img.raycastTarget = true;
+                if (TemaUI.Win95) Win95UI.VirarBotao(img); // hexágono azul vira botão em relevo com o desenho preto
             }
             if (img.sprite.name == "Group 19") MontarBarra(img);
             if (img.sprite.name == "Group 17") MontarPainelMissao(img);
@@ -111,7 +115,7 @@ public class HUDParceiro : MonoBehaviour
         var area = FigmaUI.Tela(transform, "BotoesExtras", 60);
         _botoesExtras = area.GetComponentInParent<Canvas>().gameObject;
         const float e = 0.5f, w = 395f * e;
-        FigmaUI.BotaoBack(area, FigmaUI.Largura - 30f - w, 170f, () => { if (!TelaFigma.AlgumaAberta && !Dialogo.Aberto) TelaFigma.Abrir<TelaPvp>(); }, "PvP", e);
+        FigmaUI.BotaoBack(area, FigmaUI.Largura - 30f - w, 170f, () => { if (!TelaFigma.AlgumaAberta && !Dialogo.Aberto) TelaFigma.Abrir<TelaPvp>(); }, "Coliseum", e);
         FigmaUI.BotaoBack(area, FigmaUI.Largura - 30f - w, 250f, () => { if (!TelaFigma.AlgumaAberta && !Dialogo.Aberto) TelaFigma.Abrir<TelaOvos>(); }, "Eggs", e);
     }
 
@@ -120,7 +124,7 @@ public class HUDParceiro : MonoBehaviour
     private void LateUpdate()
     {
         var tela = new Vector2Int(Screen.width, Screen.height);
-        if (tela != _telaLayout || Screen.safeArea != _seguroLayout) AplicarLayoutFigma();
+        if (tela != _telaLayout || Screen.safeArea != _seguroLayout || _versaoJanela != Win95Shell.Versao) AplicarLayoutFigma();
     }
 
     /// <summary>
@@ -135,6 +139,7 @@ public class HUDParceiro : MonoBehaviour
         if (tela == null || tela.rect.width < 1f || Screen.height <= 0) return;
         _telaLayout = new Vector2Int(Screen.width, Screen.height);
         _seguroLayout = Screen.safeArea;
+        _versaoJanela = Win95Shell.Versao;
 
         hud.anchorMin = Vector2.zero;
         hud.anchorMax = Vector2.one;
@@ -142,7 +147,9 @@ public class HUDParceiro : MonoBehaviour
         hud.localScale = Vector3.one;
 
         var s = tela.rect.width / FigmaLargura; // unidades do canvas por px do Figma
-        var notch = (Screen.height - Screen.safeArea.yMax) / Screen.height * tela.rect.height;
+        // Tema Windows 95: a HUD fica dentro da janela (abaixo do título e do menu, acima da barra de tarefas).
+        var notch = (Screen.height - Screen.safeArea.yMax + Win95Shell.TopoPx) / Screen.height * tela.rect.height;
+        var pe = Win95Shell.BaixoPx / Screen.height * tela.rect.height;
         foreach (var (img, indice) in _pecas)
         {
             if (img == null) continue;
@@ -156,7 +163,7 @@ public class HUDParceiro : MonoBehaviour
             var k = s * largura / exibida;
             rt.localScale = new Vector3(k, k, 1f);
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, topo ? 1f : 0f);
-            var alvo = new Vector2((cx - FigmaLargura / 2f) * s, topo ? -cy * s - notch : (FigmaAltura - cy) * s);
+            var alvo = new Vector2((cx - FigmaLargura / 2f) * s, topo ? -cy * s - notch : (FigmaAltura - cy) * s + pe);
             rt.anchoredPosition = alvo - r.center * k; // o centro da imagem cai no centro do Figma
         }
     }
@@ -206,15 +213,38 @@ public class HUDParceiro : MonoBehaviour
 
     private void Update()
     {
-        MostrarHud(!Dialogo.Aberto);
+        MostrarHud(!Dialogo.Aberto && !TemaUI.Win95); // tema Windows 95: o mapa fica só com a janela (os menus estão no Start)
         // PvP e Eggs: só com a HUD na tela (somem no aviso "Stay Aware", nos diálogos e com uma tela aberta).
         if (_botoesExtras != null)
         {
-            var ver = _barra != null && _barra.gameObject.activeInHierarchy && !Dialogo.Aberto && !TelaFigma.AlgumaAberta;
+            var ver = !TemaUI.Win95 && _barra != null && _barra.gameObject.activeInHierarchy && !Dialogo.Aberto && !TelaFigma.AlgumaAberta;
             if (_botoesExtras.activeSelf != ver) _botoesExtras.SetActive(ver);
         }
         if (Time.unscaledTime > _proximoAviso) { _proximoAviso = Time.unscaledTime + 30f; AtualizarAviso(); }
         VerificarOnline();
+        // Desafio de duelo de um amigo: é ao vivo, então aparece mesmo com outra tela aberta (só não por cima de diálogo).
+        if (_duelos.Count > 0 && !Dialogo.Aberto && !(TelaFigma.Aberta is TelaDuelo) && Tutoriais.JaViu("mapa"))
+        {
+            var c = _duelos[0];
+            _duelos.RemoveAt(0);
+            if (Rede.Agora - c.Em < Duelos.TempoConvite - 3) { TelaDuelo.Receber(c); return; }
+        }
+        // A contagem do grupo da raid acabou: a luta começa mesmo com a Bag ou a loja abertas (a tela da raid
+        // do grupo cuida disso sozinha quando está aberta).
+        Raids.VigiarGrupo(); // relê a sala: o host pode começar antes do tempo
+        if (Raids.GrupoNaHora && !Dialogo.Aberto && !(TelaFigma.Aberta is TelaRaid tr && tr.Raid?.Id == Raids.MeuGrupo.Raid.Id))
+        {
+            if (TelaFigma.Aberta != null) TelaFigma.Aberta.Fechar();
+            Raids.VoltarAoFechar = false;
+            if (Raids.VerificarGrupo()) return;
+        }
+        // Foi da raid para a Bag/loja e fechou: volta para a raid (no tema Windows 95 a volta é pela aba "Raid").
+        if (Raids.VoltarAoFechar && !TelaFigma.AlgumaAberta && !Dialogo.Aberto)
+        {
+            Raids.VoltarAoFechar = false;
+            var r = Raids.DaAba;
+            if (!TemaUI.Win95 && r != null) { TelaRaid.Abrir(r, Raids.PontoVisitado); return; }
+        }
         // Espera a tela de aviso inicial ("Stay Aware") sair antes de anunciar o Level Up.
         if (_barra == null || !_barra.gameObject.activeInHierarchy || TelaFigma.AlgumaAberta || Dialogo.Aberto) return;
         if (TelaRecompensa.MostrarProxima()) return; // recompensas de missão concluída
@@ -238,15 +268,35 @@ public class HUDParceiro : MonoBehaviour
             TelaFigma.Abrir<TelaPvp>();
             return;
         }
+        if (Duelos.AbrirAmigosAoVoltar)
+        {
+            Duelos.AbrirAmigosAoVoltar = false;
+            TelaFigma.Abrir<TelaAmigos>();
+            return;
+        }
         if (Time.unscaledTime < _proximoDialogo) return;
         _proximoDialogo = Time.unscaledTime + 1.5f;
         var pronto = Ovos.ProximoPronto(PerfilJogador.Atual);
-        if (pronto != null && Tutoriais.JaViu("mapa")) { TelaChocarOvo.Mostrar(pronto); return; } // ovo chocando!
+        // Ovo chocando! (Storage cheio: avisa só de vez em quando, o ovo espera.)
+        if (pronto != null && Tutoriais.JaViu("mapa") && (!PerfilJogador.Atual.StorageCheio || Time.unscaledTime > _proximoAvisoStorage))
+        {
+            if (PerfilJogador.Atual.StorageCheio) _proximoAvisoStorage = Time.unscaledTime + 300f;
+            TelaChocarOvo.Mostrar(pronto);
+            if (!PerfilJogador.Atual.StorageCheio) return;
+        }
         if (_convites.Count > 0 && Tutoriais.JaViu("mapa"))
         {
             var (r, de) = _convites[0];
             _convites.RemoveAt(0);
             if (r.Ativa) { TelaConviteRaid.Mostrar(r, de); return; }
+        }
+        if (_pedidosAmizade.Count > 0 && Tutoriais.JaViu("mapa"))
+        {
+            var p = _pedidosAmizade[0];
+            _pedidosAmizade.RemoveAt(0);
+            Amigos.MarcarAvisado(p.Uid);
+            MostrarPedidoAmizade(p);
+            return;
         }
         if (DialogoDoMapa()) return;                        // tutorial e pedidos do Jijimon
         if (TelaRecompensaDiaria.MostrarSePreciso()) return; // recompensa diária (uma vez por dia)
@@ -266,19 +316,66 @@ public class HUDParceiro : MonoBehaviour
 
     private float _proximoDialogo;
 
+    /// <summary>Chegou um pedido de amizade: janela com Accept / Later (no tema antigo, só um aviso).</summary>
+    private static void MostrarPedidoAmizade(Amigos.Ficha p)
+    {
+        var nome = string.IsNullOrEmpty(p.Nome) ? "A Tamer" : p.Nome;
+        if (!TemaUI.Win95)
+        {
+            AvisoNaTela.Mostrar($"Friend request from {nome}! Open Friends to answer.");
+            return;
+        }
+        Win95Shell.Pergunta("Friend request", $"{nome} (Tamer level {p.Nivel}) wants to be your friend!", "amigo_add", null,
+            ("Accept", () => Rede.Rodar(Amigos.Aceitar(p, msg =>
+            {
+                Amigos.PedidosPendentes = Mathf.Max(0, Amigos.PedidosPendentes - 1);
+                AvisoNaTela.Mostrar(msg);
+            }))),
+            ("Later", null));
+    }
+
     // ------------------------------------------------------------ Online (amigos e convites de raid)
 
     private readonly List<(InfoRaid raid, string de)> _convites = new List<(InfoRaid, string)>();
     private readonly HashSet<string> _convitesVistos = new HashSet<string>();
-    private float _proximosConvites = 5f, _proximaPublicacao = 3f;
+    private float _proximosConvites = 5f, _proximaPublicacao = 3f, _proximosPedidos = 8f, _proximosDuelos = 4f;
+    private readonly List<Duelos.Convite> _duelos = new List<Duelos.Convite>();
+    private readonly HashSet<string> _duelosVistos = new HashSet<string>();
+    private bool _buscandoDuelos;
+    private float _proximoAvisoStorage; // ovo pronto com o Storage cheio: avisa a cada 5 min
+    private readonly List<Amigos.Ficha> _pedidosAmizade = new List<Amigos.Ficha>();
 
     private void VerificarOnline()
     {
         if (!Rede.Online) return;
+        AvisosOnline.Atualizar(); // avisos com o jogo fechado (só muda algo quando o login ou a opção mudam)
+        if (Time.unscaledTime > _proximosPedidos)
+        {
+            // Pedidos de amizade novos: uma janela para cada um (e o número no ícone Friends).
+            _proximosPedidos = Time.unscaledTime + 45f;
+            Rede.Rodar(Amigos.Pedidos(lista =>
+            {
+                Amigos.PedidosPendentes = lista.Count;
+                foreach (var p in lista)
+                    if (!Amigos.JaAvisado(p.Uid) && !_pedidosAmizade.Exists(x => x.Uid == p.Uid)) _pedidosAmizade.Add(p);
+            }));
+        }
         if (Time.unscaledTime > _proximaPublicacao)
         {
             _proximaPublicacao = Time.unscaledTime + 180f; // "visto por último" para os amigos
             Rede.Rodar(Amigos.Publicar());
+        }
+        if (Time.unscaledTime > _proximosDuelos && !_buscandoDuelos)
+        {
+            // Desafios de duelo: olha com frequência (o amigo está esperando ao vivo).
+            _proximosDuelos = Time.unscaledTime + 4f;
+            _buscandoDuelos = true;
+            Rede.Rodar(Duelos.Recebidos(lista =>
+            {
+                _buscandoDuelos = false;
+                foreach (var c in lista)
+                    if (_duelosVistos.Add(c.Id)) _duelos.Add(c);
+            }));
         }
         if (Time.unscaledTime > _proximosConvites)
         {
@@ -286,7 +383,11 @@ public class HUDParceiro : MonoBehaviour
             Rede.Rodar(Raids.Convites(lista =>
             {
                 foreach (var c in lista)
-                    if (_convitesVistos.Add(c.raid.Id)) _convites.Add(c);
+                    if (_convitesVistos.Add(c.raid.Id))
+                    {
+                        _convites.Add(c);
+                        AvisosOnline.MarcarVisto("raid_" + c.raid.Id); // já vai aparecer no jogo: sem notificação depois
+                    }
             }));
         }
     }
@@ -305,10 +406,40 @@ public class HUDParceiro : MonoBehaviour
         ("npc_lure", "pedido_andar"),
     };
 
+    /// <summary>
+    /// Diálogos da história (Resources/Dialogos/hist_&lt;id&gt;_inicio e _fim): o "fim" de cada passo já concluído e,
+    /// depois, o "inicio" do passo atual. Cada um aparece uma vez só.
+    /// </summary>
+    private static bool DialogoDaHistoria(PerfilJogador p)
+    {
+        var feitos = Mathf.Max(0, p.historiaPasso);
+        var i = 0;
+        foreach (var cap in Missoes.Historia)
+            foreach (var passo in cap.Passos)
+            {
+                if (i < feitos)
+                {
+                    var fim = $"hist_{passo.Id}_fim";
+                    if (!Tutoriais.JaViu(fim) && Tutoriais.Mostrar(fim)) return true;
+                }
+                else if (i == feitos)
+                {
+                    var inicio = $"hist_{passo.Id}_inicio";
+                    return !Tutoriais.JaViu(inicio) && Tutoriais.Mostrar(inicio);
+                }
+                i++;
+            }
+        return false;
+    }
+
     private static bool DialogoDoMapa()
     {
         if (Tutoriais.MostrarAgendado()) return true; // ex.: explicação depois da primeira digivolução
+        // Primeiro selvagem com o anel vermelho por perto: o Jijimon explica que ele é bem mais forte.
+        if (CorDificuldade.ApareceuVermelho && Tutoriais.JaViu("mapa") && !Tutoriais.JaViu("anel_vermelho"))
+            return Tutoriais.Mostrar("anel_vermelho");
         var p = PerfilJogador.Atual;
+        if (DialogoDaHistoria(p)) return true;
         foreach (var (anterior, dialogo) in DialogosMapa)
         {
             if (Tutoriais.JaViu(dialogo)) continue;
@@ -435,6 +566,7 @@ public class HUDParceiro : MonoBehaviour
         FigmaUI.Imagem(icone, FigmaUI.S("hud_icone_missao_fundo"));
         _missaoIcone = FigmaUI.Imagem(FigmaUI.Local(icone, "Glifo", 24f * k, 28f * k, 50f * k, 50f * k), null);
         _missaoIcone.preserveAspect = true;
+        if (TemaUI.Win95) _missaoIcone.color = Win95UI.Texto; // ícone branco vira preto no campo branco
         _missaoProgresso = FigmaUI.Texto(Peca("Progresso", 20f, 185f, 158f, 50f), "", 36f * k, FigmaUI.Peso.Normal, TextAlignmentOptions.Center);
         FigmaUI.Esticar(_missaoProgresso.rectTransform);
         _missaoProgresso.enableAutoSizing = true;

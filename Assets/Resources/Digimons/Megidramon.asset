@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1e18f3ccabe201a4a98914ec2a406acf, type: 3}
+  m_Name: Megidramon
+  m_EditorClassIdentifier: Assembly-CSharp::DigimonBase
+  name_: Megidramon
+  description_: Megidramon, Mega Digimon of the Virus type.
+  prefab_: {fileID: 4997980481151290123, guid: 38d0d94dbc082c8408e9b2153d79ecec, type: 3}
+  animator_: {fileID: 8027393467498361585, guid: 38d0d94dbc082c8408e9b2153d79ecec,
+    type: 3}
+  stage_: 5
+  atribute_: 0
+  personalities_: 2
+  type_: 0
+  move_:
+    KnownMoves: []
+    SelectedMoves: []
+    PassiveSkill: []
+  drops_:
+    Drops: []
+  ATK: 129
+  DEF: 102
+  HP: 1073
+  INT: 80
+  SP: 97
+  SPD: 83
+  CAM: 0
+  MU: 0
+  ABI: 0
+  learnableMoves_:
+  - movebase: {fileID: 11400000, guid: b713d7643663b594994afe974e33a1f2, type: 2}
+    level: 1
+  - movebase: {fileID: 11400000, guid: 2cdc681c0161631429815db68cdc6b41, type: 2}
+    level: 6

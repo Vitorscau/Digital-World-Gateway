@@ -37,6 +37,9 @@ public class DigimonSalvo
     public bool ferido;
     public long feridoDesde;     // quando ficou ferido (Unix)
     public int errosPorFerida;   // erros de cuidado já contados por este ferimento
+    // Técnicas (veja TecnicasDigimon): todas as que já aprendeu, inclusive das formas antigas, e as que leva para a luta (até 4).
+    public List<string> tecnicas = new List<string>();
+    public List<string> equipadas = new List<string>();
 
     public DigimonBase Ficha => CatalogoDigimon.Buscar(especie);
 }
@@ -89,7 +92,7 @@ public class PerfilJogador
     public string nome = "Tamer";
     public int nivel = 1;
     public int xp;
-    public int bits;                 // moeda
+    public int bits = 200;           // moeda (perfil novo começa com 200 para os primeiros treinos)
     public string parceiroId;        // Digimon que anda com o jogador
     public List<DigimonSalvo> colecao = new List<DigimonSalvo>();
     public int vitorias;
@@ -100,8 +103,11 @@ public class PerfilJogador
     public List<ProgressoMissao> missoes = new List<ProgressoMissao>();
     public int historiaPasso;        // passo atual da história (contando todos os capítulos)
     public ProgressoMissao historia; // progresso do passo atual da história
+    public int historiaVersao;       // 2 = história do Diaboromon (prólogo da infestação de Kuramon)
     public List<ProgressoMissao> missoesEspeciais = new List<ProgressoMissao>(); // id = "evento/missão"
     public List<ItemSalvo> itens = new List<ItemSalvo>();
+    public string passeGratisDia = ""; // dia (yyyy-MM-dd) em que o passe de raid grátis já foi usado
+    public string raidPaga = "";       // raid em que já entrou com o passe (as novas tentativas nela não gastam outro)
     public List<ScanSalvo> scans = new List<ScanSalvo>();
     public int nivelMostrado = 1;    // último nível já anunciado na tela "Level Up"
     public bool bandagemAtiva;       // (antigo) a próxima batalha começa com vida extra; virou itensProximaBatalha
@@ -121,12 +127,14 @@ public class PerfilJogador
     public string diaRecompensa;     // último dia (yyyy-MM-dd) em que coletou a recompensa diária
     public int diasSeguidos;         // dias seguidos coletando (1..7, volta ao 1 depois do 7º ou se pular um dia)
     public long digilureAte;         // Digilure ativo até (Unix, segundos)
-    public bool cuidadoAR;           // área de cuidado em AR (false = cenário 3D comum; muda em Settings)
+    public bool cuidadoAR = true;    // área de cuidado em AR (false = cenário 3D comum; muda em Settings ou na própria cena)
+    public bool cuidadoARPadrao;     // já passou a começar em AR (saves antigos ligam o AR uma vez)
     public List<string> digidexVistos = new List<string>();   // espécies já encontradas (Digidex)
     public List<string> digidexObtidos = new List<string>();  // espécies que o Tamer já teve (chocou, converteu ou digivolveu)
     public List<ItemSalvo> conquistas = new List<ItemSalvo>(); // conquistas: id e o nível já alcançado (1 a 4)
     public int capturas, alimentacoes, treinos, digivolucoes, digilures, maiorSequencia, batalhas, raidsVencidas; // contadores das conquistas
-    public List<ItemSalvo> raidsDano = new List<ItemSalvo>(); // dano em raids sem nuvem (id da raid → dano)
+    public int fusoesDna, armadurasFeitas; // digivoluções de DNA (fusões) e de armadura feitas (conquistas)
+    public List<ItemSalvo> raidsDano = new List<ItemSalvo>(); // (antigo: vida compartilhada das raids; não é mais usado)
     public List<string> raidsResgatadas = new List<string>(); // raids cuja recompensa já foi resgatada
     public List<OvoSalvo> ovos = new List<OvoSalvo>();                 // ovos guardados e nas incubadoras
     public List<IncubadoraSalva> incubadoras = new List<IncubadoraSalva>();
@@ -135,6 +143,7 @@ public class PerfilJogador
     public List<ItemSalvo> pvpMelhor = new List<ItemSalvo>(); // melhor pontuação da temporada por liga
     public string pvpTemporada;      // temporada (yyyy-MM) dos pontos acima
     public int pvpPartidas, pvpVitorias;
+    public int duelosVencidos, duelosPerdidos; // duelos ao vivo com amigos (amistosos)
 
     // ------------------------------------------------------------ Acesso global
 
@@ -208,7 +217,16 @@ public class PerfilJogador
     private void Corrigir()
     {
         if (inicioFeito) introducaoFeita = true; // saves de antes da introdução não veem ela
+        if (!cuidadoARPadrao) { cuidadoAR = true; cuidadoARPadrao = true; } // a área de cuidado começa em AR (dá para desligar)
         colecao ??= new List<DigimonSalvo>();
+        lixeira ??= new List<DigimonSalvo>();
+        // História nova (Diaboromon): todo mundo começa pelo prólogo da infestação de Kuramon.
+        if (historiaVersao < Missoes.VersaoHistoria)
+        {
+            historiaPasso = 0;
+            historia = null;
+            historiaVersao = Missoes.VersaoHistoria;
+        }
         missoes ??= new List<ProgressoMissao>();
         missoesEspeciais ??= new List<ProgressoMissao>();
         itens ??= new List<ItemSalvo>();
@@ -222,10 +240,12 @@ public class PerfilJogador
         conquistas ??= new List<ItemSalvo>();
         raidsDano ??= new List<ItemSalvo>();
         raidsResgatadas ??= new List<string>();
+        raidPaga ??= "";
         Ovos.Garantir(this);
         pvpRating ??= new List<ItemSalvo>();
         pvpMelhor ??= new List<ItemSalvo>();
         foreach (var d in colecao) Digidex.Registrar(this, d.especie, true);
+        foreach (var d in colecao) if (d?.tecnicas != null && d.tecnicas.Count > 0) TecnicasDigimon.Garantir(d); // técnicas renomeadas (Gargo Laser → Gargo Pellets)
         itensProximaBatalha ??= new List<string>();
         // (antigo) Bandage ativada para a próxima luta: agora ela cura na hora, então volta para a Bag.
         if (bandagemAtiva || itensProximaBatalha.Contains(Itens.Bandage)) AdicionarItem(Itens.Bandage);
@@ -249,11 +269,23 @@ public class PerfilJogador
 
     public int Quantidade(string itemId) => itens.Find(i => i.id == itemId)?.quantidade ?? 0;
 
-    public void AdicionarItem(string itemId, int quantidade = 1)
+    /// <summary>Põe o item na Bag. Retorna quantos entraram (Raid Pass tem estoque máximo: o que passar some).</summary>
+    public int AdicionarItem(string itemId, int quantidade = 1)
     {
+        // Expansão do Storage não vai para a Bag: aumenta o limite na hora (até o máximo).
+        if (itemId == ItemExpansaoStorage)
+        {
+            var cabe = Mathf.Clamp(quantidade, 0, MaxExpansoesStorage - expansoesStorage);
+            expansoesStorage += cabe;
+            return cabe;
+        }
         var i = itens.Find(x => x.id == itemId);
+        var atual = i != null ? i.quantidade : 0;
+        if (itemId == Raids.ItemPasse) quantidade = Mathf.Min(quantidade, Mathf.Max(0, Raids.MaxPassesBag - atual));
+        if (quantidade <= 0) return 0;
         if (i == null) itens.Add(i = new ItemSalvo { id = itemId });
         i.quantidade += quantidade;
+        return quantidade;
     }
 
     public bool GastarItem(string itemId)
@@ -282,7 +314,7 @@ public class PerfilJogador
     public DigimonSalvo ConcluirScan(string especie)
     {
         var s = scans.Find(x => CatalogoDigimon.Normalizar(x.especie) == CatalogoDigimon.Normalizar(especie));
-        if (s == null || s.porcentagem < 100) return null;
+        if (s == null || s.porcentagem < 100 || StorageCheio) return null;
         s.porcentagem -= 100; // baixar gasta 100%; o que passou disso continua guardado
         return AdicionarNaColecao(especie, 1);
     }
@@ -336,6 +368,60 @@ public class PerfilJogador
 
     public DigimonSalvo Parceiro => colecao.Find(d => d.id == parceiroId);
 
+    // ------------------------------------------------------------ Limite do Storage
+
+    /// <summary>Quantos Digimon cabem no Storage sem expansão.</summary>
+    public const int StorageBase = 30;
+    /// <summary>Quanto cada "Storage Upgrade" da Loja aumenta.</summary>
+    public const int StoragePorExpansao = 10;
+    public const int MaxExpansoesStorage = 20;
+    public const string ItemExpansaoStorage = "storage_upgrade";
+
+    public int expansoesStorage;     // Storage Upgrade comprados na Loja
+
+    public int LimiteStorage => StorageBase + expansoesStorage * StoragePorExpansao;
+    /// <summary>Storage cheio: não entra Digimon novo (scan, ovo) até soltar algum ou comprar mais espaço.</summary>
+    public bool StorageCheio => colecao.Count >= LimiteStorage;
+
+    /// <summary>Solta um Digimon do Storage (não o parceiro). Dá um pouco de BIT e ele vai para a Lixeira. false se não pode.</summary>
+    public bool Soltar(DigimonSalvo d)
+    {
+        if (d == null || d.id == parceiroId || !colecao.Remove(d)) return false;
+        bits += BitsAoSoltar;
+        lixeira.Insert(0, d);
+        if (lixeira.Count > MaxLixeira) lixeira.RemoveRange(MaxLixeira, lixeira.Count - MaxLixeira);
+        Salvar();
+        return true;
+    }
+
+    public const int BitsAoSoltar = 10;
+
+    // ------------------------------------------------------------ Lixeira (Recycle Bin)
+
+    /// <summary>Digimon soltos (o mais recente primeiro). Dá para restaurar devolvendo os BIT que ele rendeu.</summary>
+    public List<DigimonSalvo> lixeira = new List<DigimonSalvo>();
+    public const int MaxLixeira = 50;
+
+    /// <summary>Tira da Lixeira e volta para o Storage (devolve os BIT da soltura). null = deu certo; senão, o motivo.</summary>
+    public string Restaurar(DigimonSalvo d)
+    {
+        if (d == null || !lixeira.Contains(d)) return "It isn't in the Recycle Bin anymore.";
+        if (StorageCheio) return $"Storage is full ({colecao.Count}/{LimiteStorage}).";
+        if (bits < BitsAoSoltar) return $"You need {BitsAoSoltar} BIT to restore it.";
+        bits -= BitsAoSoltar;
+        lixeira.Remove(d);
+        colecao.Add(d);
+        Salvar();
+        return null;
+    }
+
+    /// <summary>Esvazia a Lixeira (some de vez).</summary>
+    public void EsvaziarLixeira()
+    {
+        lixeira.Clear();
+        Salvar();
+    }
+
     public DigimonSalvo AdicionarNaColecao(string especie, int nivelDigimon)
     {
         var d = new DigimonSalvo
@@ -355,6 +441,9 @@ public class PerfilJogador
     public void DefinirParceiro(DigimonSalvo d)
     {
         if (d == null || !colecao.Contains(d)) return;
+        // O tempo até agora conta para o parceiro que sai; o que entra estava parado no Storage (só o HP voltou).
+        CuidadoDigimon.Atualizar(Parceiro);
+        CuidadoDigimon.Atualizar(d);
         parceiroId = d.id;
         Salvar();
     }
@@ -362,7 +451,13 @@ public class PerfilJogador
     // ------------------------------------------------------------ Experiência
 
     /// <summary>XP necessária para passar do nível <paramref name="n"/> para o próximo (jogador).</summary>
-    public static int XpParaProximoNivel(int n) => 100 + (n - 1) * 75;
+    public static int XpParaProximoNivel(int n) => 350 + (n - 1) * 225; // 1→2 = 350, +225 a cada nível
+
+    /// <summary>Quanto do XP de Tamer de cada fonte o jogador ganha (1 = tudo; o ritmo de subir de nível fica no XpParaProximoNivel).</summary>
+    public const float EscalaXpTamer = 1f;
+
+    /// <summary>XP de Tamer de uma recompensa já com a <see cref="EscalaXpTamer"/> (use também no texto mostrado).</summary>
+    public static int XpTamer(int valorBase) => valorBase <= 0 ? 0 : Mathf.Max(1, Mathf.RoundToInt(valorBase * EscalaXpTamer));
 
     /// <summary>Dá XP ao jogador. Retorna quantos níveis subiu.</summary>
     public int GanharXp(int quantidade)

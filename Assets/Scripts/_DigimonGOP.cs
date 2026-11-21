@@ -146,7 +146,7 @@ public class _DigimonGOP : MonoBehaviour
         var vistas = new HashSet<DigimonBase>();
         foreach (var f in fichas)
         {
-            if (f == null || f.Prefab == null || !vistas.Add(f)) continue;
+            if (!CatalogoDigimon.Disponivel(f) || !vistas.Add(f)) continue;
             if (naTabela.Contains(CatalogoDigimon.Normalizar(f.name)) || naTabela.Contains(CatalogoDigimon.Normalizar(f.Name ?? ""))) continue;
             var e = new GameObjectProbability { gameObjectPlacement = anfitria, digimon = f, modeloExtra = f.Prefab, probability = 1f };
             cfg.Aplicar(e, f);
@@ -213,7 +213,7 @@ public class _DigimonGOP : MonoBehaviour
         var vezes = metrosPorRecompensa > 0 ? perfil.metrosParaXp / metrosPorRecompensa : 0;
         if (vezes <= 0) return;
         perfil.metrosParaXp -= vezes * metrosPorRecompensa;
-        var xpTamer = xpTamerPorRecompensa * vezes;
+        var xpTamer = PerfilJogador.XpTamer(xpTamerPorRecompensa * vezes);
         perfil.GanharXp(xpTamer);
         AvisoNaTela.Mostrar($"Walk: +{xpTamer} EXP Tamer");
         if (!TelaFigma.AlgumaAberta) TelaLevelUp.MostrarSePreciso();
@@ -239,6 +239,10 @@ public class _DigimonGOP : MonoBehaviour
         var ix1 = (long)Math.Floor((cx + raioMerc) / cel);
         var iy0 = (long)Math.Floor((cy - raioMerc) / cel);
         var iy1 = (long)Math.Floor((cy + raioMerc) / cel);
+
+        // Prólogo (infestação de Kuramon): só Kuramons, em volta do Tamer. O resto do mapa volta depois da missão.
+        var infestacao = Missoes.InfestacaoKuramon;
+        if (infestacao) { AtualizarInfestacao(agoraUtc, centro); ix1 = ix0 - 1; }
 
         for (var ix = ix0; ix <= ix1; ix++)
         for (var iy = iy0; iy <= iy1; iy++)
@@ -279,7 +283,7 @@ public class _DigimonGOP : MonoBehaviour
             Instanciar(id, local, habitat, entrada, Hash(ix, iy, s, 5, cicloAtual), Hash(ix, iy, s, 6, cicloAtual), fim);
         }
 
-        AtualizarDigilure(agoraUtc, centro, ehDia);
+        if (!infestacao) AtualizarDigilure(agoraUtc, centro, ehDia);
 
         // 4) Some com o que saiu do raio, acabou o tempo ou já foi encontrado.
         _remover.Clear();
@@ -287,6 +291,59 @@ public class _DigimonGOP : MonoBehaviour
             if (!kv.Value.Visto || kv.Value.Fim <= agoraUtc || kv.Value.Wild == null || _vistos.ContainsKey(kv.Key))
                 _remover.Add(kv.Key);
         foreach (var id in _remover) Remover(id);
+    }
+
+    // ------------------------------------------------------------------ Infestação de Kuramon (prólogo)
+
+    // Sempre há KuramonsPerto Kuramons a 15-45 m do Tamer. Deletado um, outro surge no lugar (nova "geração").
+    private const int KuramonsPerto = 4;
+    private readonly int[] _geracaoKura = new int[KuramonsPerto];
+    private readonly Dictionary<string, LatLng> _locaisKura = new Dictionary<string, LatLng>();
+
+    private GameObjectProbability EntradaDaEspecie(string especie)
+    {
+        if (_tabela.Count == 0) MontarTabela();
+        var alvo = CatalogoDigimon.Normalizar(especie);
+        foreach (var e in _tabela)
+        {
+            if (e?.gameObjectPlacement == null) continue;
+            var nome = e.digimon != null ? e.digimon.name : e.gameObjectPlacement.Name;
+            if (CatalogoDigimon.Normalizar(nome) == alvo) return e;
+        }
+        return null;
+    }
+
+    private void AtualizarInfestacao(DateTime agoraUtc, LatLng centro)
+    {
+        var entrada = EntradaDaEspecie(Missoes.EspecieInfestacao);
+        if (entrada == null) return;
+        var cosLat = Math.Max(0.05, Math.Cos(centro.Latitude * Math.PI / 180.0));
+        for (var k = 0; k < KuramonsPerto; k++)
+        {
+            var id = $"kura_{k}_{_geracaoKura[k]}";
+            while (_vistos.ContainsKey(id)) id = $"kura_{k}_{++_geracaoKura[k]}"; // esse já foi encontrado: vem outro
+            if (_ativos.TryGetValue(id, out var existente))
+            {
+                // Ficou para trás (o Tamer andou): some agora e reaparece perto na próxima atualização.
+                if (existente.Wild != null && LightshipMapView.DistanceMeters(centro, existente.Wild.Local) <= raioVisivelMetros * 0.8f) existente.Visto = true;
+                else _locaisKura.Remove(id);
+                continue;
+            }
+
+            // Em volta de onde o Tamer está agora (um em cada quadrante).
+            if (!_locaisKura.TryGetValue(id, out var local))
+            {
+                var ang = (k * 90.0 + UnityEngine.Random.Range(10f, 80f)) * Math.PI / 180.0;
+                var dist = UnityEngine.Random.Range(15f, 45f);
+                local = new LatLng(centro.Latitude + Math.Sin(ang) * dist / 111320.0,
+                                   centro.Longitude + Math.Cos(ang) * dist / (111320.0 * cosLat));
+                _locaisKura[id] = local;
+            }
+            // O Tamer se afastou: ele reaparece perto na próxima atualização.
+            if (LightshipMapView.DistanceMeters(centro, local) > raioVisivelMetros * 0.8f) { _locaisKura.Remove(id); continue; }
+            var h = (ulong)UnityEngine.Random.Range(0, int.MaxValue);
+            Instanciar(id, local, HabitatDigimon.Urbano, entrada, h, h * 31UL + 7UL, agoraUtc.AddHours(1));
+        }
     }
 
     // ------------------------------------------------------------------ Digilure

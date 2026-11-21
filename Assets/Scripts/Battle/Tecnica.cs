@@ -38,6 +38,9 @@ public enum EstiloTecnica
     Espiral        // bola de fogo que voa girando em hélice, deixando um rastro em forma de mola (Spiral Twister)
 }
 
+/// <summary>Status que um buff/debuff muda na luta.</summary>
+public enum StatusBuff { Nenhum, Ataque, Defesa, Velocidade }
+
 public enum TipoTecnica
 {
     /// <summary>Golpe corpo a corpo: Offense contra Defense.</summary>
@@ -76,6 +79,62 @@ public class Tecnica
     public string Animacao;
     /// <summary>Veio do tecnicas.txt (dá para mudar a animação dela na Vitrine de técnicas).</summary>
     public bool DaTabela;
+
+    // Efeitos extras (ajustes "status=veneno;chance=0.3", "cura=0.35", "purifica=1").
+    /// <summary>Efeito de status que o golpe pode causar no alvo.</summary>
+    public EfeitoStatus Efeito;
+    /// <summary>Chance (0 a 1) de causar o <see cref="Efeito"/> quando acerta.</summary>
+    public float ChanceEfeito;
+    /// <summary>Suporte: cura essa fração da vida máxima (0,3 = 30%).</summary>
+    public float Cura;
+    /// <summary>Suporte: tira todos os efeitos de status do próprio Digimon.</summary>
+    public bool Purifica;
+    /// <summary>Técnica geral (tecnicas_gerais.txt): qualquer Digimon pode aprender.</summary>
+    public bool Geral;
+    /// <summary>Estágio mínimo para aprender (técnicas gerais).</summary>
+    public DigimonStage EstagioMin;
+
+    /// <summary>Suporte de buff/debuff (Attack Charge, Guard Field, Speed Bind, Safety Guard): nem cura nem purifica.</summary>
+    public bool Fortalece => Tipo == TipoTecnica.Suporte && Cura <= 0f && !Purifica;
+
+    // Buffs e debuffs (ajustes "buff=defesa;mod=0.3;tempo=10;alvo=inimigo", "imune=1").
+    /// <summary>Status que o suporte muda (Nenhum num suporte sem cura = Attack Charge: ataque +30%).</summary>
+    public StatusBuff Buff;
+    /// <summary>Quanto muda (0,3 = +30% em si mesmo; no inimigo, -30%).</summary>
+    public float BuffMod = 0.3f;
+    /// <summary>O efeito vai no inimigo (debuff).</summary>
+    public bool BuffNoInimigo;
+    /// <summary>Segundos que o buff/debuff/imunidade dura.</summary>
+    public float TempoEfeito = 10f;
+    /// <summary>Safety Guard: não pega efeitos de status enquanto durar.</summary>
+    public bool ImuneStatus;
+
+    /// <summary>O buff que vale de fato: suporte sem cura e sem nada configurado = ataque (Attack Charge antigo).</summary>
+    public StatusBuff BuffEfetivo => !Fortalece ? StatusBuff.Nenhum : Buff != StatusBuff.Nenhum || ImuneStatus ? Buff : StatusBuff.Ataque;
+
+    /// <summary>Texto curto do efeito de suporte (ex.: "Offense ↑", "Speed ↓ (foe)", "Status guard").</summary>
+    public string TextoBuff
+    {
+        get
+        {
+            if (!Fortalece) return null;
+            var partes = new List<string>();
+            var b = BuffEfetivo;
+            if (b != StatusBuff.Nenhum)
+                partes.Add(NomeBuff(b) + (BuffNoInimigo ? " ↓ (foe)" : " ↑"));
+            if (ImuneStatus) partes.Add("Status guard");
+            return string.Join(", ", partes);
+        }
+    }
+
+    /// <summary>Elemento que qualquer Digimon aprende (Null e Steel; os outros só quem é do elemento).</summary>
+    public bool ElementoLivre => Atributo == DigimonAttribute.Null || Atributo == DigimonAttribute.Steel;
+
+    /// <summary>Este Digimon pode aprender esta técnica geral pelo elemento?</summary>
+    public bool ElementoServe(DigimonBase f) => f != null && (ElementoLivre || Atributo == f.Atribute);
+
+    public static string NomeBuff(StatusBuff b) =>
+        b == StatusBuff.Ataque ? "Offense" : b == StatusBuff.Defesa ? "Defense" : b == StatusBuff.Velocidade ? "Speed" : "";
 
     // Ajustes finos (Vitrine de técnicas). Coluna "Ajustes" do tecnicas.txt / 4ª coluna do animacoes.txt,
     // no formato "area=1.5;vel=1.2;qtd=3;carga=0.8".
@@ -123,6 +182,24 @@ public class Tecnica
     public float Diametro = 1f;
     /// <summary>Espiral: diâmetro da mola na saída e na chegada (multiplicam o Diametro; 1 = normal).</summary>
     public float DiametroInicio = 1f, DiametroFim = 1f;
+    /// <summary>Tornado em volta do Digimon: altura do funil (1 = um pouco mais alto que ele).</summary>
+    public float AlturaFx = 1f;
+    /// <summary>Tornado em volta do Digimon: velocidade do giro do funil e do Digimon (1 = normal).</summary>
+    public float GiroFx = 1f;
+    /// <summary>Chute voador (forma=voadora): quadro da animação em que ele congela do pulo até acertar (0 = não congela).</summary>
+    public int QuadroPausa;
+    /// <summary>De onde os disparos saem ("caudas" = na ponta de cada cauda do modelo). null = o padrão do estilo.</summary>
+    public string Origem;
+    /// <summary>Formato do projétil ("dragao" = cabeça de dragão de boca aberta, nas Penas). null = o padrão do estilo.</summary>
+    public string Forma;
+    /// <summary>Som do efeito (caminho em Resources, ex.: "Sons/Comum/strong_hit"; "-" = nenhum; vazio = o da espécie). Sons.Tecnica.</summary>
+    public string Som;
+    /// <summary>Grito ao usar (caminho em Resources; "-" = nenhum; vazio = o da espécie).</summary>
+    public string Voz;
+    /// <summary>Som quando o efeito/partícula acerta o alvo (caminho em Resources; "-" = nenhum; vazio = o golpe genérico pela força).</summary>
+    public string SomImpacto;
+    /// <summary>Som em loop enquanto o efeito dura (sopro, raio, tornado...): no sopro, só enquanto sai a partícula. Caminho em Resources.</summary>
+    public string SomLoop;
 
     private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
 
@@ -161,6 +238,16 @@ public class Tecnica
                 case "opacidade": Opacidade = Mathf.Clamp(LerNumero(v, 1f), 0.05f, 5f); break;
                 case "diametro": Diametro = Mathf.Clamp(LerNumero(v, 1f), 0.05f, 5f); break;
                 case "diamini": DiametroInicio = Mathf.Clamp(LerNumero(v, 1f), 0f, 5f); break;
+                case "alturafx": AlturaFx = Mathf.Clamp(LerNumero(v, 1f), 0.1f, 5f); break;
+                case "girofx": GiroFx = Mathf.Clamp(LerNumero(v, 1f), 0f, 5f); break;
+                case "pausa": QuadroPausa = Mathf.Max(0, Mathf.RoundToInt(LerNumero(v, 0f))); break;
+                case "origem": Origem = string.IsNullOrEmpty(v) ? null : v.ToLowerInvariant(); break;
+                case "forma": Forma = string.IsNullOrEmpty(v) ? null : v.ToLowerInvariant(); break;
+                case "distancia": FisicoDistancia = v == "1" || v.Equals("true", System.StringComparison.OrdinalIgnoreCase); break;
+                case "som": Som = string.IsNullOrEmpty(v) ? null : v; break;
+                case "voz": Voz = string.IsNullOrEmpty(v) ? null : v; break;
+                case "somimpacto": SomImpacto = string.IsNullOrEmpty(v) ? null : v; break;
+                case "somloop": SomLoop = string.IsNullOrEmpty(v) ? null : v; break;
                 case "diamfim": DiametroFim = Mathf.Clamp(LerNumero(v, 1f), 0f, 5f); break;
                 case "escala": Escala = LerNumero(v, 1f); break;
                 case "poder": Poder = Mathf.RoundToInt(LerNumero(v, Poder)); break;
@@ -171,6 +258,22 @@ public class Tecnica
                 case "cor3": if (ColorUtility.TryParseHtmlString(v, out var c3)) Cor3 = c3; break;
                 case "tipo": Tipo = LerTipo(v); break;
                 case "elemento": if (System.Enum.TryParse(v, true, out DigimonAttribute a)) Atributo = a; break;
+                case "status": Efeito = InfoStatus.Ler(v); if (ChanceEfeito <= 0f) ChanceEfeito = 0.3f; break;
+                case "chance": ChanceEfeito = Mathf.Clamp01(LerNumero(v, 0.3f)); break;
+                case "cura": Cura = Mathf.Clamp01(LerNumero(v, 0f)); break;
+                case "purifica": Purifica = v == "1" || v.Equals("true", System.StringComparison.OrdinalIgnoreCase); break;
+                case "buff":
+                    switch (v.ToLowerInvariant())
+                    {
+                        case "ataque": case "attack": case "offense": Buff = StatusBuff.Ataque; break;
+                        case "defesa": case "defense": case "guard": Buff = StatusBuff.Defesa; break;
+                        case "velocidade": case "speed": Buff = StatusBuff.Velocidade; break;
+                    }
+                    break;
+                case "mod": BuffMod = Mathf.Clamp(LerNumero(v, 0.3f), 0f, 0.9f); break;
+                case "alvo": BuffNoInimigo = v.Equals("inimigo", System.StringComparison.OrdinalIgnoreCase) || v.Equals("enemy", System.StringComparison.OrdinalIgnoreCase); break;
+                case "tempo": TempoEfeito = Mathf.Max(1f, LerNumero(v, 10f)); break;
+                case "imune": ImuneStatus = v == "1" || v.Equals("true", System.StringComparison.OrdinalIgnoreCase); break;
             }
         }
     }
@@ -204,6 +307,24 @@ public class Tecnica
         if (!Mathf.Approximately(Diametro, 1f)) p.Add("diametro=" + Diametro.ToString("0.##", Inv));
         if (!Mathf.Approximately(DiametroInicio, 1f)) p.Add("diamini=" + DiametroInicio.ToString("0.##", Inv));
         if (!Mathf.Approximately(DiametroFim, 1f)) p.Add("diamfim=" + DiametroFim.ToString("0.##", Inv));
+        if (!Mathf.Approximately(AlturaFx, 1f)) p.Add("alturafx=" + AlturaFx.ToString("0.##", Inv));
+        if (!Mathf.Approximately(GiroFx, 1f)) p.Add("girofx=" + GiroFx.ToString("0.##", Inv));
+        if (QuadroPausa > 0) p.Add("pausa=" + QuadroPausa);
+        if (!string.IsNullOrEmpty(Origem)) p.Add("origem=" + Origem);
+        if (!string.IsNullOrEmpty(Forma)) p.Add("forma=" + Forma);
+        if (FisicoDistancia && Tipo == TipoTecnica.Fisica) p.Add("distancia=1");
+        if (!string.IsNullOrEmpty(Som)) p.Add("som=" + Som);
+        if (!string.IsNullOrEmpty(Voz)) p.Add("voz=" + Voz);
+        if (!string.IsNullOrEmpty(SomImpacto)) p.Add("somimpacto=" + SomImpacto);
+        if (!string.IsNullOrEmpty(SomLoop)) p.Add("somloop=" + SomLoop);
+        if (Efeito != EfeitoStatus.Nenhum) { p.Add("status=" + InfoStatus.Chave(Efeito)); p.Add("chance=" + ChanceEfeito.ToString("0.##", Inv)); }
+        if (Cura > 0f) p.Add("cura=" + Cura.ToString("0.##", Inv));
+        if (Purifica) p.Add("purifica=1");
+        if (Buff != StatusBuff.Nenhum) p.Add("buff=" + (Buff == StatusBuff.Ataque ? "ataque" : Buff == StatusBuff.Defesa ? "defesa" : "velocidade"));
+        if (Buff != StatusBuff.Nenhum && !Mathf.Approximately(BuffMod, 0.3f)) p.Add("mod=" + BuffMod.ToString("0.##", Inv));
+        if (BuffNoInimigo) p.Add("alvo=inimigo");
+        if (!Mathf.Approximately(TempoEfeito, 10f)) p.Add("tempo=" + TempoEfeito.ToString("0.##", Inv));
+        if (ImuneStatus) p.Add("imune=1");
         if (tudo)
         {
             if (!Mathf.Approximately(Escala, 1f)) p.Add("escala=" + Escala.ToString("0.##", Inv));
@@ -233,12 +354,16 @@ public class Tecnica
     public Tecnica Copia() => (Tecnica)MemberwiseClone();
 
     /// <summary>Lê o tecnicas.txt e o animacoes.txt de novo na próxima consulta (depois de editar os arquivos).</summary>
-    public static void RecarregarTabela() { _daEspecie = null; _animacoes = null; }
+    public static void RecarregarTabela() { _daEspecie = null; _animacoes = null; _gerais = null; _porNome = null; _especiais = null; }
 
-    public bool ADistancia => Tipo == TipoTecnica.Magica;
+    /// <summary>Física de longe (ajuste "distancia=1"): o dano é físico (ATK x DEF), mas é disparada de longe como uma Magic.</summary>
+    public bool FisicoDistancia;
+
+    /// <summary>A técnica é disparada de longe (Magic, ou física com <see cref="FisicoDistancia"/>).</summary>
+    public bool ADistancia => Tipo == TipoTecnica.Magica || (Tipo == TipoTecnica.Fisica && FisicoDistancia);
 
     public static Tecnica Basico(DigimonAttribute atributo) =>
-        new Tecnica { Nome = "Attack", Poder = 30, CustoMP = 0, Tipo = TipoTecnica.Fisica, Atributo = DigimonAttribute.Neutral, Basica = true };
+        new Tecnica { Nome = "Attack", Poder = 30, CustoMP = 0, Tipo = TipoTecnica.Fisica, Atributo = DigimonAttribute.Null, Basica = true };
 
     public static Tecnica DeGolpe(MoveBase m)
     {
@@ -312,6 +437,19 @@ public class Tecnica
     /// </summary>
     public static List<Tecnica> Repertorio(Digimon d)
     {
+        // Parceiro / Digimon da coleção: as técnicas equipadas (escolhidas na tela Moves, até 4) + o golpe básico.
+        if (d.Salvo != null)
+        {
+            var equipadas = TecnicasDigimon.EquipadasNaLuta(d.Salvo);
+            if (equipadas.Count > 0)
+            {
+                var minha = new List<Tecnica> { Basico(d.Base.Atribute) };
+                minha.AddRange(equipadas);
+                foreach (var t in minha)
+                    if (!t.DaTabela) { t.Original = t.Copia(); AplicarDaEspecie(d.Base, t); }
+                return minha;
+            }
+        }
         var lista = new List<Tecnica> { Basico(d.Base.Atribute) };
         var nomes = new HashSet<string>();
         // Ataque que também está na tabela (ex.: Pepper Breath): vale a versão da tabela, com estilo e cor.
@@ -329,10 +467,112 @@ public class Tecnica
         else
             foreach (var t in DoElemento(d.Base.Atribute, d.Base.Stage))
                 if (nomes.Add(t.Nome)) lista.Add(t);
+        // Selvagem: às vezes sabe também uma técnica geral do elemento (status, cura...), sempre a mesma por espécie.
+        if (d.Salvo == null)
+        {
+            var extra = GeralDoSelvagem(d.Base);
+            if (extra != null && nomes.Add(extra.Nome)) lista.Add(extra);
+        }
         // Técnicas fora do tecnicas.txt (golpe básico, golpes da ficha, as do elemento): animação e ajustes da espécie.
         foreach (var t in lista)
             if (!t.DaTabela) { t.Original = t.Copia(); AplicarDaEspecie(d.Base, t); }
         return lista;
+    }
+
+    // ------------------------------------------------------------ Técnicas gerais (tecnicas_gerais.txt) e busca por nome
+
+    private static List<Tecnica> _gerais;
+    private static Dictionary<string, Tecnica> _porNome;
+
+    /// <summary>
+    /// Técnicas gerais que qualquer Digimon pode aprender (status, cura, fortalecer): Resources/Digimons/tecnicas_gerais.txt,
+    /// "Nome|Tipo|Elemento|Poder|Custo|Estilo|Cor|Estagio minimo|Ajustes".
+    /// </summary>
+    public static List<Tecnica> Gerais()
+    {
+        if (_gerais != null) return _gerais;
+        _gerais = new List<Tecnica>();
+        var texto = Resources.Load<TextAsset>("Digimons/tecnicas_gerais");
+        if (texto == null) return _gerais;
+        foreach (var linha in texto.text.Split('\n'))
+        {
+            var l = linha.Trim();
+            if (l.Length == 0 || l.StartsWith("#")) continue;
+            var c = l.Split('|');
+            if (c.Length < 5) continue;
+            if (!System.Enum.TryParse(c[2].Trim(), true, out DigimonAttribute elemento)) elemento = DigimonAttribute.Null;
+            int.TryParse(c[3].Trim(), out var poder);
+            int.TryParse(c[4].Trim(), out var custo);
+            var t = new Tecnica { Nome = c[0].Trim(), Tipo = LerTipo(c[1]), Atributo = elemento, Poder = poder, CustoMP = Mathf.Max(0, custo), Geral = true };
+            if (c.Length > 5 && System.Enum.TryParse(c[5].Trim(), true, out EstiloTecnica estilo)) t.Estilo = estilo;
+            if (c.Length > 6 && ColorUtility.TryParseHtmlString(c[6].Trim(), out var cor)) t.Cor = cor;
+            t.EstagioMin = c.Length > 7 && System.Enum.TryParse(c[7].Trim(), true, out DigimonStage est) ? est : DigimonStage.Rookie;
+            if (c.Length > 8) t.AplicarAjustes(c[8]);
+            _gerais.Add(t);
+        }
+        return _gerais;
+    }
+
+    /// <summary>
+    /// Uma técnica pelo nome, de qualquer fonte (tabela das espécies, gerais, elemento, golpes das fichas): cópia nova.
+    /// null se não existir. Usada para montar as técnicas aprendidas/equipadas de um Digimon.
+    /// </summary>
+    public static Tecnica PorNome(string nome)
+    {
+        if (string.IsNullOrWhiteSpace(nome)) return null;
+        if (_porNome == null)
+        {
+            _porNome = new Dictionary<string, Tecnica>(System.StringComparer.OrdinalIgnoreCase);
+            void Por(Tecnica t) { if (t != null && !string.IsNullOrEmpty(t.Nome) && !_porNome.ContainsKey(t.Nome)) _porNome[t.Nome] = t; }
+            if (_daEspecie == null) CarregarTabela();
+            foreach (var l in _daEspecie.Values) foreach (var t in l) Por(t);
+            foreach (var t in Gerais()) Por(t);
+            foreach (DigimonAttribute a in System.Enum.GetValues(typeof(DigimonAttribute)))
+                foreach (var t in DoElemento(a, DigimonStage.Mega)) Por(t);
+            foreach (var f in CatalogoDigimon.Todos)
+                if (f != null && f.LearnableMoves != null)
+                    foreach (var m in f.LearnableMoves)
+                    {
+                        var t = DeGolpe(m?.movebase);
+                        if (t != null && (t.Tipo == TipoTecnica.Suporte || t.Poder > 0)) Por(t);
+                    }
+        }
+        var resultado = _porNome.TryGetValue(nome.Trim(), out var achada) ? achada.Copia() : null;
+        if (!CatalogoDigimon.Pronto) _porNome = null; // fichas ainda carregando: monta de novo depois (golpes das fichas)
+        return resultado;
+    }
+
+    private static HashSet<string> _especiais;
+
+    /// <summary>
+    /// Técnica especial = ataque característico de alguma espécie (tecnicas.txt) que não é uma técnica geral.
+    /// Fica só com a espécie dela: ao digivolver, as especiais da forma antiga são esquecidas (as normais continuam).
+    /// </summary>
+    public static bool Especial(string nome)
+    {
+        if (string.IsNullOrWhiteSpace(nome)) return false;
+        if (_especiais == null)
+        {
+            if (_daEspecie == null) CarregarTabela();
+            var gerais = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+            foreach (var t in Gerais()) if (!string.IsNullOrEmpty(t.Nome)) gerais.Add(t.Nome);
+            _especiais = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+            foreach (var l in _daEspecie.Values)
+                foreach (var t in l)
+                    if (t != null && !string.IsNullOrEmpty(t.Nome) && !gerais.Contains(t.Nome)) _especiais.Add(t.Nome);
+        }
+        return _especiais.Contains(nome.Trim());
+    }
+
+    /// <summary>Técnica geral que um selvagem dessa espécie sabe (metade das espécies; sempre a mesma), ou null.</summary>
+    public static Tecnica GeralDoSelvagem(DigimonBase ficha)
+    {
+        if (ficha == null) return null;
+        var h = (uint)CatalogoDigimon.Normalizar(ficha.name).GetHashCode();
+        if (h % 2 == 0) return null;
+        var opcoes = Gerais().FindAll(t => t.Tipo != TipoTecnica.Suporte && t.EstagioMin <= ficha.Stage &&
+                                           (t.Atributo == ficha.Atribute || t.Atributo == DigimonAttribute.Null));
+        return opcoes.Count > 0 ? opcoes[(int)(h / 2 % (uint)opcoes.Count)].Copia() : null;
     }
 
     // ------------------------------------------------------------ Animação e ajustes por espécie (animacoes.txt)
@@ -411,7 +651,7 @@ public class Tecnica
                 case "support": tipo = TipoTecnica.Suporte; break;
                 default: tipo = TipoTecnica.Fisica; break;
             }
-            if (!System.Enum.TryParse(c[3].Trim(), true, out DigimonAttribute elemento)) elemento = DigimonAttribute.Neutral;
+            if (!System.Enum.TryParse(c[3].Trim(), true, out DigimonAttribute elemento)) elemento = DigimonAttribute.Null;
             int.TryParse(c[4].Trim(), out var poder);
             int.TryParse(c[5].Trim(), out var custo);
             if (tipo != TipoTecnica.Suporte && poder <= 0) continue;

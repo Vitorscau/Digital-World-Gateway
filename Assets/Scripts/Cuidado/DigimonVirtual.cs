@@ -113,7 +113,7 @@ public class DigimonVirtual : MonoBehaviour
         {
             _proximoPedido = Time.time + 12f;
             IrAte(PertoDoTamer());
-            _cena.Balao(this, "Hungry!", Itens.Icone(Itens.Meat));
+            _cena.PedirComida(this);
             return;
         }
 
@@ -124,7 +124,7 @@ public class DigimonVirtual : MonoBehaviour
             return;
         }
 
-        if (d.cocos > 0 && Random.value < 0.25f) _cena.Balao(this, "What a mess...", null);
+        if (d.cocos > 0 && Random.value < 0.25f) _cena.ReclamarSujeira(this);
         if (d.energia < 30f && Random.value < 0.3f) _cena.Balao(this, "*Yawn*...", null);
 
         // Livre: passear, vir para perto, brincar ou só olhar.

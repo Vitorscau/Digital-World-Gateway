@@ -26,6 +26,8 @@ public static class CrescimentoDigimon
     public const float BonusDigivolucao = 0.10f;
     /// <summary>Uma vitória vale ~8 pontos de treino espalhados pelo que foi usado na luta (vezes a força do inimigo).</summary>
     private const float PontosPorVitoria = 8f;
+    /// <summary>Quanto do crescimento de uma vitória os Digimon do Storage também ganham (20%).</summary>
+    private const float FracaoStorage = 0.2f;
 
     // Escala da batalha (HP x0,1 e SP x0,5 dos números do Digimon Story, como antes).
     private static float Escala(int s) => s == (int)S.HP ? 0.1f : s == (int)S.SP ? 0.5f : 1f;
@@ -100,7 +102,8 @@ public static class CrescimentoDigimon
         for (var g = 0; g < Grupos; g++)
         {
             _media[g] = new float[3][];
-            var doGrupo = fichas.Where(f => (int)GrupoDe(f.Stage) == g).ToList();
+            // A média do Champion não conta as armaduras (elas são mais fortes que um Champion comum, veja BonusArmadura).
+            var doGrupo = fichas.Where(f => (int)GrupoDe(f.Stage) == g && f.Stage != DigimonStage.Armor).ToList();
             for (var p = 0; p < 3; p++)
             {
                 _media[g][p] = new float[N];
@@ -132,6 +135,9 @@ public static class CrescimentoDigimon
     /// <summary>Status bruto de quem acabou de chegar ao estágio.</summary>
     public static float Inicio(DigimonStage e, int s) => Media(GrupoDe(e), s, 1);
 
+    /// <summary>Estágio como número: Fresh 0, In-Training 1, Rookie 2, Champion/Armor 3, Ultimate 4, Mega 5.</summary>
+    public static int Estagio(DigimonStage e) => (int)GrupoDe(e);
+
     /// <summary>Teto do status bruto no estágio (para passar dele, só digivolvendo).</summary>
     public static float Teto(DigimonStage e, int s) => Media(GrupoDe(e), s, NivelTeto(GrupoDe(e)));
 
@@ -154,11 +160,15 @@ public static class CrescimentoDigimon
             {
                 var media = Media(g, i, 99) / Escala(i);
                 t[i] = media > 0f ? Mathf.Clamp(StatusEspecie.Valor(f, (S)i, 99) / media, 0.7f, 1.4f) : 1f;
+                if (f.Stage == DigimonStage.Armor) t[i] *= BonusArmadura;
             }
             _talento[f.name] = t;
         }
         return t[s];
     }
+
+    /// <summary>Digimon de armadura ficam no grupo do Champion, mas com este multiplicador em todos os status.</summary>
+    public const float BonusArmadura = 1.25f;
 
     // ------------------------------------------------------------ Status do parceiro (salvos)
 
@@ -191,8 +201,8 @@ public static class CrescimentoDigimon
         }
     }
 
-    /// <summary>Valor na luta (bruto x talento da espécie atual).</summary>
-    public static int NaLuta(DigimonBase f, float bruto, int s) => Mathf.Max(1, Mathf.RoundToInt(bruto * Talento(f, s)));
+    /// <summary>Valor na luta (bruto x talento da espécie atual x bônus da personalidade dela: DadosTS.BonusPersonalidade).</summary>
+    public static int NaLuta(DigimonBase f, float bruto, int s) => Mathf.Max(1, Mathf.RoundToInt(bruto * Talento(f, s) * DadosTS.BonusPersonalidade(f, s)));
 
     public static int NaLuta(DigimonSalvo d, int s) => NaLuta(d.Ficha, Status(d)[s], s);
 
@@ -201,6 +211,17 @@ public static class CrescimentoDigimon
     {
         var f = d.Ficha;
         return f == null ? 0 : NaLuta(f, Teto(f.Stage, s), s);
+    }
+
+    /// <summary>
+    /// Valor na luta (o que o jogador vê) de um status desta espécie quando ele está em <paramref name="fracao"/> do
+    /// caminho do estágio (0 = começo, 1 = teto). Para mostrar os requisitos da digivolução em números.
+    /// </summary>
+    public static int ValorNoProgresso(DigimonBase f, int s, float fracao)
+    {
+        if (f == null) return 0;
+        var ini = Inicio(f.Stage, s);
+        return NaLuta(f, ini + Mathf.Clamp01(fracao) * (Teto(f.Stage, s) - ini), s);
     }
 
     /// <summary>Quanto do caminho do estágio (começo → teto) o status já andou: 0 a 1.</summary>
@@ -420,6 +441,15 @@ public static class CrescimentoDigimon
         var total = peso.Sum();
         for (var s = 0; s < N; s++)
             if (peso[s] > 0f) Crescer(d, s, PontosPorVitoria * forca * peso[s] / total);
+        // Os do Storage aprendem um pouco assistindo: uma fração do que o parceiro ganhou, nos mesmos status.
+        var colecao = PerfilJogador.Atual != null ? PerfilJogador.Atual.colecao : null;
+        if (colecao != null)
+            foreach (var outro in colecao)
+            {
+                if (outro == null || outro == d || outro.Ficha == null) continue;
+                for (var s = 0; s < N; s++)
+                    if (peso[s] > 0f) Crescer(outro, s, PontosPorVitoria * FracaoStorage * forca * peso[s] / total);
+            }
         IniciarBatalha();
         return antes;
     }

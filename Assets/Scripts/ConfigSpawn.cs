@@ -112,7 +112,8 @@ public class ConfigSpawn : ScriptableObject
             case DigimonAttribute.Earth:
             case DigimonAttribute.Wind: return HabitatDigimon.Parque | HabitatDigimon.Urbano;
             case DigimonAttribute.Fire:
-            case DigimonAttribute.Electric: return HabitatDigimon.Urbano;
+            case DigimonAttribute.Electric:
+            case DigimonAttribute.Steel: return HabitatDigimon.Urbano;
             default: return HabitatDigimon.Todos;
         }
     }

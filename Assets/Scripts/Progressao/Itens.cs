@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-public enum CategoriaItem { Cura, Comida, Batalha, Chip, Cuidado }
+public enum CategoriaItem { Cura, Comida, Batalha, Chip, Cuidado, Skill, Especial }
 
 /// <summary>Um tipo de item da Bag (nome, descrição, ícone e o que ele faz).</summary>
 public class DefinicaoItem
@@ -158,6 +158,13 @@ public static class Itens
             Id = Ovos.ItemIncubadora, Nome = "Incubator", Descricao = "Hatches eggs by walking. 3 uses", Categoria = CategoriaItem.Cuidado, Peso = 0.5f,
             Usar = p => { TelaFigma.Abrir<TelaOvos>(); return Falhou("Choose an egg to incubate."); }
         },
+        // Raid Pass (como no Pokémon GO): entrar numa sala de raid gasta um (um grátis por dia).
+        new DefinicaoItem
+        {
+            Id = Raids.ItemPasse, Nome = "Raid Pass", Descricao = "Lets you join a raid (you also get 1 free per day)", Categoria = CategoriaItem.Cuidado,
+            Peso = 0f, Icone = "UI/Win95/documento", // não sai no sorteio: vem das missões diárias
+            Usar = p => Falhou("Tap a raid on the map and Join to use it."),
+        },
         // Digilure (como o Lure do Pokémon GO): por 30 min, Digimon selvagens aparecem perto do jogador no mapa.
         new DefinicaoItem
         {
@@ -170,6 +177,95 @@ public static class Itens
                 p.digilures++;
                 return "Digilure activated! Wild Digimon will come close for 30 min.";
             }
+        },
+        // Storage Upgrade (Loja): não vai para a Bag, aumenta o limite do Storage na hora (PerfilJogador.AdicionarItem).
+        new DefinicaoItem
+        {
+            Id = PerfilJogador.ItemExpansaoStorage, Nome = "Storage Upgrade",
+            Descricao = $"+{PerfilJogador.StoragePorExpansao} Digimon slots in the Storage (permanent)",
+            Categoria = CategoriaItem.Cuidado, Peso = 0f, Icone = "UI/Win95/pasta",
+            Usar = p => Falhou("It's applied as soon as you buy it."),
+        },
+        // Accelerator (raro, só de raids): adianta a digivolução do parceiro em 1 hora.
+        new DefinicaoItem
+        {
+            Id = Acelerador, Nome = "Accelerator", Descricao = "Your partner digivolves 1 hour sooner. Rare raid drop",
+            Categoria = CategoriaItem.Cuidado, Peso = 0f, Icone = "UI/Win95/ampulheta", // não sai no sorteio: só de raids
+            Usar = p =>
+            {
+                var d = Parceiro(p); if (d == null) return null;
+                var f = d.Ficha;
+                if (f == null || Digivolucao.HorasNoEstagio(f) <= 0f) return Falhou($"{NomeDe(d)} is at its final stage.");
+                if (Digivolucao.ChegouAHora(d)) return Falhou($"{NomeDe(d)} is already ready to digivolve!");
+                // O tempo no estágio conta a partir de nasceuEm: voltar 1 h nele adianta a digivolução em 1 h.
+                if (d.nasceuEm <= 0) d.nasceuEm = d.capturadoEm > 0 ? d.capturadoEm : System.DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                d.nasceuEm -= 3600;
+                return Digivolucao.ChegouAHora(d)
+                    ? $"{NomeDe(d)} is ready to digivolve!"
+                    : $"{NomeDe(d)} will digivolve 1 hour sooner! ({Digivolucao.TextoTempo(d)})";
+            }
+        },
+        // DNA Charger: abre a tela de fusão (Dna.cs) com os pares do Storage; gasto só quando a fusão acontece.
+        new DefinicaoItem
+        {
+            Id = Dna.Item, Nome = "DNA Charger", Descricao = "Fuses two matching Digimon from your Storage (DNA Digivolution)",
+            Categoria = CategoriaItem.Cuidado, Peso = 0f, Icone = "UI/Win95/digivice",
+            Usar = p =>
+            {
+                if (Dna.Possiveis(p).Count == 0)
+                    return Falhou("No DNA pair in your Storage yet (e.g. ExVeemon + Stingmon).");
+                TelaFigma.Abrir<TelaDNA>();
+                return Falhou("Choose the Digimon to fuse.");
+            }
+        },
+        // Itens de missão: Black Gear (cai de toda raid vencida).
+        new DefinicaoItem
+        {
+            Id = BlackGear, Nome = "Black Gear", Descricao = "A corrupted gear dropped by raid bosses. Needed for missions",
+            Categoria = CategoriaItem.Especial, Peso = 0f, Icone = "UI/Win95/engrenagem",
+            Usar = p => Falhou("Black Gears are used in missions. Keep them!"),
+        },
+    };
+
+    public const string BlackGear = "black_gear";
+    public const string Acelerador = "accelerator";
+
+    /// <summary>Os brasões (Digimon Crests): cada um tem um fragmento que pode cair das raids.</summary>
+    public static readonly string[] Brasoes =
+        { "Courage", "Friendship", "Love", "Sincerity", "Knowledge", "Reliability", "Hope", "Light", "Kindness", "Miracles", "Destiny" };
+
+    /// <summary>Id do fragmento de um brasão (ex.: "Courage" → "crest_courage").</summary>
+    public static string IdFragmento(string brasao) => "crest_" + brasao.ToLowerInvariant();
+
+    private static DefinicaoItem Fragmento(string brasao) => new DefinicaoItem
+    {
+        Id = IdFragmento(brasao), Nome = $"{brasao} Fragment", Categoria = CategoriaItem.Especial, Peso = 0f,
+        Descricao = $"A shard of the Crest of {brasao}. Needed for missions", Icone = "UI/Win95/trofeu",
+        Usar = p => Falhou($"Keep the {brasao} Fragment for missions."),
+    };
+
+    /// <summary>Id do Digi-Egg (Digimental) de um brasão: "digiegg_courage"...</summary>
+    public static string IdDigiEgg(string brasao) => "digiegg_" + brasao.ToLowerInvariant();
+
+    /// <summary>
+    /// Digi-Egg (Digimental): item-chave da digivolução de armadura. Com ele na Bag, o Digimon certo pode virar a
+    /// armadura desse ovo (Digivolucao, armadura.txt). Não é gasto. Cai raramente de raids.
+    /// Ícone: Resources/UI/Itens/digiegg_*.png.
+    /// </summary>
+    private static DefinicaoItem DigiEgg(string brasao) => new DefinicaoItem
+    {
+        Id = IdDigiEgg(brasao), Nome = $"Digi-Egg of {brasao}", Categoria = CategoriaItem.Especial, Peso = 0f,
+        Descricao = $"Use it on your partner to Armor Digivolve right away (it isn't used up)",
+        Usar = p =>
+        {
+            // Armor Digivolution na hora, sem esperar o tempo do estágio. O ovo não é gasto (por isso volta como
+            // "falhou": a Bag só gasta o item quando o uso dá certo).
+            var d = Parceiro(p); if (d == null) return null;
+            var nova = Digivolucao.ArmaduraCom(d, brasao, out var motivo);
+            if (nova == null) return Falhou(motivo);
+            if (TelaDigivolucao.Acontecendo) return Falhou("Wait for the digivolution to finish.");
+            TelaDigivolucao.Abrir(d, nova);
+            return Falhou($"Digi-Armor Energize! {NomeDe(d)} armor digivolves into {nova.Name.Trim()}!");
         },
     };
 
@@ -256,7 +352,8 @@ public static class Itens
         { DigimonAttribute.Wind, new[] { "blue_apple", "red_berry", "orange_banana", "calm_berry", "speed_disk", "rest_pillow" } },
         { DigimonAttribute.Light, new[] { Bandage, "small_recovery", "medium_recovery", "large_recovery", "super_recovery", "medicine", "omnipotent" } },
         { DigimonAttribute.Dark, new[] { "moldy_meat", "offense_disk", "omni_disk", "brain_chip", "medicine" } },
-        { DigimonAttribute.Neutral, new[] { Meat, Bandage, "small_recovery", "training_manual", "rest_pillow", "omni_disk" } },
+        { DigimonAttribute.Null, new[] { Meat, Bandage, "small_recovery", "training_manual", "rest_pillow", "omni_disk" } },
+        { DigimonAttribute.Steel, new[] { "defense_disk", "s_defense_disk", "defense_chip", "protection", "brain_chip", "omni_disk" } },
     };
 
     /// <summary>Espécies com itens próprios (somam aos do elemento).</summary>
@@ -396,7 +493,7 @@ public static class Itens
             return lista;
         }
         var candidatos = inimigo != null ? Montar(inimigo.Atribute, inimigo.name) : new List<(DefinicaoItem item, float peso)>();
-        return candidatos.Count > 0 ? candidatos : Montar(DigimonAttribute.Neutral, null);
+        return candidatos.Count > 0 ? candidatos : Montar(DigimonAttribute.Null, null);
     }
 
     /// <summary>
@@ -420,6 +517,10 @@ public static class Itens
 
     static Itens()
     {
+        // Um Skill Disk para cada técnica geral (Resources/Digimons/tecnicas_gerais.txt). Só na Loja (peso 0).
+        foreach (var t in Tecnica.Gerais()) _todos.Add(SkillDisk(t));
+        foreach (var b in Brasoes) _todos.Add(Fragmento(b)); // fragmentos dos brasões (prêmio de raid)
+        foreach (var b in Brasoes) _todos.Add(DigiEgg(b));    // Digi-Eggs da armadura (prêmio raro de raid)
         foreach (var i in _todos)
         {
             if (NiveisMinimos.TryGetValue(i.Id, out var n)) i.NivelMin = n;
@@ -455,6 +556,21 @@ public static class Itens
 
     // ------------------------------------------------------------ Fábricas
 
+    /// <summary>O que uma comida dá, em números: "Hunger +40 · Mood +10 · Energy +15 · ATK training".</summary>
+    public static string EfeitosDaComida(DefinicaoItem d)
+    {
+        if (d == null) return "";
+        var l = new List<string>();
+        string S(float v) => (v > 0 ? "+" : "") + Mathf.RoundToInt(v);
+        if (d.Fome != 0) l.Add($"Hunger {S(d.Fome)}");
+        if (d.Humor != 0) l.Add($"Mood {S(d.Humor)}");
+        if (d.Energia != 0) l.Add($"Energy {S(d.Energia)}");
+        if (d.Amizade != 0) l.Add($"Friendship {S(d.Amizade)}");
+        if (d.Treino.HasValue && d.PontosTreino > 0) l.Add($"{CuidadoDigimon.Sigla(d.Treino.Value)} training");
+        if (d.PontosTodos > 0) l.Add("all stats training");
+        return string.Join("  ·  ", l);
+    }
+
     private static DefinicaoItem Comida(string id, string nome, string desc, float fome, float humor = 0f, float energia = 0f,
         int xp = -1, StatusTreino? treino = null, int amizade = 0, float peso = 5f, int todos = 0)
     {
@@ -472,7 +588,8 @@ public static class Itens
                 case CuidadoDigimon.ResultadoComida.Cheio: return Falhou($"{NomeDe(d)} is full.");
                 case CuidadoDigimon.ResultadoComida.SemComida: return Falhou($"No {nome} left.");
             }
-            return def.Humor < 0 ? $"{NomeDe(d)} ate the {nome}... yuck!" : $"{NomeDe(d)} ate the {nome}! Yum!";
+            var efeito = string.IsNullOrEmpty(CuidadoDigimon.UltimoEfeito) ? "" : $"\n{CuidadoDigimon.UltimoEfeito}";
+            return (def.Humor < 0 ? $"{NomeDe(d)} ate the {nome}... yuck!" : $"{NomeDe(d)} ate the {nome}! Yum!") + efeito;
         };
         return def;
     }
@@ -530,6 +647,46 @@ public static class Itens
             var ganho = CuidadoDigimon.SomarTreino(d, status, 5);
             if (ganho == 0) return Falhou($"{NomeDe(d)}'s {CuidadoDigimon.Sigla(status)} is at the limit of this stage. Digivolve to grow more.");
             return $"{NomeDe(d)}'s {CuidadoDigimon.Sigla(status)} +{ganho}!";
+        };
+        return def;
+    }
+
+    /// <summary>Prefixo do id dos Skill Disks ("skill_" + nome da técnica sem espaços).</summary>
+    public const string PrefixoSkill = "skill_";
+
+    /// <summary>Id do Skill Disk de uma técnica (ex.: "Burst Flame" → "skill_burst_flame").</summary>
+    public static string IdSkill(string tecnica) =>
+        PrefixoSkill + new string(tecnica.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
+
+    /// <summary>
+    /// Skill Disk: ensina uma técnica geral ao parceiro, se ele for do elemento dela (ou ela for neutra) e já estiver
+    /// no estágio mínimo. Ela entra na lista de técnicas (e é equipada se houver espaço).
+    /// </summary>
+    private static DefinicaoItem SkillDisk(Tecnica t)
+    {
+        var nome = t.Nome;
+        var elemento = t.ElementoLivre ? "Any element" : $"{t.Atributo} only";
+        var estagio = t.EstagioMin == DigimonStage.InTraining ? "In-Training" : t.EstagioMin.ToString();
+        var def = new DefinicaoItem
+        {
+            Id = IdSkill(nome), Nome = $"{nome} Disk", Categoria = CategoriaItem.Skill, Peso = 0f,
+            Icone = "UI/Itens/" + (t.Tipo == TipoTecnica.Suporte ? "double_floppy" : "mp_floppy"),
+            Descricao = $"Teaches {nome}. {elemento}, {estagio}+",
+        };
+        def.Usar = p =>
+        {
+            var d = Parceiro(p); if (d == null) return null;
+            var f = d.Ficha;
+            if (f == null) return Falhou("Your partner can't learn moves right now.");
+            if (!t.ElementoServe(f))
+                return Falhou($"{NomeDe(d)} can't learn {nome}: only {t.Atributo} Digimon can.");
+            if (f.Stage < t.EstagioMin)
+                return Falhou($"{NomeDe(d)} must be {estagio} or higher to learn {nome}.");
+            TecnicasDigimon.Garantir(d);
+            if (!TecnicasDigimon.Aprender(d, nome)) return Falhou($"{NomeDe(d)} already knows {nome}.");
+            return TecnicasDigimon.Equipada(d, nome)
+                ? $"{NomeDe(d)} learned {nome}! It's equipped."
+                : $"{NomeDe(d)} learned {nome}! Equip it in Profile > Moves.";
         };
         return def;
     }

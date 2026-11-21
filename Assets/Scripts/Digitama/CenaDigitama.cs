@@ -240,6 +240,7 @@ public class CenaDigitama : MonoBehaviour
         _titulo = FigmaUI.TextoEm(_raiz, 0, 140f, FigmaUI.Largura, 100f, "Choose your Digitama", 76f, FigmaUI.Peso.Negrito);
         _subtitulo = FigmaUI.TextoEm(_raiz, 60f, 250f, 909f, 120f, "Each egg holds a different Digimon.\nIt will be your first partner.", 36f, FigmaUI.Peso.Normal);
         _subtitulo.textWrappingMode = TextWrappingModes.Normal;
+        if (TemaUI.Win95) _titulo.color = _subtitulo.color = Color.white; // em cima do céu escuro da cena
 
         _controles = new GameObject("Controles", typeof(RectTransform));
         _controles.transform.SetParent(_raiz, false);
@@ -253,8 +254,22 @@ public class CenaDigitama : MonoBehaviour
         fundoPainel.type = Image.Type.Sliced;
         fundoPainel.raycastTarget = false;
         vidro.SetAsLastSibling();
-        _contador = FigmaUI.TextoEm(_controles.transform, 50f, 1450f, 929f, 46f, "", 32f, FigmaUI.Peso.Normal);
-        _contador.color = new Color(1f, 1f, 1f, 0.8f);
+        if (TemaUI.Win95)
+        {
+            // Tema Windows 95: o painel é uma janela; o "Digitama 1 of 13" vai na barra de título.
+            var janela = FigmaUI.Ret(_controles.transform, "Janela", 50f, 1430f, 929f, 330f);
+            FigmaUI.Janela(janela, "Digitama", null, 52f);
+            var icone = FigmaUI.Local(janela, "Icone", 12f, 10f, 44f, 44f);
+            FigmaUI.Imagem(icone, Win95UI.Icone("ovo")).preserveAspect = true;
+            _contador = janela.Find("Titulo/TextoTitulo").GetComponent<TMP_Text>();
+            _contador.rectTransform.offsetMin = new Vector2(60f, 0f);
+            Destroy(vidro.gameObject);
+        }
+        else
+        {
+            _contador = FigmaUI.TextoEm(_controles.transform, 50f, 1450f, 929f, 46f, "", 32f, FigmaUI.Peso.Normal);
+            _contador.color = new Color(1f, 1f, 1f, 0.8f);
+        }
         // Sprite do bebê (ou, sem sprite, o retrato 3D) em cima do nome.
         var retrato = FigmaUI.Ret(_controles.transform, "Retrato", (FigmaUI.Largura - 130f) / 2f, 1495f, 130f, 130f);
         _spriteOvo = FigmaUI.Imagem(retrato, null);
@@ -276,9 +291,18 @@ public class CenaDigitama : MonoBehaviour
         _confirmacao = new GameObject("Confirmacao", typeof(RectTransform));
         _confirmacao.transform.SetParent(_raiz, false);
         FigmaUI.Esticar((RectTransform)_confirmacao.transform);
-        var fundoConfirmacao = FigmaUI.Imagem(FigmaUI.Ret(_confirmacao.transform, "FundoPainel", 50f, 1430f, 929f, 420f), FigmaUI.Arredondado(), corFundo);
-        fundoConfirmacao.type = Image.Type.Sliced;
-        fundoConfirmacao.raycastTarget = false;
+        if (TemaUI.Win95)
+        {
+            // Pergunta numa janela de confirmação do Windows 95.
+            var j = FigmaUI.Ret(_confirmacao.transform, "Janela", 50f, 1380f, 929f, 470f);
+            FigmaUI.Janela(j, "Confirm", null, 52f);
+        }
+        else
+        {
+            var fundoConfirmacao = FigmaUI.Imagem(FigmaUI.Ret(_confirmacao.transform, "FundoPainel", 50f, 1430f, 929f, 420f), FigmaUI.Arredondado(), corFundo);
+            fundoConfirmacao.type = Image.Type.Sliced;
+            fundoConfirmacao.raycastTarget = false;
+        }
         _textoConfirmacao = FigmaUI.TextoEm(_confirmacao.transform, 60f, 1460f, 909f, 180f, "", 52f, FigmaUI.Peso.Negrito);
         _textoConfirmacao.textWrappingMode = TextWrappingModes.Normal;
         FigmaUI.BotaoBack(_confirmacao.transform, 107f, 1680f, () => StartCoroutine(Chocar()), "Yes");
@@ -335,6 +359,11 @@ public class CenaDigitama : MonoBehaviour
 
     public IEnumerator Chocar()
     {
+        if (TemaUI.Win95)
+        {
+            yield return ChocarWin95();
+            yield break;
+        }
         _chocando = true;
         _confirmacao.SetActive(false);
         _titulo.text = "";
@@ -417,6 +446,41 @@ public class CenaDigitama : MonoBehaviour
             "This is your new partner.\nFeed it, train it and pet it: how you care for it decides what it will digivolve into.",
             38f, FigmaUI.Peso.Normal).textWrappingMode = TextWrappingModes.Normal;
         FigmaUI.BotaoLargo(_final.transform, 87f, 1800f, "Start your adventure", () => TelaCarregamento.Ir(Cenas.Mapa));
+    }
+
+    /// <summary>
+    /// Tema Windows 95: a chocagem acontece numa janela na área de trabalho (<see cref="ChocagemWin95"/>) e
+    /// termina com o "HELLO!!" do bebê; depois, o texto do novo parceiro e o botão para começar.
+    /// </summary>
+    private IEnumerator ChocarWin95()
+    {
+        _chocando = true;
+        _confirmacao.SetActive(false);
+        _controles.SetActive(false);
+        _titulo.gameObject.SetActive(false);
+        _subtitulo.gameObject.SetActive(false);
+        var tipo = Digitamas.Todos[_atual];
+        yield return ChocagemWin95.Rodar(_raiz, tipo, null);
+        Registrar(tipo.Fresh);
+        _final.SetActive(true);
+        _final.transform.SetAsLastSibling();
+        // Janela com o texto do novo parceiro e o botão para começar.
+        var janela = FigmaUI.Ret(_final.transform, "JanelaFinal", 50f, 1420f, 929f, 560f);
+        var miolo = FigmaUI.Janela(janela, "Welcome, Tamer!", null, 52f);
+        var icone = FigmaUI.Local(miolo, "Icone", 30f, 36f, 32f * Win95UI.Pixel, 32f * Win95UI.Pixel);
+        FigmaUI.Imagem(icone, Win95UI.Icone("computador")).preserveAspect = true;
+        var texto = FigmaUI.Texto(miolo,
+            "This is your new partner.\nFeed it, train it and pet it: how you care for it decides what it will digivolve into.",
+            34f, FigmaUI.Peso.Normal, TextAlignmentOptions.TopLeft, false);
+        FigmaUI.Esticar(texto.rectTransform);
+        texto.textWrappingMode = TextWrappingModes.Normal;
+        texto.rectTransform.offsetMin = new Vector2(30f + 32f * Win95UI.Pixel + 30f, 170f);
+        texto.rectTransform.offsetMax = new Vector2(-30f, -36f);
+        var botao = FigmaUI.Local(miolo, "Comecar", 0, 0, 640f, 110f);
+        botao.anchorMin = botao.anchorMax = new Vector2(0.5f, 0f);
+        botao.pivot = new Vector2(0.5f, 0f);
+        botao.anchoredPosition = new Vector2(0f, 34f);
+        FigmaUI.BotaoWin95(botao, "Start your adventure", 38f, () => TelaCarregamento.Ir(Cenas.Mapa));
     }
 
     /// <summary>O bebê entra na coleção como parceiro e o início fica marcado como feito.</summary>

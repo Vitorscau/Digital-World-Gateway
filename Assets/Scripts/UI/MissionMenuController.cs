@@ -52,8 +52,30 @@ public class MissionMenuController : MonoBehaviour
         Preparar(historyMenu, CategoriaMissao.Historia);
         Preparar(dailyMenu, CategoriaMissao.Diaria);
         Preparar(specialMenu, CategoriaMissao.Especial);
+        if (TemaUI.Win95) AbasWin95();
 
         menuMissionsContainer.gameObject.SetActive(false);
+    }
+
+    /// <summary>
+    /// Tema Windows 95: as abas (imagens com o nome escrito) viram botões em relevo com o nome em preto; a aba do
+    /// próprio painel (imagem "..._click") fica afundada.
+    /// </summary>
+    private void AbasWin95()
+    {
+        foreach (var menu in new[] { historyMenu, dailyMenu, specialMenu })
+        foreach (var b in menu.GetComponentsInChildren<Button>(true))
+        {
+            var img = b.GetComponent<Image>();
+            if (img == null || img.sprite == null) continue;
+            var ativa = img.sprite.name.Contains("click");
+            Win95UI.VirarBotao(img, 0.06f);
+            if (ativa)
+            {
+                var fundo = img.transform.Find("Win95Botao");
+                if (fundo != null) fundo.GetComponent<Image>().sprite = Win95UI.Pressionado;
+            }
+        }
     }
 
     /// <summary>O painel (imagem) dentro de cada menu recebe a lista de missões.</summary>
@@ -102,13 +124,12 @@ public class MissionMenuController : MonoBehaviour
         return null;
     }
 
-    // Chamar no botão para abrir o container
+    // Chamado pelo botão de missões da HUD (ligado na cena): agora abre a janela de missões (TelaMissoes),
+    // no estilo das outras telas, em vez do painel que subia de baixo.
     public void AbrirMenuMissoes()
     {
-        menuMissionsContainer.gameObject.SetActive(true);
-        StartCoroutine(Animar(menuMissionsContainer, visiblePos));
-        TrocarMenu(historyMenu);
-        Tutoriais.Mostrar("menu_missoes"); // explica as missões na primeira vez
+        if (Dialogo.Aberto) return;
+        TelaFigma.Abrir<TelaMissoes>();
     }
 
     // Botões dentro do popup

@@ -14,6 +14,8 @@ public class AvisoNaTela : MonoBehaviour
     private readonly Queue<string> _fila = new Queue<string>();
     private CanvasGroup _grupo;
     private TMP_Text _texto;
+    private RectTransform _painel;
+    private Canvas _canvas;
     private bool _mostrando;
 
     public static void Mostrar(string mensagem)
@@ -34,6 +36,7 @@ public class AvisoNaTela : MonoBehaviour
         canvas.sortingOrder = 500;
         UIResponsiva.ConfigurarEscala(go.AddComponent<CanvasScaler>(), new Vector2(1080, 1920));
         _instancia = go.AddComponent<AvisoNaTela>();
+        _instancia._canvas = canvas;
         _instancia.Montar(go.transform);
     }
 
@@ -44,7 +47,8 @@ public class AvisoNaTela : MonoBehaviour
         rt.anchorMin = new Vector2(0.06f, 1f);
         rt.anchorMax = new Vector2(0.94f, 1f);
         rt.pivot = new Vector2(0.5f, 1f);
-        rt.anchoredPosition = new Vector2(0, -170);
+        _painel = rt;
+        Posicionar();
         rt.sizeDelta = new Vector2(0, 140);
         rt.GetComponent<Image>().raycastTarget = false;
         _grupo = rt.gameObject.AddComponent<CanvasGroup>();
@@ -55,12 +59,26 @@ public class AvisoNaTela : MonoBehaviour
         UIPadrao.Esticar(_texto.rectTransform, 30, 10);
     }
 
+    /// <summary>
+    /// Um pouco abaixo do topo: no Windows 95, também abaixo da barra de título e do menu da janela, para não cobrir
+    /// o painel de cima do mapa.
+    /// </summary>
+    private void Posicionar()
+    {
+        if (_painel == null) return;
+        var sf = _canvas != null && _canvas.scaleFactor > 0f ? _canvas.scaleFactor : 1f;
+        var topoSeguro = (Screen.height - Screen.safeArea.yMax) / sf;
+        var y = 220f + topoSeguro + (Win95Shell.Ativo ? Win95Shell.TopoPx / sf : 0f);
+        _painel.anchoredPosition = new Vector2(0f, -y);
+    }
+
     private IEnumerator Rodar()
     {
         _mostrando = true;
         while (_fila.Count > 0)
         {
             _texto.text = _fila.Dequeue();
+            Posicionar();
             for (float t = 0; t < 1; t += Time.unscaledDeltaTime * 6) { _grupo.alpha = t; yield return null; }
             _grupo.alpha = 1;
             yield return new WaitForSecondsRealtime(2.2f);

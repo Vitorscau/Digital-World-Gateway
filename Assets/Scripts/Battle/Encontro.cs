@@ -32,6 +32,14 @@ public class Encontro
     public InfoRaid Raid;
     /// <summary>Raid: vida do chefe nesta luta (o que restava da vida compartilhada).</summary>
     public int RaidHp;
+    /// <summary>Raid em grupo: os outros Tamers da sala (os parceiros deles lutam ao lado do seu).</summary>
+    public System.Collections.Generic.List<Raids.MembroSala> Aliados = new System.Collections.Generic.List<Raids.MembroSala>();
+    /// <summary>
+    /// Raid ao vivo: id da luta em raidLutas/{id} (null = cada um luta no próprio celular, como sozinho ou offline).
+    /// </summary>
+    public string RaidLuta;
+    /// <summary>Raid ao vivo: este celular simula a luta (chefe e grupo); false = só repete o que o anfitrião manda.</summary>
+    public bool RaidAnfitriao;
 
     /// <summary>PvP: o parceiro do outro Tamer (null numa batalha comum).</summary>
     public OponentePvp Pvp;
@@ -53,8 +61,22 @@ public class Encontro
         TelaCarregamento.Ir(Cenas.Batalha);
     }
 
+    /// <summary>Duelo com um amigo em tempo real: id em duelos/{id} (null fora de um duelo). Usa o PvP como base.</summary>
+    public string Duelo;
+    /// <summary>Duelo: este celular simula a luta (quem desafiou); false = só repete o que o anfitrião manda.</summary>
+    public bool DueloAnfitriao;
+
+    /// <summary>Duelo ao vivo contra o parceiro de um amigo (arena 3D, a mesma luta nos dois celulares).</summary>
+    public static void IniciarDuelo(string id, OponentePvp oponente, bool anfitriao)
+    {
+        IniciarPvp(oponente);
+        Atual.Duelo = id;
+        Atual.DueloAnfitriao = anfitriao;
+    }
+
     /// <summary>Batalha de raid contra o chefe (sempre na arena 3D, com tempo limite).</summary>
-    public static void IniciarRaid(InfoRaid raid, int hpRestante)
+    public static void IniciarRaid(InfoRaid raid, int hpRestante, System.Collections.Generic.List<Raids.MembroSala> aliados = null,
+        string luta = null, bool anfitriao = false)
     {
         var perfil = PerfilJogador.Atual;
         perfil.batalhas++;
@@ -69,7 +91,10 @@ public class Encontro
             Habitat = HabitatDigimon.Urbano,
             Raid = raid,
             RaidHp = hpRestante,
+            RaidLuta = luta,
+            RaidAnfitriao = anfitriao,
         };
+        if (aliados != null) Atual.Aliados.AddRange(aliados);
         TelaCarregamento.Ir(Cenas.Batalha);
     }
 
@@ -99,6 +124,8 @@ public class Encontro
 
         var perfilAtual = PerfilJogador.Atual;
         perfilAtual.batalhas++;
+        // Espécie nova: a janela de descoberta aparece quando voltar ao mapa.
+        if (!Digidex.Conhecido(fichaInimigo)) TelaDescoberta.Pendente = fichaInimigo;
         Digidex.Registrar(perfilAtual, fichaInimigo.name, false); // Digidex: encontrou esta espécie
 
         Atual = new Encontro

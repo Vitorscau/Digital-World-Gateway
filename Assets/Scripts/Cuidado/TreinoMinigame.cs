@@ -12,6 +12,28 @@ using UnityEngine.UI;
 public class TreinoMinigame : MonoBehaviour
 {
     private const int Rodadas = 5;
+    private const float TamanhoInicial = 640f;
+    /// <summary>Distância (px) entre o anel e o círculo para valer Perfect / Good.</summary>
+    private const float JanelaPerfeito = 25f, JanelaBom = 70f;
+    /// <summary>Pontos de treino a mais por acertar todas as rodadas.</summary>
+    private const int BonusSemErro = 2;
+    private static readonly Color CorAnel = new Color(1f, 0.85f, 0.2f);
+    private static readonly Color CorPerfeito = new Color(1f, 0.82f, 0.15f);
+    private static readonly Color CorBom = new Color(0.45f, 1f, 0.55f);
+    private static readonly Color CorErro = new Color(1f, 0.45f, 0.45f);
+    /// <summary>Quanto custa cada treino (pago ao escolher o status): sobe com o estágio do Digimon.</summary>
+    public static int CustoBits(DigimonSalvo d)
+    {
+        switch (d?.Ficha != null ? d.Ficha.Stage : DigimonStage.Rookie)
+        {
+            case DigimonStage.Fresh: return 10;
+            case DigimonStage.InTraining: return 15;
+            case DigimonStage.Rookie: return 50;
+            case DigimonStage.Champion: return 100;
+            case DigimonStage.Ultimate: case DigimonStage.Armor: return 150;
+            default: return 200; // Mega, Hybrid, Burst Mode, Fusion, Super Ultimate
+        }
+    }
     private const float TamanhoAlvo = 230f;
     private const float CentroX = FigmaUI.Largura / 2f, CentroY = 1110f;
 
@@ -31,6 +53,11 @@ public class TreinoMinigame : MonoBehaviour
         var fundo = FigmaUI.Ret(canvas, "Treino", 0, 0, FigmaUI.Largura, FigmaUI.Altura);
         var img = FigmaUI.Imagem(fundo, null, new Color(0f, 0f, 0f, 0.35f));
         img.raycastTarget = true;
+        // Por cima das janelinhas do Digimon (PopupDigimon, 460) para elas não atrapalharem; abaixo dos avisos (500).
+        var camada = fundo.gameObject.AddComponent<Canvas>();
+        camada.overrideSorting = true;
+        camada.sortingOrder = 480;
+        fundo.gameObject.AddComponent<UnityEngine.UI.GraphicRaycaster>();
         var t = fundo.gameObject.AddComponent<TreinoMinigame>();
         t._raiz = fundo;
         t._pet = pet;
@@ -44,8 +71,9 @@ public class TreinoMinigame : MonoBehaviour
     private void Montar()
     {
         FigmaUI.CaixaVidro(_raiz, 87f, 560f, 855f, 1080f);
-        _titulo = FigmaUI.TextoEm(_raiz, 87f, 590f, 855f, 70f, "Training", 56f, FigmaUI.Peso.Negrito);
-        _texto = FigmaUI.TextoEm(_raiz, 127f, 680f, 775f, 90f, $"What will {_nome} train?", 36f, FigmaUI.Peso.Normal);
+        _titulo = FigmaUI.TextoEm(_raiz, 87f, 585f, 855f, 80f, "Training", 62f, FigmaUI.Peso.Negrito);
+        _texto = FigmaUI.TextoEm(_raiz, 127f, 675f, 775f, 100f,
+            $"What will {_nome} train?\n<size=80%>Costs {CustoBits(_d)} BIT  ·  You have {PerfilJogador.Atual.bits} BIT</size>", 42f, FigmaUI.Peso.Normal);
         _texto.textWrappingMode = TextWrappingModes.Normal;
 
         _escolhas = new GameObject("Escolhas", typeof(RectTransform));
@@ -64,28 +92,35 @@ public class TreinoMinigame : MonoBehaviour
     }
 
     /// <summary>
-    /// Botão de um treino no formato do botão Back, pintado com a cor do treino: fundo na cor, borda branca por cima
-    /// e o contorno de fora num tom mais claro da mesma cor.
+    /// Botão de um treino: o botão normal do jogo (o mesmo do Back; cinza no tema Windows 95) com o texto na cor do
+    /// status. Um contorno escuro fino nas letras deixa as cores claras (Defense) legíveis.
     /// </summary>
     private void Escolha(StatusTreino s, float x, float y)
     {
-        var cor = CuidadoDigimon.Cor(s);
-        var rt = FigmaUI.Ret(_escolhas.transform, "Treino_" + s, x, y, 395f, 133.5f);
-        var fundo = FigmaUI.Local(rt, "Fundo", 5f, 9f, 382f, 119.5f);
-        FigmaUI.Imagem(fundo, FigmaUI.S("botao_back_fundo_branco"), cor);
-        FigmaUI.Imagem(FigmaUI.Local(rt, "Borda", 5f, 9f, 382f, 119.5f), FigmaUI.S("botao_back_traco"));
-        var claro = Color.Lerp(cor, Color.white, 0.45f);
-        FigmaUI.Imagem(FigmaUI.Local(rt, "Contorno", 0, 0, 395f, 133.5f), FigmaUI.S("botao_back_contorno_branco"), claro);
-
-        // Fundo claro (amarelo): texto escuro e sem sombra, para dar para ler.
-        var claroDemais = cor.r * 0.3f + cor.g * 0.59f + cor.b * 0.11f > 0.6f;
         var valor = CrescimentoDigimon.NaLuta(_d, CrescimentoDigimon.DoTreino(s));
         var rotulo = CuidadoDigimon.NoTeto(_d, s) ? $"{CuidadoDigimon.Nome(s)} (MAX)" : $"{CuidadoDigimon.Nome(s)} ({valor})";
-        var t = FigmaUI.Texto(rt, rotulo, 34f, FigmaUI.Peso.Normal,
-            TextAlignmentOptions.Center, sombra: !claroDemais);
-        FigmaUI.Esticar(t.rectTransform);
-        if (claroDemais) t.color = new Color(0.12f, 0.12f, 0.16f);
-        FigmaUI.BotaoEm(rt, () => StartCoroutine(Treinar(s)));
+        var botao = FigmaUI.BotaoBack(_escolhas.transform, x, y, () => Pagar(s), rotulo);
+        botao.name = "Treino_" + s;
+        var t = botao.GetComponentInChildren<TMP_Text>();
+        if (t == null) return;
+        t.fontSize = 40f;
+        t.fontStyle |= FontStyles.Bold;
+        t.color = CuidadoDigimon.Cor(s);
+        t.fontMaterial.EnableKeyword("OUTLINE_ON");
+        t.outlineWidth = 0.15f;
+        t.outlineColor = new Color32(30, 30, 40, 255);
+        t.gameObject.AddComponent<SemContraste>(); // cor escolhida de propósito
+    }
+
+    /// <summary>Cobra o treino e começa (sem Bits suficientes, só avisa).</summary>
+    private void Pagar(StatusTreino s)
+    {
+        var p = PerfilJogador.Atual;
+        var custo = CustoBits(_d);
+        if (p.bits < custo) { AvisoNaTela.Mostrar($"Training costs {custo} BIT. You have {p.bits} BIT."); return; }
+        p.bits -= custo;
+        p.Salvar();
+        StartCoroutine(Treinar(s));
     }
 
     private IEnumerator Treinar(StatusTreino s)
@@ -95,10 +130,17 @@ public class TreinoMinigame : MonoBehaviour
         _titulo.text = $"{CuidadoDigimon.Nome(s)} Training";
         _texto.text = "Tap when the ring touches the circle!";
 
+        // Zona "Good" (dois anéis fracos), o alvo ("Perfect") e o anel que se mexe.
+        var zonaFora = Circulo("ZonaFora", new Color(1f, 1f, 1f, 0.18f));
+        var zonaDentro = Circulo("ZonaDentro", new Color(1f, 1f, 1f, 0.18f));
+        Tamanho(zonaFora, TamanhoAlvo + JanelaBom);
+        Tamanho(zonaDentro, TamanhoAlvo - JanelaBom);
         _alvo = Circulo("Alvo", new Color(1f, 1f, 1f, 0.9f));
-        _anel = Circulo("Anel", new Color(1f, 0.85f, 0.2f));
+        _anel = Circulo("Anel", CorAnel);
         Tamanho(_alvo, TamanhoAlvo);
-        _retorno = FigmaUI.TextoEm(_raiz, 87f, 1350f, 855f, 80f, "", 54f, FigmaUI.Peso.Negrito);
+        _retorno = FigmaUI.TextoEm(_raiz, 87f, 1345f, 855f, 90f, "", 62f, FigmaUI.Peso.Negrito);
+        var combo = FigmaUI.TextoEm(_raiz, 87f, 1275f, 855f, 65f, "", 44f, FigmaUI.Peso.Negrito);
+        var bolinhas = Bolinhas();
 
         // A tela inteira vira o botão de "agora!".
         var botao = gameObject.AddComponent<Button>();
@@ -106,35 +148,71 @@ public class TreinoMinigame : MonoBehaviour
         botao.transition = Selectable.Transition.None;
         botao.onClick.AddListener(() => _tocou = true);
 
+        // Preparar...
+        Tamanho(_anel, 0f);
+        foreach (var aviso in new[] { "Ready...", "Go!" })
+        {
+            Retorno(aviso, Color.white);
+            yield return new WaitForSeconds(0.6f);
+        }
+        Retorno("", Color.white);
+
         var pontos = 0;
         var perfeitos = 0;
+        var acertos = 0;
+        var seguidos = 0;
         for (var r = 0; r < Rodadas; r++)
         {
-            _texto.text = $"Round {r + 1} of {Rodadas} - tap when the ring touches the circle!";
+            // Da 3ª rodada em diante o anel às vezes nasce no centro e cresce (pega quem só decorou o ritmo).
+            var crescendo = r >= 2 && UnityEngine.Random.value < 0.45f;
+            var duracao = (1.7f - r * 0.1f) * UnityEngine.Random.Range(0.88f, 1.12f); // ~25% mais lento que antes (era 1,35)
+            _texto.text = $"Round {r + 1} of {Rodadas}  ·  " + (crescendo ? "the ring GROWS this time!" : "tap when the ring touches the circle!");
+            Tamanho(_anel, crescendo ? 0f : TamanhoInicial);
             yield return new WaitForSeconds(0.5f);
             _tocou = false;
-            var duracao = 1.35f - r * 0.1f;
-            var tam = 640f;
+            var tam = crescendo ? 0f : TamanhoInicial;
             var nota = 0;
             for (float t = 0; t < duracao * 1.25f; t += Time.deltaTime)
             {
-                tam = Mathf.Lerp(640f, 0f, t / duracao);
+                tam = crescendo ? Mathf.Lerp(0f, TamanhoInicial, t / duracao) : Mathf.Lerp(TamanhoInicial, 0f, t / duracao);
                 Tamanho(_anel, tam);
+                // O anel avisa a hora: verde dentro da zona Good, dourado no Perfect.
+                var dist = Mathf.Abs(tam - TamanhoAlvo);
+                _anel.GetComponent<Image>().color = dist < JanelaPerfeito ? CorPerfeito : dist < JanelaBom ? CorBom : CorAnel;
                 if (_tocou) break;
                 yield return null;
             }
-            var erro = Mathf.Abs(tam - TamanhoAlvo);
-            if (_tocou && erro < 25f) { nota = 2; perfeitos++; Retorno("Perfect!", new Color(1f, 0.85f, 0.2f)); }
-            else if (_tocou && erro < 70f) { nota = 1; Retorno("Good!", new Color(0.5f, 1f, 0.6f)); }
-            else Retorno(_tocou ? "Miss..." : "Too slow!", new Color(1f, 0.5f, 0.5f));
+            var erro = tam - TamanhoAlvo;
+            var cedo = crescendo ? erro < 0f : erro > 0f; // ainda não tinha chegado no círculo
+            Color cor;
+            if (_tocou && Mathf.Abs(erro) < JanelaPerfeito) { nota = 2; perfeitos++; Retorno("Perfect!", cor = CorPerfeito); }
+            else if (_tocou && Mathf.Abs(erro) < JanelaBom) { nota = 1; Retorno("Good!", cor = CorBom); }
+            else { Retorno(!_tocou ? "Too slow!" : cedo ? "Too early!" : "Too late!", cor = CorErro); }
+            bolinhas[r].color = cor;
+            if (nota > 0)
+            {
+                acertos++;
+                seguidos++;
+                StartCoroutine(Pulsar(_alvo, cor));
+            }
+            else seguidos = 0;
+            combo.text = seguidos >= 2 ? $"Combo x{seguidos}!" : "";
+            combo.color = CorPerfeito;
             pontos += nota;
             _pet.AnimarTreino(_status, nota > 0);
             yield return new WaitForSeconds(0.9f);
         }
 
+        // Acertou todas as rodadas: bônus.
+        var semErro = acertos == Rodadas;
+        if (semErro) pontos += BonusSemErro;
+
         Destroy(botao);
         Destroy(_anel.gameObject);
         Destroy(_alvo.gameObject);
+        Destroy(zonaFora.gameObject);
+        Destroy(zonaDentro.gameObject);
+        combo.text = semErro ? $"Flawless! +{BonusSemErro} bonus" : "";
         var antes = CuidadoDigimon.Treinar(_d, _status, pontos);
         var ganhos = CrescimentoDigimon.TextoGanhos(_d, antes, "   ");
         var nivel = perfeitos == Rodadas ? "Perfect training!" : pontos >= 6 ? "Great training!" : pontos >= 3 ? "Good training." : "Weak training...";
@@ -149,6 +227,40 @@ public class TreinoMinigame : MonoBehaviour
         _texto.rectTransform.sizeDelta = new Vector2(_texto.rectTransform.sizeDelta.x, 300f);
         if (pontos >= 6) _pet.Comemorar();
         FigmaUI.BotaoBack(_raiz, (FigmaUI.Largura - 395f) / 2f, 1440f, Fechar, "OK");
+    }
+
+    /// <summary>Uma bolinha por rodada embaixo do texto (cinza = falta; dourado/verde/vermelho = resultado).</summary>
+    private Image[] Bolinhas()
+    {
+        const float lado = 30f, espaco = 22f;
+        var x0 = CentroX - (Rodadas * lado + (Rodadas - 1) * espaco) / 2f;
+        var lista = new Image[Rodadas];
+        for (var i = 0; i < Rodadas; i++)
+        {
+            var img = FigmaUI.Imagem(FigmaUI.Ret(_raiz, "Rodada" + i, x0 + i * (lado + espaco), 790f, lado, lado), FigmaUI.Arredondado(),
+                new Color(1f, 1f, 1f, 0.3f));
+            img.type = Image.Type.Sliced;
+            img.pixelsPerUnitMultiplier = 1.25f; // cantos maiores que a bolinha: fica redonda
+            lista[i] = img;
+        }
+        return lista;
+    }
+
+    /// <summary>Acertou: o alvo brilha na cor do acerto e dá um "pulo".</summary>
+    private IEnumerator Pulsar(RectTransform alvo, Color cor)
+    {
+        var img = alvo.GetComponent<Image>();
+        var corBase = img.color;
+        for (float t = 0; t < 0.25f && alvo != null; t += Time.deltaTime)
+        {
+            var k = Mathf.Sin(t / 0.25f * Mathf.PI);
+            alvo.localScale = Vector3.one * (1f + 0.2f * k);
+            img.color = Color.Lerp(corBase, cor, k);
+            yield return null;
+        }
+        if (alvo == null) yield break;
+        alvo.localScale = Vector3.one;
+        img.color = corBase;
     }
 
     private RectTransform Circulo(string nome, Color cor)

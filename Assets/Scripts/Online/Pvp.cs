@@ -114,7 +114,7 @@ public static class Pvp
             p.bits += bits;
             foreach (var it in itens) p.AdicionarItem(it.Item, it.Quantidade);
             TelaRecompensa.Enfileirar(new TelaRecompensa.Recompensa { Bits = bits, Itens = itens.ToArray() });
-            AvisoNaTela.Mostrar($"PvP season over! Best rank: {Divisoes[nivel].nome}");
+            AvisoNaTela.Mostrar($"Coliseum season over! Best rank: {Divisoes[nivel].nome}");
         }
         foreach (var r in p.pvpRating) r.quantidade = PontosIniciais + (r.quantidade - PontosIniciais) / 2;
         p.pvpMelhor.Clear();

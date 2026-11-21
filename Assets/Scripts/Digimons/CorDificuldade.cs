@@ -23,13 +23,18 @@ public static class CorDificuldade
         return r > 1.15f ? Dificil : Color.white; // só os difíceis ficam vermelhos; fáceis e parecidos, brancos
     }
 
+    /// <summary>Já apareceu um selvagem com o anel vermelho (o Jijimon explica a cor na primeira vez).</summary>
+    public static bool ApareceuVermelho { get; private set; }
+
     /// <summary>Selvagem: anel visível e colorido pela dificuldade.</summary>
     public static void Aplicar(WildDigimon w)
     {
         if (w == null || w.Ficha == null) return;
         var parceiro = PerfilJogador.Atual.Parceiro;
-        var dp = CrescimentoDigimon.DP(new Digimon(w.Ficha, Mathf.Max(1, w.Nivel)));
-        PrepararMapa(w.gameObject, Cor(dp, parceiro != null ? CrescimentoDigimon.DP(parceiro) : 0));
+        var dp = CrescimentoDigimon.DP(Digimon.Selvagem(w.Ficha, Mathf.Max(1, w.Nivel)));
+        var cor = Cor(dp, parceiro != null ? CrescimentoDigimon.DP(parceiro) : 0);
+        if (cor == Dificil) ApareceuVermelho = true;
+        PrepararMapa(w.gameObject, cor);
     }
 
     /// <summary>

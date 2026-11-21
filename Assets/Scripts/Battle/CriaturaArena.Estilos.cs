@@ -21,10 +21,23 @@ public partial class CriaturaArena
     }
 
     /// <summary>Estilos que terminam de perto do inimigo (o Digimon pula de volta depois).</summary>
+    private static bool TerminaDePerto(Tecnica t) => TerminaDePerto(t.Estilo) || (t.Estilo == EstiloTecnica.Tornado && t.Forma == "funil"); // tornado em volta dele: termina colado no alvo
+
     private static bool TerminaDePerto(EstiloTecnica e) =>
         e == EstiloTecnica.Golpe || e == EstiloTecnica.Corte || e == EstiloTecnica.Investida || e == EstiloTecnica.Espinhos || e == EstiloTecnica.Garras;
 
     private IEnumerator ExecutarEstilo(Tecnica t, Color cor)
+    {
+        // Som em loop (Vitrine): toca enquanto o efeito dura. No sopro ele começa e para junto com a partícula
+        // (EstiloSopro); nos outros, do começo ao fim do estilo.
+        SomLoop loop = null;
+        if (!string.IsNullOrEmpty(t.SomLoop) && t.Estilo != EstiloTecnica.Sopro)
+            loop = Sons.Loop(t.SomLoop, () => this != null && Vivo && _estado == Estado.Agindo);
+        yield return ExecutarEstiloSemSom(t, cor);
+        if (loop != null) loop.Parar();
+    }
+
+    private IEnumerator ExecutarEstiloSemSom(Tecnica t, Color cor)
     {
         switch (t.Estilo)
         {
@@ -65,14 +78,28 @@ public partial class CriaturaArena
     {
         // Escala da técnica (coluna do tecnicas.txt): ex.: Pepper Breath 0,5 = bola de fogo pela metade.
         var escala = FxTam(t);
-        var carga = EfeitosBatalha.Carga(transform, PontoDisparoLocal(), _altura * (0.22f + 0.18f * Forca(t)) * escala, cor, 0.4f);
+        // forma=chama: antes de disparar, uma chama cartoon sai da boca (Pepper Breath).
+        ParticleSystem chama = null;
+        if (t.Forma == "chama")
+        {
+            // Chama cartoon animada (folha 4x4) saindo da boca para a frente e um pouco para cima.
+            var frente = (transform.forward * 0.85f + Vector3.up * 0.35f).normalized;
+            chama = ChamaCartoon(PontoDaBoca(), frente, _altura * 0.28f * escala, transform, t.Cor);
+            yield return new WaitForSeconds(0.4f);
+        }
+        var carga = EfeitosBatalha.Carga(transform, SaidaLocal(t), _altura * (0.22f + 0.18f * Forca(t)) * escala, cor, 0.4f);
         yield return FxCarga(t, 0.4f);
         if (carga != null) Destroy(carga);
+        if (chama != null)
+        {
+            chama.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            Destroy(chama.gameObject, 0.7f);
+        }
         if (!Pronto()) yield break;
         var n = FxQtd(t, 1);
         for (var i = 0; i < n && Pronto(); i++)
         {
-            StartCoroutine(Voar(t, inimigo, Boca(), _altura * (0.18f + 0.14f * Forca(t)) * escala, Perto * 7f * FxVel(t), cor, 1f / n,
+            StartCoroutine(Voar(t, inimigo, Saida(t), _altura * (0.18f + 0.14f * Forca(t)) * escala, Perto * 7f * FxVel(t), cor, 1f / n,
                 desvioMira: n > 1 ? _altura * 0.15f : 0f));
             if (i < n - 1) yield return new WaitForSeconds(0.15f);
         }
@@ -81,6 +108,12 @@ public partial class CriaturaArena
 
     /// <summary>Vários disparos pequenos em sequência (mísseis, agulhas, penas, flechas...).</summary>
     private IEnumerator EstiloRajada(Tecnica t, Color cor)
+    {
+        if (t.Forma == "balas") { yield return EstiloBalas(t, cor); yield break; } // metralhadora dos braços (Gargo Pellets)
+        yield return EstiloRajadaNormal(t, cor);
+    }
+
+    private IEnumerator EstiloRajadaNormal(Tecnica t, Color cor)
     {
         var carga = EfeitosBatalha.Carga(transform, PontoDisparoLocal(), _altura * 0.2f * FxTam(t), cor, 0.3f * FxMultCarga(t));
         yield return FxCarga(t, 0.3f);
@@ -99,12 +132,15 @@ public partial class CriaturaArena
     private IEnumerator EstiloEsferaGigante(Tecnica t, Color cor)
     {
         var acima = new Vector3(0f, _altura * (0.9f + 0.5f * FxTam(t)), _altura * 0.1f);
-        var carga = EfeitosBatalha.Carga(transform, acima, _altura * 0.75f * FxTam(t), cor, 0.9f * FxMultCarga(t));
+        // origem=boca (ex.: Nova Blast do Greymon): a bola junta e sai da boca, um pouco à frente do focinho.
+        var daBoca = t.Origem == "boca";
+        if (daBoca) acima = Quaternion.Inverse(transform.rotation) * (PontoDaBoca() - transform.position) + Vector3.forward * (_altura * 0.25f * FxTam(t));
+        var carga = EfeitosBatalha.Carga(transform, acima, _altura * (daBoca ? 0.45f : 0.75f) * FxTam(t), cor, 0.9f * FxMultCarga(t));
         // Energia sendo puxada de volta para a esfera.
         EfeitosBatalha.Emitir("Juntando", transform.position + transform.rotation * acima, Quaternion.identity, new EfeitosBatalha.Particulas
         {
             Cor = cor, Tamanho = _altura * 0.1f, Vida = 0.5f, Velocidade = -_altura * 2.2f, Taxa = 90f,
-            Forma = ParticleSystemShapeType.Sphere, Raio = _altura * 1.1f, Duracao = 0.8f
+            Forma = ParticleSystemShapeType.Sphere, Raio = _altura * (daBoca ? 0.6f : 1.1f), Duracao = 0.8f
         });
         yield return FxCarga(t, 0.9f);
         if (carga != null) Destroy(carga);
@@ -142,6 +178,8 @@ public partial class CriaturaArena
         for (var i = 0; i < n && Pronto(); i++)
         {
             var tamanho = _altura * Random.Range(0.11f, 0.19f) * FxTam(t);
+            // Som de bolha a cada soprada (sem som escolhido na Vitrine), mais agudo nas bolhas pequenas.
+            if (string.IsNullOrEmpty(t.Som)) Sons.Tocar(Sons.Bolha, 0.55f, Random.Range(1.05f, 1.35f));
             StartCoroutine(VoarBolha(t, inimigo, tamanho, corBolha, 1.1f / n, true));
             if (Random.value < 0.7f)
                 StartCoroutine(VoarBolha(t, inimigo, tamanho * Random.Range(0.3f, 0.5f), corBolha, 0f, false));
@@ -168,7 +206,7 @@ public partial class CriaturaArena
         // Leque: cada bolha sai um pouco para o lado e para cima; mira onde o alvo vai estar.
         var velocidade = Perto * Random.Range(2.6f, 3.6f) * FxVel(t);
         var tempoVoo = Vector3.Distance(inicio, alvo.Centro()) / Mathf.Max(0.0001f, velocidade);
-        var mira = alvo.Centro() + new Vector3(alvo._velocidade.x, 0f, alvo._velocidade.z) * tempoVoo * Esperteza;
+        var mira = alvo.Centro() + new Vector3(alvo._velocidade.x, 0f, alvo._velocidade.z) * tempoVoo * EspertezaLonge;
         var direcao = (mira - inicio).normalized;
         var lado = Vector3.Cross(Vector3.up, direcao).normalized;
         var abertura = lado * Random.Range(-0.35f, 0.35f) + Vector3.up * Random.Range(0.05f, 0.3f);
@@ -360,7 +398,7 @@ public partial class CriaturaArena
 
         bola.transform.position = inicio;
         var tempoVoo = Vector3.Distance(inicio, alvo.Centro()) / Mathf.Max(0.0001f, velocidade);
-        var mira = alvo.Centro() + new Vector3(alvo._velocidade.x, 0f, alvo._velocidade.z) * tempoVoo * Esperteza
+        var mira = alvo.Centro() + new Vector3(alvo._velocidade.x, 0f, alvo._velocidade.z) * tempoVoo * EspertezaLonge
                    + Random.insideUnitSphere * desvioMira;
         var pulso = bola.transform.localScale;
         var direcao = (mira - inicio).normalized;
@@ -400,12 +438,18 @@ public partial class CriaturaArena
     /// <summary>Feixe contínuo em linha reta (Supreme Cannon, Hand of Fate...). Acerta quem estiver na linha.</summary>
     private IEnumerator EstiloRaio(Tecnica t, Color cor)
     {
+        if (t.Forma == "triangulo") { yield return EstiloTriangulo(t, cor); yield break; } // laser triangular (Tri-Beam)
+        yield return EstiloRaioNormal(t, cor);
+    }
+
+    private IEnumerator EstiloRaioNormal(Tecnica t, Color cor)
+    {
         var carga = EfeitosBatalha.Carga(transform, PontoDisparoLocal(), _altura * 0.35f * FxTam(t), cor, 0.45f * FxMultCarga(t));
         yield return FxCarga(t, 0.45f);
         if (carga != null) Destroy(carga);
         if (!Pronto()) yield break;
         var a = Boca();
-        var mira = inimigo.Centro() + new Vector3(inimigo._velocidade.x, 0f, inimigo._velocidade.z) * 0.1f * Esperteza;
+        var mira = inimigo.Centro() + new Vector3(inimigo._velocidade.x, 0f, inimigo._velocidade.z) * 0.1f * EspertezaLonge;
         var dir = (mira - a).normalized;
         var b = mira + dir * _altura;
         var largura = _altura * (0.18f + 0.12f * Forca(t)) * FxTam(t);
@@ -452,6 +496,8 @@ public partial class CriaturaArena
             Forma = ParticleSystemShapeType.Cone, Angulo = 12f * largura, Raio = _altura * 0.05f * largura, Duracao = jorro,
             Crescer = true, Ruido = _altura * 0.25f * largura
         });
+        // Som em loop só enquanto o jato está saindo (para junto com a partícula).
+        var loopSopro = Sons.Loop(t.SomLoop, () => this != null && Vivo, fx != null ? fx : particulasSopro != null ? particulasSopro.gameObject : null);
         // Sem fumaça (ajuste da Vitrine): desliga a fumaça do efeito pronto.
         if (t.SemFumaca && fx != null)
             foreach (var ps in fx.GetComponentsInChildren<ParticleSystem>(true))
@@ -613,7 +659,7 @@ public partial class CriaturaArena
     {
         EfeitosBatalha.Aura(transform, _altura, cor);
         if (!InimigoVivo) yield break;
-        var centro = Chao(inimigo.transform.position + new Vector3(inimigo._velocidade.x, 0f, inimigo._velocidade.z) * 0.5f * Esperteza);
+        var centro = Chao(inimigo.transform.position + new Vector3(inimigo._velocidade.x, 0f, inimigo._velocidade.z) * 0.5f * EspertezaLonge);
         var raio = Perto * 1.6f * FxArea(t);
         AnelNoChao(centro, raio * 2f, raio * 2f, 0.8f, new Color(1f, 0.3f, 0.2f, 0.8f)); // aviso
         yield return FxCarga(t, 0.6f);
@@ -648,9 +694,10 @@ public partial class CriaturaArena
         if (this != null && InimigoVivo && Dentro(inimigo, destino, Perto * 0.9f * Mathf.Max(FxTam(t), 0.5f))) Acertar(inimigo, t, fracao);
     }
 
-    /// <summary>Redemoinho que vai até o alvo, curvando um pouco atrás dele.</summary>
+    /// <summary>Redemoinho que vai até o alvo, curvando um pouco atrás dele (forma=funil: tornado em volta do próprio Digimon).</summary>
     private IEnumerator EstiloTornado(Tecnica t, Color cor)
     {
+        if (t.Forma == "funil") { yield return EstiloTornadoGiro(t, cor); yield break; }
         yield return FxCarga(t, 0.3f);
         if (!Pronto()) yield break;
         var tornado = new GameObject("Tornado_" + t.Nome);
@@ -677,12 +724,105 @@ public partial class CriaturaArena
         yield return new WaitForSeconds(0.2f);
     }
 
+    /// <summary>Girando no tornado: a FixedUpdate não vira ele para o inimigo (senão ele não gira).</summary>
+    private bool _girandoNoTornado;
+
+    /// <summary>
+    /// Tornado em volta do Digimon (Terrier Tornado): o funil verde nasce em volta dele enquanto ele gira no lugar;
+    /// depois ele avança rápido até o inimigo girando dentro do tornado e acerta ao colidir. Medidas (Vitrine):
+    /// Altura do tornado (AlturaFx), Largura (Diametro), Largura embaixo/em cima (DiametroInicio/Fim), Giro (GiroFx),
+    /// Opacidade, Velocidade (da investida), Tempo de preparação (girando no lugar), Área (distância do acerto).
+    /// </summary>
+    private IEnumerator EstiloTornadoGiro(Tecnica t, Color cor)
+    {
+        if (!Pronto()) yield break;
+        var cor2 = t.Cor2 ?? Color.Lerp(cor, Color.white, 0.45f);
+        var altura = _altura * 1.35f * t.AlturaFx * FxTam(t);
+        var largura = _altura * t.Diametro * FxTam(t);
+        var raioBase = largura * 0.45f * t.DiametroInicio;
+        var raioTopo = largura * 0.75f * t.DiametroFim;
+        var giro = Mathf.Max(0f, t.GiroFx);
+
+        var tornado = new GameObject("Tornado_" + t.Nome);
+        _disparos.Add(tornado);
+        tornado.transform.position = Chao(transform.position);
+        var funil = tornado.AddComponent<FunilTornado>();
+        // Sem o miolo escuro: dá para ver o Digimon girando lá dentro.
+        funil.Montar(cor, cor2, altura, raioBase, raioTopo, false, t.Opacidade, giro);
+        EfeitosBatalha.Emitir("PoeiraTornado", tornado.transform.position, Quaternion.Euler(-90f, 0f, 0f), new EfeitosBatalha.Particulas
+        {
+            Cor = new Color(cor.r * 0.7f, cor.g * 0.7f, cor.b * 0.6f, 0.7f), Tamanho = largura * 0.35f, Vida = 0.6f, Velocidade = largura * 0.6f, Taxa = 50f,
+            Forma = ParticleSystemShapeType.Circle, Raio = raioBase * 1.2f, Duracao = 10f, Gravidade = -0.05f, Textura = EfeitosBatalha.Tex("smoke_05"), Giro = 120f
+        }, tornado.transform);
+        EfeitosBatalha.Emitir("DetritosTornado", tornado.transform.position, Quaternion.Euler(-90f, 0f, 0f), new EfeitosBatalha.Particulas
+        {
+            Cor = Color.Lerp(cor, Color.white, 0.3f), Tamanho = largura * 0.05f, Vida = 0.7f, Velocidade = altura * 1.2f, Taxa = 50f,
+            Forma = ParticleSystemShapeType.Cone, Angulo = 25f, Raio = raioBase, Duracao = 10f, Ruido = largura * 0.6f, Giro = 400f
+        }, tornado.transform);
+
+        var graus = 1440f * Mathf.Max(0.2f, giro); // giro do Digimon (graus/s)
+        void Girar()
+        {
+            transform.Rotate(0f, graus * Time.deltaTime, 0f, Space.World);
+            if (tornado != null) tornado.transform.position = Chao(transform.position); // o tornado vai com ele
+        }
+
+        _girandoNoTornado = true;
+        try
+        {
+            // 1) Gira no lugar enquanto o tornado cresce em volta.
+            var carga = Mathf.Max(0.15f, 0.45f * FxMultCarga(t));
+            for (float k = 0f; k < carga && Vivo && _estado == Estado.Agindo; k += Time.deltaTime) { Girar(); yield return null; }
+            if (!Pronto()) yield break;
+
+            // 2) Avança girando até o inimigo, mais rápido que a investida, e acerta ao colidir.
+            var dir = (inimigo.transform.position - transform.position).Plano();
+            var distancia = dir.magnitude + Perto * 0.6f;
+            dir = dir.sqrMagnitude > 1e-8f ? dir.normalized : transform.forward;
+            EfeitosBatalha.Poeira(transform.position, _altura * 0.7f);
+            var velocidade = Perto * 18f * FxVel(t);
+            var acertou = false;
+            for (var andado = 0f; andado < distancia && Vivo && _estado == Estado.Agindo; andado += velocidade * Time.deltaTime)
+            {
+                MoverPara(transform.position + dir * velocidade * Time.deltaTime);
+                Girar();
+                if (!acertou && InimigoVivo && DistanciaAte(inimigo) <= Perto * 0.9f * FxArea(t))
+                {
+                    acertou = true;
+                    EfeitosBatalha.Impacto(inimigo.Centro(), _altura * 0.6f, cor, true);
+                    Acertar(inimigo, t, 1f);
+                    break; // bateu: para ali (o recuo leva ele de volta)
+                }
+                yield return null;
+            }
+            if (!acertou) Errou(inimigo);
+
+            // 3) Ainda gira um instante enquanto o tornado se desfaz.
+            for (float k = 0f; k < 0.2f && Vivo; k += Time.deltaTime) { Girar(); yield return null; }
+        }
+        finally
+        {
+            _girandoNoTornado = false;
+            if (tornado != null)
+            {
+                _disparos.Remove(tornado);
+                foreach (var ps in tornado.GetComponentsInChildren<ParticleSystem>()) ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                funil.Sumir(0.45f);
+            }
+            if (InimigoVivo)
+            {
+                var encarar = (inimigo.transform.position - transform.position).Plano();
+                if (encarar.sqrMagnitude > 1e-6f) transform.rotation = Quaternion.LookRotation(encarar); // volta a encarar o inimigo
+            }
+        }
+    }
+
     /// <summary>Coluna que explode do chão embaixo do alvo (luz, fogo, trevas, gelo). Avisa no chão antes.</summary>
     private IEnumerator EstiloPilar(Tecnica t, Color cor)
     {
         EfeitosBatalha.Aura(transform, _altura, cor);
         if (!InimigoVivo) yield break;
-        var centro = Chao(inimigo.transform.position + new Vector3(inimigo._velocidade.x, 0f, inimigo._velocidade.z) * 0.4f * Esperteza);
+        var centro = Chao(inimigo.transform.position + new Vector3(inimigo._velocidade.x, 0f, inimigo._velocidade.z) * 0.4f * EspertezaLonge);
         var raio = Perto * 1.1f * FxArea(t);
         AnelNoChao(centro, raio * 2f, raio * 1.6f, 0.55f, cor);
         yield return FxCarga(t, 0.55f);
@@ -727,6 +867,13 @@ public partial class CriaturaArena
     /// <summary>Soco, chute, cabeçada, mordida: o bote com impacto forte.</summary>
     private IEnumerator EstiloGolpe(Tecnica t, Color cor)
     {
+        if (t.Forma == "uppercut") { yield return EstiloUppercut(t, cor); yield break; } // soco subindo com fogo nas mãos (Bunny Pummel)
+        if (t.Forma == "soco") { yield return EstiloSoco(t, cor); yield break; } // socos com rastro e onda de choque (CriaturaArena.Cortes.cs)
+        yield return EstiloGolpeNormal(t, cor);
+    }
+
+    private IEnumerator EstiloGolpeNormal(Tecnica t, Color cor)
+    {
         yield return Investida(0.3f * FxMultCarga(t), 0.8f);
         if (!Pronto()) yield break;
         if (DistanciaAte(inimigo) <= Perto * 1.5f * FxArea(t))
@@ -737,33 +884,13 @@ public partial class CriaturaArena
         else Errou(inimigo);
     }
 
-    /// <summary>Garra, espada, lâmina: o bote com cortes brilhando no alvo.</summary>
-    private IEnumerator EstiloCorte(Tecnica t, Color cor)
-    {
-        yield return Investida(0.25f * FxMultCarga(t), 0.85f);
-        if (!Pronto()) yield break;
-        var alvo = inimigo.Centro();
-        var cortes = FxQtd(t, t.Poder >= 90 ? 3 : 2);
-        var acertou = DistanciaAte(inimigo) <= Perto * 1.5f * FxArea(t);
-        // Corte em X pronto (de fogo ou gelo quando o golpe é desse elemento), virado para a câmera.
-        var chaveCorte = VfxBatalha.Tem("corte_" + t.Atributo) ? "corte_" + t.Atributo : "corte";
-        var paraCamera = Camera.main != null ? Quaternion.LookRotation(Camera.main.transform.position - alvo) : Quaternion.identity;
-        VfxBatalha.Tocar(chaveCorte, alvo, paraCamera, _altura * FxTam(t));
-        for (var i = 0; i < cortes; i++)
-        {
-            // Traço largo na cor do ataque + miolo branco (testado no Unity: só o fino quase não aparecia).
-            var arco = Arco(alvo, _altura * 0.6f * FxTam(t), i * 55f - 30f);
-            EfeitosBatalha.Linha("Corte", arco, _altura * 0.16f * FxTam(t), new Color(cor.r, cor.g, cor.b, 0.9f), 0.3f);
-            EfeitosBatalha.Linha("CorteMiolo", arco, _altura * 0.06f, t.Cor2 ?? Color.white, 0.3f);
-            EfeitosBatalha.Impacto(arco[arco.Length / 2], _altura * 0.35f, cor, false);
-            yield return new WaitForSeconds(0.07f);
-        }
-        if (acertou && InimigoVivo) Acertar(inimigo, t, 1f); else Errou(inimigo);
-    }
+    /// <summary>Garra, espada, lâmina: traços de lâmina animados (X, diagonal, vertical): CriaturaArena.Cortes.cs.</summary>
+    private IEnumerator EstiloCorte(Tecnica t, Color cor) => EstiloCorteNovo(t, cor);
 
     /// <summary>O corpo todo avança atravessando o alvo (chifradas, broca giratória).</summary>
     private IEnumerator EstiloInvestida(Tecnica t, Color cor)
     {
+        if (t.Forma == "voadora") { yield return EstiloChuteVoador(t, cor); _duracaoRecuo = 0.05f; yield break; } // chute voador pegando fogo (CriaturaArena.Voadora.cs)
         EfeitosBatalha.Emitir("Impulso", transform.position, Quaternion.Euler(-90f, 0f, 0f), new EfeitosBatalha.Particulas
         {
             Cor = cor, Tamanho = _altura * 0.15f, Vida = 0.35f, Velocidade = _altura * 1.5f, Taxa = 90f,
@@ -1013,7 +1140,7 @@ public partial class CriaturaArena
         if (carga != null) Destroy(carga);
         if (!Pronto()) yield break;
         var a = Boca();
-        var mira = inimigo.Centro() + new Vector3(inimigo._velocidade.x, 0f, inimigo._velocidade.z) * 0.1f * Esperteza;
+        var mira = inimigo.Centro() + new Vector3(inimigo._velocidade.x, 0f, inimigo._velocidade.z) * 0.1f * EspertezaLonge;
         var dir = (mira - a).normalized;
         var b = mira + dir * _altura;
         var largura = _altura * (0.34f + 0.14f * Forca(t)) * FxTam(t);
@@ -1087,6 +1214,12 @@ public partial class CriaturaArena
 
     /// <summary>Míssil de metal (Garuru Tomahawk): sai rápido numa parábola baixa, soltando fumaça, e explode em fogo.</summary>
     private IEnumerator EstiloMissil(Tecnica t, Color cor)
+    {
+        if (t.Forma == "maos") { yield return EstiloMisseisDasMaos(t, cor); yield break; } // um míssil de cada mão (Rapid Fire)
+        yield return EstiloMissilNormal(t, cor);
+    }
+
+    private IEnumerator EstiloMissilNormal(Tecnica t, Color cor)
     {
         // O modelo já tem o míssil (MetalGarurumon: J_tomahawk na special02): ele mesmo voa até o inimigo.
         var ossoMissil = AcharOsso("J_tomahawk");
@@ -1412,7 +1545,7 @@ public partial class CriaturaArena
         }, cauda);
 
         var tempo = Mathf.Clamp(Vector3.Distance(inicio, alvo.Centro()) / (Perto * 7f), 0.35f, 1.2f) / FxVel(t);
-        var destino = alvo.transform.position + new Vector3(alvo._velocidade.x, 0f, alvo._velocidade.z) * tempo * Esperteza
+        var destino = alvo.transform.position + new Vector3(alvo._velocidade.x, 0f, alvo._velocidade.z) * tempo * EspertezaLonge
                       + Vector3.up * alvo._altura * 0.35f;
         var anterior = inicio;
         for (float k = 0f; k < tempo; k += Time.deltaTime)
@@ -1759,6 +1892,10 @@ public partial class CriaturaArena
     private IEnumerator EstiloPortal(Tecnica t, Color cor)
     {
         if (!Pronto()) yield break;
+        // forma=simbolo (Talisman of Light): desenha um símbolo no lugar do círculo e das portas.
+        var nomeSimbolo = NomeDoSimbolo(t);
+        var desenho = nomeSimbolo != null ? Simbolo(nomeSimbolo) : null;
+        if (desenho != null) { yield return EstiloSimbolo(t, desenho); yield break; }
         var alvo = inimigo;
         var corPortal = t.Cor ?? new Color(1f, 0.84f, 0.35f);
         var corVortice = t.Cor2 ?? new Color(0.32f, 0.08f, 0.5f);
@@ -1959,7 +2096,10 @@ public partial class CriaturaArena
         var alvo = inimigo;
         var corEsfera = t.Cor ?? new Color(1f, 0.9f, 0.55f);
         var corRastro = t.Cor2 ?? corEsfera;
-        var n = FxQtd(t, 7);
+        // origem=caudas (Fox Tail Inferno): uma esfera na ponta de cada cauda, presa nela enquanto carrega.
+        var pontas = t.Origem == "caudas" ? PontasDasCaudas() : null;
+        if (pontas != null && pontas.Count == 0) pontas = null;
+        var n = pontas != null ? pontas.Count : FxQtd(t, 7);
         var paraAlvo = (alvo.transform.position - transform.position).Plano();
         paraAlvo = paraAlvo.sqrMagnitude > 1e-6f ? paraAlvo.normalized : transform.forward;
         var plano = Quaternion.LookRotation(paraAlvo, Vector3.up);
@@ -1967,11 +2107,16 @@ public partial class CriaturaArena
         var cima = plano * Vector3.up;
         var raioFormacao = _altura * 0.55f * FxTam(t);
         var centro = Centro() + Vector3.up * (_altura * 0.75f) + paraAlvo * (_altura * 0.25f);
-        var tamanho = _altura * 0.16f * FxTam(t);
+        var tamanho = _altura * 0.16f * FxTam(t) * (pontas != null ? 1.3f : 1f);
 
         // Posição de cada esfera na formação: a primeira no centro, as outras num círculo em volta.
         Vector3 Lugar(int i, float giro)
         {
+            if (pontas != null)
+            {
+                var (osso, ponta) = pontas[i];
+                return osso != null ? osso.TransformPoint(ponta) : centro; // segue a cauda quando ela mexe
+            }
             if (i == 0 || n == 1) return centro;
             var a = (giro + (i - 1) / (float)(n - 1) * 360f) * Mathf.Deg2Rad;
             return centro + (direita * Mathf.Cos(a) + cima * Mathf.Sin(a)) * raioFormacao;
@@ -1985,6 +2130,21 @@ public partial class CriaturaArena
         {
             var e = new GameObject("EsferaLuz");
             e.transform.position = Lugar(i, giroFormacao);
+            if (pontas != null)
+            {
+                // Nas caudas: bola de fogo sólida (não só brilho somado, que some contra o fundo claro do AR).
+                var bola = EfeitosBatalha.PlacaSolta(Formas.Circulo(), new Color(corEsfera.r, corEsfera.g, corEsfera.b, 0.95f), e.transform.position, tamanho * 1.15f);
+                bola.transform.SetParent(e.transform, true);
+                var dentro = EfeitosBatalha.PlacaSolta(Formas.Circulo(), Color.Lerp(corEsfera, Color.white, 0.75f), e.transform.position, tamanho * 0.6f);
+                dentro.transform.SetParent(e.transform, true);
+                foreach (var r in dentro.GetComponentsInChildren<Renderer>()) r.sortingOrder = 1;
+                EfeitosBatalha.Emitir("FogoCauda", e.transform.position, Quaternion.identity, new EfeitosBatalha.Particulas
+                {
+                    Cor = corEsfera, Tamanho = tamanho * 0.9f, Vida = 0.3f, Velocidade = tamanho * 0.8f, Taxa = 40f,
+                    Forma = ParticleSystemShapeType.Sphere, Raio = tamanho * 0.3f, Duracao = 3f, Gravidade = -0.3f,
+                    Textura = EfeitosBatalha.Tex("flame_02"), Giro = 150f
+                }, e.transform);
+            }
             var brilho = EfeitosBatalha.PlacaSolta(EfeitosBatalha.Tex("light_01"), corEsfera, e.transform.position, tamanho * 4f, aditivo: true);
             brilho.transform.SetParent(e.transform, true);
             var miolo = EfeitosBatalha.PlacaSolta(EfeitosBatalha.Tex("light_03"), EfeitosBatalha.FundoClaro ? EfeitosBatalha.Claro(corEsfera, 1f) : Color.white, e.transform.position, tamanho * 1.6f, aditivo: true);
@@ -2029,6 +2189,31 @@ public partial class CriaturaArena
             yield return new WaitForSeconds(0.08f);
         }
         yield return new WaitForSeconds(0.35f / FxVel(t));
+    }
+
+    /// <summary>
+    /// Quanto a cauda continua depois do último osso, em comprimentos do osso anterior (medido na malha do Kyubimon:
+    /// a ponta fica 0,8 a 0,99 osso depois do último; 0,9 fica na ponta sem sair dela).
+    /// </summary>
+    private const float PontaAlemDoOsso = 0.9f;
+
+    /// <summary>
+    /// As pontas das caudas do modelo: os últimos ossos de cada cadeia embaixo do osso raiz da cauda (J_tail_root;
+    /// sem ele, os ossos "tail" sem filho) e onde fica a ponta, no espaço do osso (acompanha a cauda balançando).
+    /// </summary>
+    private List<(Transform osso, Vector3 ponta)> PontasDasCaudas()
+    {
+        var lista = new List<(Transform, Vector3)>();
+        var raiz = AcharOsso("J_tail_root");
+        var ossos = raiz != null ? raiz.GetComponentsInChildren<Transform>(true) : GetComponentsInChildren<Transform>(true);
+        foreach (var o in ossos)
+        {
+            if (o == raiz || o.childCount > 0 || o.parent == null) continue;
+            if (raiz == null && !o.name.ToLowerInvariant().Contains("tail")) continue;
+            var ponta = o.position + (o.position - o.parent.position) * PontaAlemDoOsso;
+            lista.Add((o, o.InverseTransformPoint(ponta)));
+        }
+        return lista;
     }
 
     /// <summary>Uma esfera de luz voando até o alvo (segue ele) com rastro, explodindo em luz.</summary>
@@ -2336,7 +2521,7 @@ public partial class CriaturaArena
         if (!Pronto()) yield break;
         var alvo = inimigo;
         var n = FxQtd(t, 8);
-        var tam = _altura * 0.42f * FxTam(t);
+        var tam = _altura * 0.42f * FxTam(t) * (t.Forma == "dragao" ? 1.35f : 1f); // cabeça de dragão: um pouco maior que a pena
         for (var i = 0; i < n && Pronto(); i++)
         {
             Vector3 saida;
@@ -2370,9 +2555,10 @@ public partial class CriaturaArena
         Destroy(placa.GetComponent<Collider>());
         placa.name = "Pena";
         placa.transform.SetParent(pena.transform, false);
-        placa.transform.localScale = new Vector3(tam * 0.32f, tam, 1f) * EfeitosBatalha.Escala;
+        var dragao = t.Forma == "dragao"; // forma=dragao (Dragon Wheel): cabeça de dragão de boca aberta, boca para a frente
+        placa.transform.localScale = new Vector3(tam * (dragao ? 0.7f : 0.32f), tam, 1f) * EfeitosBatalha.Escala;
         var r = placa.GetComponent<Renderer>();
-        r.material = Formas.MaterialSemLuz(Color.Lerp(cor, Color.white, 0.15f), TexturaPena(), true);
+        r.material = Formas.MaterialSemLuz(Color.Lerp(cor, Color.white, 0.15f), dragao ? TexturaBocaDragao() : TexturaPena(), true);
         DuasFaces(r.material);
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         var brilho = EfeitosBatalha.PlacaSolta(EfeitosBatalha.Tex("light_01"), cor, inicio, tam * 1.1f, aditivo: true);
@@ -2547,6 +2733,78 @@ public partial class CriaturaArena
         return _texPena;
     }
 
+    private static Texture2D _texDragao;
+
+    /// <summary>
+    /// Cabeça de dragão de boca aberta, de lado, com a boca para cima (a ponta da placa = para onde voa): mandíbula de
+    /// cima com o focinho e a narina, mandíbula de baixo, dentes nas duas, olho, chifres para trás e a nuca em labaredas.
+    /// Branca com tons, para tingir (fogo azul do Dragon Wheel).
+    /// </summary>
+    public static Texture2D TexturaBocaDragao()
+    {
+        if (_texDragao != null) return _texDragao;
+        const int w = 128, h = 192;
+        _texDragao = new Texture2D(w, h, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, name = "BocaDragao" };
+        // Distância de um ponto a um segmento (para os chifres).
+        float Segmento(Vector2 p, Vector2 a, Vector2 b, out float s)
+        {
+            var ab = b - a;
+            s = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+            return Vector2.Distance(p, a + ab * s);
+        }
+        for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+            {
+                var v = (y + 0.5f) / h;           // 0 = nuca, 1 = ponta da boca
+                var u = (x + 0.5f) / w * 2f - 1f; // -1..1 (+ = mandíbula de cima)
+                // Em medidas de verdade (a placa tem 0,7 de largura para 1 de altura): X = -0,35..0,35, Y = 0..1.
+                var p = new Vector2(u * 0.35f, v);
+                // Mandíbula: cápsula afinando da base até a ponta. Dente: serrilha logo do lado de dentro dela (virado para a boca).
+                bool Mandibula(Vector2 a, Vector2 b, float grossa, float fina, float ladoDentro, out bool dente)
+                {
+                    var d = Segmento(p, a, b, out var s);
+                    var e = Mathf.Lerp(grossa, fina, s);
+                    var ab = b - a;
+                    var lado = ab.x * (p.y - a.y) - ab.y * (p.x - a.x); // > 0: à esquerda de quem vai de a para b
+                    var serra = 1f - Mathf.Abs(Mathf.Repeat(s * 7f, 1f) * 2f - 1f);
+                    dente = d >= e && d < e + 0.05f * serra && s > 0.12f && s < 0.9f && lado * ladoDentro > 0f;
+                    return d < e;
+                }
+                // Cima (+X) mais comprida, baixo (-X) mais curta; abertas em V, a boca entre elas.
+                var mandCima = Mandibula(new Vector2(0.07f, 0.44f), new Vector2(0.22f, 0.97f), 0.12f, 0.035f, 1f, out var denteCima);
+                var mandBaixo = Mandibula(new Vector2(-0.07f, 0.44f), new Vector2(-0.26f, 0.85f), 0.09f, 0.03f, -1f, out var denteBaixo);
+                // Crânio atrás da boca, com a nuca rasgada em labaredas.
+                var dx = (p.x - 0.02f) / 0.25f; var dy = (v - 0.32f) / 0.22f;
+                var cranio = dx * dx + dy * dy < 1f && v > 0.1f + 0.06f * Mathf.Abs(Mathf.Sin(p.x * 38f + 0.6f));
+                // Chifres para trás (em cima) e a crina (embaixo), afinando para a ponta.
+                var chifre = false;
+                foreach (var (a, b, e) in new[]
+                         {
+                             (new Vector2(0.12f, 0.4f), new Vector2(0.34f, 0.05f), 0.045f),
+                             (new Vector2(0.2f, 0.42f), new Vector2(0.34f, 0.24f), 0.03f),
+                             (new Vector2(-0.16f, 0.3f), new Vector2(-0.33f, 0.1f), 0.035f),
+                         })
+                    if (Segmento(p, a, b, out var s) < Mathf.Lerp(e, 0.004f, s)) chifre = true;
+                var corpo = mandCima || mandBaixo || cranio || chifre;
+                var dente = !corpo && (denteCima || denteBaixo);
+                var alfa = corpo || dente ? 1f : 0f;
+                var tom = 0.82f;
+                if (dente) tom = 1f;
+                else if (corpo)
+                {
+                    // Veios claros (fogo desenhado), olho, sobrancelha e narina escuros.
+                    var veio = Mathf.PerlinNoise(p.x * 20f + 3.3f, v * 9f + 1.7f);
+                    tom = veio > 0.6f ? 1f : 0.85f;
+                    if (Vector2.Distance(p, new Vector2(0.09f, 0.5f)) < 0.028f) tom = 0.2f;
+                    if (Vector2.Distance(p, new Vector2(0.18f, 0.9f)) < 0.013f) tom = 0.3f;
+                    if (Segmento(p, new Vector2(0.03f, 0.545f), new Vector2(0.16f, 0.53f), out _) < 0.01f) tom = 0.35f;
+                }
+                _texDragao.SetPixel(x, y, new Color(tom, tom, tom, alfa));
+            }
+        _texDragao.Apply();
+        return _texDragao;
+    }
+
     private static Texture2D _texListras;
     private static Shader _shaderEsfera;
 
@@ -2663,11 +2921,11 @@ public partial class CriaturaArena
         yield return new WaitForSeconds(0.25f);
     }
 
-    private IEnumerator VoarTorpedo(Tecnica t, int total, bool missil = false)
+    private IEnumerator VoarTorpedo(Tecnica t, int total, bool missil = false, Vector3? saida = null)
     {
         if (!InimigoVivo) yield break;
         var alvo = inimigo;
-        var inicio = Boca();
+        var inicio = saida ?? Boca();
         var comprimento = _altura * (missil ? 0.75f : 0.6f) * FxTam(t);
         var torpedo = missil ? CriarMissil(t.Cor ?? new Color(0.62f, 0.66f, 0.72f), comprimento) : CriarChifre(t.Cor ?? CorChifre, comprimento);
         torpedo.name = "Torpedo_" + t.Nome;
@@ -2691,7 +2949,7 @@ public partial class CriaturaArena
 
         // Para onde vai: onde o alvo deve estar quando chegar (quem é esperto mira na frente).
         var tempo = Mathf.Clamp(DistanciaAte(alvo) / (Perto * (missil ? 7f : 5f)), missil ? 0.35f : 0.5f, 1.2f) / FxVel(t);
-        var destino = alvo.transform.position + new Vector3(alvo._velocidade.x, 0f, alvo._velocidade.z) * tempo * Esperteza;
+        var destino = alvo.transform.position + new Vector3(alvo._velocidade.x, 0f, alvo._velocidade.z) * tempo * EspertezaLonge;
         if (total > 1) destino += Random.insideUnitSphere.Plano() * Perto * 0.6f;
         destino += Vector3.up * alvo._altura * 0.35f;
         var altura = missil ? Vector3.Distance(inicio.Plano(), destino.Plano()) * 0.12f + _altura * 0.2f
@@ -2834,6 +3092,55 @@ public partial class CriaturaArena
     private bool Pronto() => Vivo && _estado == Estado.Agindo && InimigoVivo;
 
     private Vector3 Boca() => transform.TransformPoint(PontoDisparoLocal() / Escala);
+
+    /// <summary>De onde sai o disparo: a boca de verdade com "origem=boca", senão o ponto genérico.</summary>
+    private Vector3 Saida(Tecnica t) => t != null && t.Origem == "boca" ? PontoDaBoca() : Boca();
+
+    /// <summary>O mesmo ponto como deslocamento girado (para EfeitosBatalha.Carga).</summary>
+    private Vector3 SaidaLocal(Tecnica t) => t != null && t.Origem == "boca" ? Quaternion.Inverse(transform.rotation) * (PontoDaBoca() - transform.position) : PontoDisparoLocal();
+
+    /// <summary>
+    /// A boca de verdade (ajuste "origem=boca"): o ponto mais à frente da malha perto do osso da cabeça (o focinho),
+    /// um pouco recuado e na altura entre a cabeça e o queixo. Sem osso de cabeça, o ponto genérico (Boca()).
+    /// </summary>
+    private Vector3 PontoDaBoca()
+    {
+        Transform cabeca = null, queixo = null;
+        foreach (var o in GetComponentsInChildren<Transform>())
+        {
+            var n = o.name.ToLowerInvariant();
+            if (queixo == null && (n.Contains("jaw") || n.Contains("chin") || n.Contains("mouth"))) queixo = o;
+            if (cabeca == null && (n.EndsWith("head") || n.EndsWith("haed") || n.Contains("_head"))) cabeca = o; // (alguns modelos têm "J_haed")
+        }
+        if (cabeca == null && queixo != null) cabeca = queixo.parent;
+        if (cabeca == null) return Boca();
+
+        // Ponta do focinho: o vértice mais à frente dentro de um raio da cabeça.
+        var h = cabeca.position;
+        var raio = _altura * 0.45f;
+        var frente = transform.forward;
+        var ponta = h;
+        var melhor = float.MinValue;
+        var malha = new UnityEngine.Mesh();
+        foreach (var sm in GetComponentsInChildren<SkinnedMeshRenderer>())
+        {
+            if (!sm.enabled || !sm.gameObject.activeInHierarchy || sm.sharedMesh == null) continue;
+            sm.BakeMesh(malha, true);
+            var vs = malha.vertices;
+            var m = sm.transform.localToWorldMatrix;
+            for (var i = 0; i < vs.Length; i += 3) // um a cada três basta
+            {
+                var w = m.MultiplyPoint3x4(vs[i]);
+                if ((w - h).sqrMagnitude > raio * raio) continue;
+                var d = Vector3.Dot(w - h, frente);
+                if (d > melhor) { melhor = d; ponta = w; }
+            }
+        }
+        if (Application.isPlaying) Destroy(malha); else DestroyImmediate(malha);
+        var boca = Vector3.Lerp(h, ponta, 0.85f);
+        if (queixo != null) boca.y = Mathf.Lerp(boca.y, queixo.position.y, 0.5f);
+        return boca;
+    }
 
     private Vector3 Chao(Vector3 p) => new Vector3(p.x, transform.position.y, p.z);
 

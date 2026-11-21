@@ -368,19 +368,35 @@ public class VitrineTecnicas : EditorWindow
         EditorGUI.BeginChangeCheck();
         var usaEstilo = !t.Basica && t.Tipo != TipoTecnica.Suporte && t.Estilo != EstiloTecnica.Padrao && t.Estilo != EstiloTecnica.Aura;
         if (t.Basica)
-            EditorGUILayout.HelpBox("O golpe básico não tem estilo: dá para mudar só a animação e o alcance do acerto.", MessageType.None);
+        {
+            EditorGUILayout.HelpBox("O golpe básico não tem estilo: dá para mudar a animação, o alcance do acerto e se ele é de longe.", MessageType.None);
+            t.FisicoDistancia = EditorGUILayout.Toggle(new GUIContent("Ataque a distância",
+                "Ligado: o golpe básico desta espécie é disparado de longe (um tiro na cor do elemento), com dano físico (ATK x DEF). Ex.: Gargomon atirando."), t.FisicoDistancia);
+        }
         else
         {
             EditorGUILayout.LabelField("Dados", EditorStyles.miniBoldLabel);
             var tipo = EditorGUILayout.Popup(new GUIContent("Tipo", "Physical = de perto (ATK x DEF); Magic = de longe (ATK+INT x SPI); Support = fortalece o próprio Digimon"),
                 System.Array.IndexOf(Tipos, Tecnica.NomeTipo(t.Tipo)), Tipos);
             t.Tipo = Tecnica.LerTipo(Tipos[Mathf.Max(0, tipo)]);
+            if (t.Tipo == TipoTecnica.Fisica)
+                t.FisicoDistancia = EditorGUILayout.Toggle(new GUIContent("Física a distância",
+                    "Ligado: o dano continua físico (ATK x DEF), mas a técnica é disparada de longe como uma Magic (ele não vai até o inimigo). Escolha um estilo de disparo (Projetil, Rajada, Missil...)."), t.FisicoDistancia);
             t.Atributo = (DigimonAttribute)EditorGUILayout.EnumPopup("Elemento", t.Atributo);
             t.Poder = EditorGUILayout.IntSlider(new GUIContent("Poder", "Força da técnica (golpe básico = 30; especiais 55 a 100)"), t.Poder, 0, 200);
             t.CustoMP = EditorGUILayout.IntSlider("Custo de MP", t.CustoMP, 0, 30);
 
             EditorGUILayout.LabelField("Visual", EditorStyles.miniBoldLabel);
             t.Estilo = (EstiloTecnica)EditorGUILayout.EnumPopup(new GUIContent("Estilo", "Como o ataque aparece e acerta (Padrão = disparo simples / golpe / aura)"), t.Estilo);
+            if (t.Estilo == EstiloTecnica.Projetil || t.Estilo == EstiloTecnica.EsferaGigante || t.Estilo == EstiloTecnica.SeteEsferas)
+            {
+                // De onde sai: padrão (na frente do peito / acima da cabeça), da boca de verdade ou das pontas das caudas.
+                string[] origens = { null, "boca", "caudas" };
+                string[] rotulosOrigem = { "Padrão", "Boca", "Pontas das caudas" };
+                var io = System.Math.Max(0, System.Array.IndexOf(origens, t.Origem));
+                io = EditorGUILayout.Popup(new GUIContent("Sai de", "Boca = do focinho do modelo (ex.: Nova Blast do Greymon). Caudas = das pontas das caudas (Kyubimon)."), io, rotulosOrigem);
+                t.Origem = origens[io];
+            }
             // Uma cor por parte do efeito (bolha + vapor, chifre + fumaça + estouro, raio + miolo...).
             var partes = PartesCor(t);
             for (var i = 0; i < partes.Length; i++)
@@ -446,6 +462,54 @@ public class VitrineTecnicas : EditorWindow
                 t.DiametroInicio = EditorGUILayout.Slider(new GUIContent("Diâmetro inicial", "Largura das voltas saindo da boca (1 = normal; 0 = começa em ponto)"), t.DiametroInicio, 0f, 4f);
                 t.DiametroFim = EditorGUILayout.Slider(new GUIContent("Diâmetro final", "Largura das voltas chegando no inimigo (1 = normal; 0 = termina em ponto)"), t.DiametroFim, 0f, 4f);
             }
+            if (t.Estilo == EstiloTecnica.Corte)
+            {
+                EditorGUILayout.LabelField("Corte", EditorStyles.miniBoldLabel);
+                string[] formas = { null, "x", "diagonal", "vertical" };
+                string[] nomes = { "Variado (diagonal, invertido, vertical, horizontal)", "Em X", "Diagonal", "Vertical" };
+                var atual = System.Array.IndexOf(formas, t.Forma);
+                var escolha = EditorGUILayout.Popup(new GUIContent("Tipo de corte", "Como os traços da lâmina aparecem no alvo"), Mathf.Max(0, atual), nomes);
+                t.Forma = formas[escolha];
+                t.Quantidade = EditorGUILayout.IntSlider(new GUIContent("Cortes (0 = padrão)", "Padrão: 2 (3 com poder 90+); no X são sempre 2"), t.Quantidade, 0, 8);
+            }
+            if (t.Estilo == EstiloTecnica.Investida)
+            {
+                EditorGUILayout.LabelField("Investida", EditorStyles.miniBoldLabel);
+                var voadora = EditorGUILayout.Toggle(new GUIContent("Chute voador (pegando fogo)", "Pega fogo, pula alto e mergulha num chute voador no inimigo (Fire Rocket)"), t.Forma == "voadora");
+                t.Forma = voadora ? "voadora" : (t.Forma == "voadora" ? null : t.Forma);
+                if (voadora)
+                {
+                    t.QuadroPausa = EditorGUILayout.IntSlider(new GUIContent("Congelar no quadro (0 = não)", "A animação vai do quadro 0 até este no pulo e fica parada nele até acertar o inimigo"), t.QuadroPausa, 0, 120);
+                    t.GiroFx = EditorGUILayout.Slider(new GUIContent("Inclinação do corpo", "1 = 55° (sem animação própria); 0 = a animação faz a pose"), t.GiroFx, 0f, 2f);
+                }
+            }
+            if (t.Estilo == EstiloTecnica.Golpe)
+            {
+                EditorGUILayout.LabelField("Golpe", EditorStyles.miniBoldLabel);
+                string[] formas = { null, "soco", "uppercut" };
+                string[] nomes = { "Normal (bote com impacto)", "Soco com rastro", "Uppercut de fogo" };
+                var atual = System.Array.IndexOf(formas, t.Forma);
+                var escolha = EditorGUILayout.Popup(new GUIContent("Tipo de golpe", "Soco com rastro: rastro no punho e onda de choque no impacto"), Mathf.Max(0, atual), nomes);
+                t.Forma = formas[escolha];
+                if (t.Forma == "soco")
+                    t.Quantidade = EditorGUILayout.IntSlider(new GUIContent("Socos (0 = padrão)", "Padrão: 1 (3 com poder 90+), alternando as mãos"), t.Quantidade, 0, 8);
+            }
+            if (t.Estilo == EstiloTecnica.Tornado)
+            {
+                EditorGUILayout.LabelField("Tornado", EditorStyles.miniBoldLabel);
+                var emVolta = EditorGUILayout.Toggle(new GUIContent("Em volta do Digimon", "Ligado: o funil fica em volta dele, ele gira e avança girando contra o inimigo (Terrier Tornado). Desligado: o redemoinho sai e vai até o alvo."), t.Forma == "funil");
+                t.Forma = emVolta ? "funil" : (t.Forma == "funil" ? null : t.Forma);
+                if (emVolta)
+                {
+                    t.AlturaFx = EditorGUILayout.Slider(new GUIContent("Altura do tornado", "1 = um pouco mais alto que o Digimon"), t.AlturaFx, 0.2f, 4f);
+                    t.Diametro = EditorGUILayout.Slider(new GUIContent("Largura", "Largura geral do funil (1 = normal)"), t.Diametro, 0.2f, 4f);
+                    t.DiametroInicio = EditorGUILayout.Slider(new GUIContent("Largura embaixo", "Largura do funil no chão (1 = normal)"), t.DiametroInicio, 0.1f, 4f);
+                    t.DiametroFim = EditorGUILayout.Slider(new GUIContent("Largura em cima", "Abertura do funil em cima (1 = normal)"), t.DiametroFim, 0.1f, 4f);
+                    t.GiroFx = EditorGUILayout.Slider(new GUIContent("Giro", "Velocidade do giro do funil e do Digimon (1 = normal; 0 = parado)"), t.GiroFx, 0f, 4f);
+                    t.Opacidade = EditorGUILayout.Slider(new GUIContent("Opacidade", "1 = normal; menos = mais transparente"), t.Opacidade, 0.05f, 2f);
+                    EditorGUILayout.LabelField("Velocidade = rapidez do avanço · Tempo de preparação = girando no lugar · Área = distância do choque · Tamanho do efeito = tudo junto", EditorStyles.wordWrappedMiniLabel);
+                }
+            }
             var padrao = QtdPadrao(t);
             if (t.Estilo != EstiloTecnica.Espiral)
             using (new EditorGUI.DisabledScope(padrao == 0))
@@ -469,6 +533,12 @@ public class VitrineTecnicas : EditorWindow
         }
         using (new EditorGUI.DisabledScope(t.Impacto == "nenhum"))
             t.ImpactoTamanho = EditorGUILayout.Slider(new GUIContent("Tamanho do impacto", "1 = normal"), t.ImpactoTamanho, 0.1f, 4f);
+        t.SomImpacto = EscolherSom(new GUIContent("Som do impacto", "Som quando o efeito / a partícula acerta o alvo. Padrão = golpe genérico pela força do acerto (fraco, médio, forte, crítico)."), t.SomImpacto, ficha, t, 2);
+        // Som: o grito do Digimon e o efeito sonoro quando ele usa a técnica (Resources/Sons).
+        EditorGUILayout.LabelField("Som", EditorStyles.miniBoldLabel);
+        t.Voz = EscolherSom(new GUIContent("Grito (voz)", "Voz do Digimon ao usar a técnica. Padrão = o grito de especial da espécie (Sons/Digimon/<espécie>)."), t.Voz, ficha, t, 0);
+        t.Som = EscolherSom(new GUIContent("Efeito sonoro", "Som do efeito ao usar a técnica. Padrão = o efeito de especial da espécie; sem ele, um 'whoosh' nos golpes de perto."), t.Som, ficha, t, 1);
+        t.SomLoop = EscolherSom(new GUIContent("Som em loop", "Som contínuo enquanto o efeito dura (sopro, raio, tornado...). No Sopro ele só toca enquanto a partícula está saindo. Padrão = nenhum."), t.SomLoop, ficha, t, 3);
         if (EditorGUI.EndChangeCheck()) _naoSalvas.Add(t.Nome);
 
         using (new EditorGUILayout.HorizontalScope())
@@ -490,12 +560,66 @@ public class VitrineTecnicas : EditorWindow
                 t.Opacidade = 1f;
                 t.Diametro = 1f;
                 t.DiametroInicio = t.DiametroFim = 1f;
+                t.AlturaFx = t.GiroFx = 1f;
                 _naoSalvas.Add(t.Nome);
             }
             using (new EditorGUI.DisabledScope(!_naoSalvas.Contains(t.Nome)))
                 if (GUILayout.Button("Salvar")) Salvar(ficha, t);
         }
         EditorGUI.indentLevel--;
+    }
+
+    // ------------------------------------------------------------ Som de cada técnica
+
+    private readonly Dictionary<DigimonBase, List<string>> _sons = new Dictionary<DigimonBase, List<string>>();
+
+    /// <summary>Lista dos sons (da espécie e os genéricos), com "Padrão" e "Nenhum", e um botão para ouvir.</summary>
+    /// <param name="modo">0 = grito (voz), 1 = efeito ao usar, 2 = impacto (quando acerta), 3 = loop enquanto o efeito dura.</param>
+    private string EscolherSom(GUIContent rotulo, string atual, DigimonBase ficha, Tecnica t, int modo)
+    {
+        if (!_sons.TryGetValue(ficha, out var lista))
+        {
+            lista = new List<string> { "", "-" };
+            lista.AddRange(Sons.Todos(ficha));
+            _sons[ficha] = lista;
+        }
+        var i = string.IsNullOrEmpty(atual) ? 0 : lista.IndexOf(atual);
+        if (i < 0) { lista.Add(atual); i = lista.Count - 1; }
+        // "Sons/Digimon/Agumon/ouch_tlk_1" → submenu "Agumon/ouch_tlk_1"; "Sons/Comum/strong_hit" → "Comum/strong_hit".
+        var rotulos = lista.Select(s => s == "" ? (modo == 3 ? "Nenhum (padrão)" : modo == 2 ? "Padrão (golpe pela força)" : "Padrão (da espécie)") : s == "-" ? "Nenhum" :
+            s.StartsWith(Sons.PastaDigimon) ? s.Substring(Sons.PastaDigimon.Length) : s.StartsWith("Sons/") ? s.Substring(5) : s).ToArray();
+        string novo;
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            novo = lista[EditorGUILayout.Popup(rotulo, i, rotulos)];
+            if (GUILayout.Button("▶", GUILayout.Width(28)))
+            {
+                if (novo == "-" || (modo == 3 && novo == "")) { }
+                else if (novo != "") Ouvir(Sons.Clip(novo));
+                else
+                {
+                    // Padrão: o que a batalha tocaria para essa técnica.
+                    var lado = t.Tipo == TipoTecnica.Magica ? "side" : t.Tipo == TipoTecnica.Fisica ? "up" : "down";
+                    var heavy = t.Nome != null && t.Nome.StartsWith("Heavy Strike", System.StringComparison.OrdinalIgnoreCase);
+                    if (modo == 2) Ouvir(Sons.Clip("Sons/Comum/strong_hit"));
+                    else if (modo == 0) { if (Tecnica.Especial(t.Nome)) Ouvir(Sons.DoDigimon(ficha, $"fx_special_attack_{lado}_dialog")); else Debug.Log("[Vitrine] Grito só nas técnicas especiais."); }
+                    else Ouvir(heavy ? Sons.Clip("Sons/Comum/ironfisthit") : Sons.DoDigimon(ficha, $"fx_special_attack_{lado}_sfx"));
+                }
+            }
+        }
+        if (modo < 2 && Sons.DaEspecie(ficha).Length == 0 && i == 0)
+            EditorGUILayout.HelpBox($"{ficha.name} ainda não tem sons próprios (Resources/Sons/Digimon/{ficha.name}). Escolha um genérico.", MessageType.None);
+        return novo == "" ? null : novo;
+    }
+
+    /// <summary>Toca o clip (no Play pelo jogo; fora dele, pela prévia do editor).</summary>
+    private static void Ouvir(AudioClip c)
+    {
+        if (c == null) { Debug.Log("[Vitrine] Sem som para tocar."); return; }
+        if (Application.isPlaying) { Sons.Tocar(c); return; }
+        var audioUtil = typeof(AudioImporter).Assembly.GetType("UnityEditor.AudioUtil");
+        var tocar = audioUtil?.GetMethod("PlayPreviewClip", (System.Reflection.BindingFlags)24, null, new[] { typeof(AudioClip), typeof(int), typeof(bool) }, null);
+        tocar?.Invoke(null, new object[] { c, 0, false });
     }
 
     /// <summary>Grava a técnica no arquivo dela (tecnicas.txt ou animacoes.txt).</summary>

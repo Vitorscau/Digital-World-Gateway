@@ -53,7 +53,37 @@ public static class Conquistas
         new DefinicaoConquista { Id = "raids", Titulo = "Raid Hero", Descricao = "Defeat {0} Raid bosses", Metas = new[] { 1, 10, 50, 200 }, Valor = p => p.raidsVencidas },
         new DefinicaoConquista { Id = "ovos", Titulo = "Hatcher", Descricao = "Hatch {0} eggs", Metas = new[] { 1, 10, 50, 200 }, Valor = p => p.ovosChocados },
         new DefinicaoConquista { Id = "pvp", Titulo = "Battle Legend", Descricao = "Win {0} PvP battles", Metas = new[] { 1, 25, 100, 500 }, Valor = p => p.pvpVitorias },
+        // DNA (fusão) e armadura.
+        new DefinicaoConquista { Id = "dna", Titulo = "Jogress", Descricao = "DNA Digivolve {0} times", Metas = new[] { 1, 5, 15, 40 }, Valor = p => p.fusoesDna },
+        new DefinicaoConquista { Id = "dna_especies", Titulo = "Perfect Harmony", Descricao = "Obtain {0} different DNA Digimon", Metas = new[] { 1, 3, 5, 8 }, Valor = EspeciesDna },
+        new DefinicaoConquista { Id = "armadura", Titulo = "Armor Energize", Descricao = "Armor Digivolve {0} times", Metas = new[] { 1, 5, 15, 40 }, Valor = p => p.armadurasFeitas },
+        new DefinicaoConquista { Id = "armaduras", Titulo = "Armor Collector", Descricao = "Obtain {0} different Armor Digimon", Metas = new[] { 1, 2, 4, 6 }, Valor = EspeciesArmadura },
+        new DefinicaoConquista { Id = "digieggs", Titulo = "Digi-Egg Keeper", Descricao = "Collect {0} different Digi-Eggs", Metas = new[] { 1, 2, 3, 5 }, Valor = OvosDiferentes }, // 5 ovos funcionam hoje
     };
+
+    /// <summary>Espécies de DNA (resultados de fusão, dna.txt) que o Tamer já teve.</summary>
+    private static int EspeciesDna(PerfilJogador p)
+    {
+        var n = 0;
+        foreach (var e in p.digidexObtidos) if (Dna.SoPorDna(e)) n++;
+        return n;
+    }
+
+    /// <summary>Espécies de armadura (estágio Armor) que o Tamer já teve.</summary>
+    private static int EspeciesArmadura(PerfilJogador p)
+    {
+        var n = 0;
+        foreach (var e in p.digidexObtidos) { var f = CatalogoDigimon.Buscar(e); if (f != null && f.Stage == DigimonStage.Armor) n++; }
+        return n;
+    }
+
+    /// <summary>Quantos Digi-Eggs diferentes (dos que funcionam hoje) estão na Bag.</summary>
+    private static int OvosDiferentes(PerfilJogador p)
+    {
+        var n = 0;
+        foreach (var b in Digivolucao.OvosQueFuncionam()) if (p.Quantidade(Itens.IdDigiEgg(b)) > 0) n++;
+        return n;
+    }
 
     /// <summary>Nível já alcançado (0 = nenhum, 4 = platina).</summary>
     public static int Nivel(PerfilJogador p, DefinicaoConquista c) => p.conquistas.Find(x => x.id == c.Id)?.quantidade ?? 0;

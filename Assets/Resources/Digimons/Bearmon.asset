@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1e18f3ccabe201a4a98914ec2a406acf, type: 3}
+  m_Name: Bearmon
+  m_EditorClassIdentifier: Assembly-CSharp::DigimonBase
+  name_: Bearmon
+  description_: Bearmon, Rookie Digimon of the Vaccine type.
+  prefab_: {fileID: 9173445716387366398, guid: e8ac38d289ad56f4eafc2568bb672f57, type: 3}
+  animator_: {fileID: 7905507528961658448, guid: e8ac38d289ad56f4eafc2568bb672f57,
+    type: 3}
+  stage_: 2
+  atribute_: 4
+  personalities_: 2
+  type_: 2
+  move_:
+    KnownMoves: []
+    SelectedMoves: []
+    PassiveSkill: []
+  drops_:
+    Drops: []
+  ATK: 51
+  DEF: 34
+  HP: 441
+  INT: 35
+  SP: 38
+  SPD: 38
+  CAM: 0
+  MU: 0
+  ABI: 0
+  learnableMoves_:
+  - movebase: {fileID: 11400000, guid: d772f4ca8ef7b4f4faadc7ec658ec018, type: 2}
+    level: 1
+  - movebase: {fileID: 11400000, guid: 2cdc681c0161631429815db68cdc6b41, type: 2}
+    level: 6

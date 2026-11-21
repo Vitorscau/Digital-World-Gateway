@@ -48,10 +48,15 @@ namespace Niantic.Lightship.Maps
         public string VectorTileJsonUrl => _vectorTileJsonUrl;
         public float VectorLoadRadiusMeters => _vectorLoadRadiusMeters;
 
+        /// <summary>Tema escolhido pelo jogo (ex.: o tema do Windows 95); null = o tema configurado na cena.</summary>
+        public static System.Func<MapaLivreTheme> TemaPreferido;
+
         public MapaLivreTheme Theme
         {
             get
             {
+                var preferido = TemaPreferido != null ? TemaPreferido() : null;
+                if (preferido != null) return preferido;
                 if (_theme == null) _theme = Resources.Load<MapaLivreTheme>("MapaLivre/TemaOriginal");
                 return _theme;
             }
@@ -79,10 +84,17 @@ namespace Niantic.Lightship.Maps
             _attribution = "© OpenStreetMap contributors";
         }
 
+        /// <summary>
+        /// Quem mostra os créditos do mapa no lugar do texto no canto da tela (ex.: a barra de status do tema
+        /// Windows 95). Retorna true se mostrou.
+        /// </summary>
+        public static System.Func<string, bool> MostrarCreditos;
+
         private void OnGUI()
         {
             var text = _style == MapaLivreStyle.Vetorial ? _vectorAttribution : _attribution;
             if (!_showAttribution || string.IsNullOrEmpty(text)) return;
+            if (MostrarCreditos != null && MostrarCreditos(text)) return;
             var style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(10, Screen.height / 90) };
             style.normal.textColor = new Color(0.15f, 0.15f, 0.15f, 0.9f);
             var size = style.CalcSize(new GUIContent(text));

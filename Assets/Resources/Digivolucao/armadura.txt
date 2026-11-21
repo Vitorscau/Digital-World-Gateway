@@ -1,0 +1,87 @@
+# Digivolução de armadura (Armor Digivolution): qual Digi-Egg cada armadura pede e de quem ela vem.
+# Fonte: Wikimon (páginas "Digimental of ..."): Adventure 02, drama CD, D-3 e jogos.
+# Formato: Armadura = Ovo <- Base1, Base2...
+#   Ovo: Courage, Friendship, Love, Sincerity, Knowledge, Reliability, Hope, Light, Kindness, Miracles, Destiny.
+#   As bases ganham a armadura como caminho de digivolução (além da arvore.txt). Só vale com o Digi-Egg na Bag.
+# Linhas com Digimon que ainda não existem no jogo são ignoradas (passam a valer quando ele for adicionado).
+
+# Courage
+Flamedramon = Courage <- Veemon, ExVeemon
+Shadramon = Courage <- Wormmon
+Allomon = Courage <- Hawkmon
+Lynxmon = Courage <- Gatomon
+Boarmon = Courage <- Armadillomon
+Baromon = Courage <- Patamon
+
+# Friendship
+Raidramon = Friendship <- Veemon
+Kenkimon = Friendship <- Armadillomon, Guardromon
+Rinkmon = Friendship <- Hawkmon
+Togemogumon = Friendship <- Wormmon
+Stegomon = Friendship <- Patamon
+Bitmon = Friendship <- Gatomon
+Sepikmon = Friendship <- Armadillomon
+
+# Love
+Halsemon = Love <- Hawkmon
+Sethmon = Love <- Veemon
+Owlmon = Love <- Wormmon
+Swanmon = Love <- Gatomon
+Pteramon = Love <- Armadillomon
+Pipismon = Love <- Patamon
+Kyukimon = Love <- Biyomon
+
+# Sincerity (Mimi)
+Shurimon = Sincerity <- Hawkmon, Aquilamon
+Yaksamon = Sincerity <- Veemon
+Nohemon = Sincerity <- Wormmon
+Kabukimon = Sincerity <- Gatomon
+Frogmon = Sincerity <- Armadillomon
+Ponchomon = Sincerity <- Patamon, Wizardmon
+Cheer Galmon = Sincerity <- Palmon
+
+# Knowledge
+Digmon = Knowledge <- Armadillomon
+Honeybeemon = Knowledge <- Veemon
+Searchmon = Knowledge <- Wormmon
+Flybeemon = Knowledge <- Hawkmon
+Butterflymon = Knowledge <- Gatomon
+Mothmon = Knowledge <- Patamon
+
+# Reliability (Joe)
+Submarimon = Reliability <- Armadillomon
+Depthmon = Reliability <- Veemon
+Archelomon = Reliability <- Wormmon
+Orcamon = Reliability <- Hawkmon
+Tylomon = Reliability <- Gatomon
+Mantaraymon = Reliability <- Patamon
+Urashimamon = Reliability <- Gomamon
+
+# Hope
+Pegasusmon = Hope <- Patamon
+Sagittarimon = Hope <- Veemon
+Bullmon = Hope <- Wormmon
+Moosemon = Hope <- Hawkmon
+Goatmon = Hope <- Gatomon
+Sheepmon = Hope <- Armadillomon
+
+# Light
+Nefertimon = Light <- Gatomon
+Manbomon = Light <- Patamon
+Coatlmon = Light <- Wormmon
+Harpymon = Light <- Hawkmon
+Seahomon = Light <- Armadillomon
+
+# Kindness
+Pucchiemon = Kindness <- Wormmon
+Kangarumon = Kindness <- Veemon
+Toucanmon = Kindness <- Hawkmon
+Opossummon = Kindness <- Gatomon
+Chamelemon = Kindness <- Armadillomon
+Prairiemon = Kindness <- Patamon
+
+# Miracles (Digi-Egg dourado)
+Magnamon = Miracles <- Veemon
+
+# Destiny (Digi-Egg dourado)
+Rapidmon Armor = Destiny <- Terriermon, Lopmon

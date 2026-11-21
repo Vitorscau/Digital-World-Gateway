@@ -41,6 +41,27 @@ public class ListaMissoes : MonoBehaviour
     }
 
     /// <summary>
+    /// Preenche uma lista qualquer (com VerticalLayoutGroup) com os cartões de missão — usado pela janela
+    /// <see cref="TelaMissoes"/>. Troque a aba com <see cref="Mostrar"/>.
+    /// </summary>
+    public static ListaMissoes NaLista(RectTransform lista, CategoriaMissao categoria)
+    {
+        var l = lista.GetComponent<ListaMissoes>();
+        if (l == null) l = lista.gameObject.AddComponent<ListaMissoes>();
+        l._lista = lista;
+        l._categoria = categoria;
+        l.Atualizar();
+        return l;
+    }
+
+    /// <summary>Mostra outra aba (História, Diárias, Especiais).</summary>
+    public void Mostrar(CategoriaMissao categoria)
+    {
+        _categoria = categoria;
+        Atualizar();
+    }
+
+    /// <summary>
     /// O toque começou numa lista que ainda pode rolar para cima? Aí o arraste para baixo é rolagem,
     /// não "puxar para fechar".
     /// </summary>
@@ -63,6 +84,12 @@ public class ListaMissoes : MonoBehaviour
 
         var limpo = FigmaUI.S("missoes_fundo"); // a mesma imagem, sem os cartões de exemplo
         if (limpo != null) painel.sprite = limpo;
+        if (TemaUI.Win95)
+        {
+            // Janela em relevo fatiada (a imagem do painel está ampliada: a borda fica com a espessura normal).
+            painel.type = Image.Type.Sliced;
+            if (painel.GetComponent<EscalaBisel>() == null) painel.gameObject.AddComponent<EscalaBisel>();
+        }
 
         // "Conteudo" tem o tamanho da imagem em px, escalado para caber no retângulo do painel (preserve aspect).
         var r = painel.rectTransform.rect;
@@ -257,7 +284,7 @@ public class ListaMissoes : MonoBehaviour
         }
 
         LinhaDivisoria(cartao, 207f);
-        Valor(cartao, 228f, "EXP", $"{def.RecompensaXp} EXP");
+        Valor(cartao, 228f, "EXP", $"{PerfilJogador.XpTamer(def.RecompensaXp)} EXP");
         LinhaDivisoria(cartao, 309f);
         Valor(cartao, 330f, "Money", $"{def.RecompensaBits} BIT");
         if (!temItens) return;
@@ -293,7 +320,12 @@ public class ListaMissoes : MonoBehaviour
         rt.pivot = new Vector2(0.5f, 0.5f); // para destacar com escala a partir do centro
         rt.anchoredPosition += new Vector2(largura / 2f, -alto / 2f);
         var fundo = FigmaUI.Imagem(rt, FigmaUI.S("hud_icone_missao_fundo"));
-        if (cor.HasValue) fundo.color = cor.Value;
+        if (cor.HasValue)
+        {
+            // Windows 95: passo bloqueado = campo cinza; feito = campo branco (sem pintar de azul).
+            if (TemaUI.Win95) fundo.sprite = cor.Value == CorPassoBloqueado ? Win95UI.AfundadoCinza : Win95UI.Afundado;
+            else fundo.color = cor.Value;
+        }
         if (def == null) return rt;
         var lado = largura * 0.52f;
         var glifo = FigmaUI.Local(rt, "Glifo", (largura - lado) / 2f, (alto - lado) / 2f, lado, lado);

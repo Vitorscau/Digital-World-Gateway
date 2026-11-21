@@ -13,8 +13,21 @@ public class TelaScanLista : TelaFigma
     private TMP_InputField _busca;
     private TMP_Text _vazio;
 
+    private ExplorerWin95 _explorer;
+
     protected override void Construir()
     {
+        if (TemaUI.Win95)
+        {
+            Titulo = "Scan Data";
+            _explorer = ExplorerWin95.Montar(Raiz, Atualizar, ("All", ""), ("Complete", "Completo"), ("Partial", "Parcial"));
+            _busca = _explorer.Busca;
+            _grade = _explorer.Grade(214f);
+            _vazio = FigmaUI.TextoEm(Raiz, 80f, 900f, FigmaUI.Largura - 160f, 200f, "Battle Digimon on the map to collect their data.", 40f, FigmaUI.Peso.Normal);
+            _vazio.textWrappingMode = TextWrappingModes.Normal;
+            Atualizar();
+            return;
+        }
         MontarMolduraComTitulo("Scan Digimon Data");
         _busca = TelaStorage.CampoBusca(Raiz, 219f, _ => Atualizar());
         FigmaUI.Divisor(Raiz, 429f);
@@ -44,7 +57,9 @@ public class TelaScanLista : TelaFigma
             .Where(s => s.porcentagem > 0)
             .Select(s => (s, ficha: CatalogoDigimon.Buscar(s.especie)))
             .Where(x => string.IsNullOrEmpty(filtro) || (x.ficha != null ? x.ficha.Name : x.s.especie).ToLowerInvariant().Contains(filtro))
+            .Where(x => _explorer == null || _explorer.Filtro == "" || (_explorer.Filtro == "Completo") == (x.s.porcentagem >= 100))
             .OrderByDescending(x => x.s.porcentagem).ToList();
+        if (_explorer != null) _explorer.Status.text = $"{lista.Count} object(s)";
         foreach (var (s, ficha) in lista)
         {
             var especie = s.especie;

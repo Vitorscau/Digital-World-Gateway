@@ -39,7 +39,7 @@ public static class Ovos
     private static readonly Dictionary<int, string[]> Pools = new Dictionary<int, string[]>
     {
         { 2, new[] { "Botamon", "Punimon", "Poyomon", "Pichimon", "Yuramon", "Jyarimon" } },
-        { 5, new[] { "Pabumon", "Kuramon", "Conomon", "Zerimon", "YukimiBotamon", "Botamon", "Punimon" } },
+        { 5, new[] { "Pabumon", "Kuramon", "Conomon", "Zerimon", "YukimiBotamon", "Botamon", "Punimon", "Choromon" } },
         { 10, new[] { "Dodomon", "Chibomon", "Zerimon", "YukimiBotamon", "Conomon" } },
     };
 
@@ -49,7 +49,7 @@ public static class Ovos
         km >= 10 ? new Color(0.72f, 0.4f, 1f) : km >= 5 ? new Color(1f, 0.62f, 0.25f) : new Color(0.45f, 0.9f, 0.4f);
 
     public static Digitamas.Tipo TipoDe(OvoSalvo o) =>
-        Array.Find(Digitamas.Todos, t => string.Equals(t.Fresh, o?.tipo, StringComparison.OrdinalIgnoreCase)) ?? Digitamas.Todos[0];
+        Array.Find(Digitamas.Tipos, t => string.Equals(t.Fresh, o?.tipo, StringComparison.OrdinalIgnoreCase)) ?? Digitamas.Tipos[0];
 
     /// <summary>Garante a incubadora infinita (saves antigos e jogos novos).</summary>
     public static void Garantir(PerfilJogador p)
@@ -77,7 +77,7 @@ public static class Ovos
         if (p.ovos.Count >= Maximo) return null;
         rnd ??= new System.Random();
         var pool = Pools[Distancias.Contains(km) ? km : 2]
-            .Where(f => CatalogoDigimon.Buscar(f) != null).ToArray();
+            .Where(f => CatalogoDigimon.Disponivel(f)).ToArray();
         if (pool.Length == 0) pool = Digitamas.Todos.Select(t => t.Fresh).ToArray();
         var ovo = new OvoSalvo
         {
@@ -142,7 +142,7 @@ public static class Ovos
         // Bebês de 10 km já nascem mais apegados.
         if (o.km >= 10) CuidadoDigimon.Amizade(d, 5);
         else if (o.km >= 5) CuidadoDigimon.Amizade(d, 2);
-        p.GanharXp(o.km * 100);
+        p.GanharXp(PerfilJogador.XpTamer(o.km * 100));
         p.Salvar();
         return d;
     }
@@ -155,7 +155,7 @@ public static class Ovos
     public static Texture Foto(string tipo)
     {
         if (_fotos.TryGetValue(tipo ?? "", out var rt) && rt != null && rt.IsCreated()) return rt;
-        var t = Array.Find(Digitamas.Todos, x => x.Fresh == tipo) ?? Digitamas.Todos[0];
+        var t = Array.Find(Digitamas.Tipos, x => x.Fresh == tipo) ?? Digitamas.Tipos[0];
         const int camada = 31;
         var raiz = new GameObject("FotoOvo");
         raiz.transform.position = new Vector3(0f, -6000f, 0f);

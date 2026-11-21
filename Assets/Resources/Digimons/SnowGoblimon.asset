@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1e18f3ccabe201a4a98914ec2a406acf, type: 3}
+  m_Name: SnowGoblimon
+  m_EditorClassIdentifier: Assembly-CSharp::DigimonBase
+  name_: SnowGoblimon
+  description_: SnowGoblimon, Rookie Digimon of the Virus type.
+  prefab_: {fileID: 445732056228581537, guid: 15c418bfce5e1e347843da3f875349a6, type: 3}
+  animator_: {fileID: 7735639616974212407, guid: 15c418bfce5e1e347843da3f875349a6,
+    type: 3}
+  stage_: 2
+  atribute_: 1
+  personalities_: 1
+  type_: 0
+  move_:
+    KnownMoves: []
+    SelectedMoves: []
+    PassiveSkill: []
+  drops_:
+    Drops: []
+  ATK: 41
+  DEF: 38
+  HP: 441
+  INT: 31
+  SP: 32
+  SPD: 38
+  CAM: 0
+  MU: 0
+  ABI: 0
+  learnableMoves_:
+  - movebase: {fileID: 11400000, guid: 6823d8c759f37c549b70a23dcfb8d0b8, type: 2}
+    level: 1
+  - movebase: {fileID: 11400000, guid: 2cdc681c0161631429815db68cdc6b41, type: 2}
+    level: 6

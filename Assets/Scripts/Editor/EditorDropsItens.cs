@@ -20,6 +20,8 @@ public class EditorDropsItens : EditorWindow
         { CategoriaItem.Batalha, new Color(0.95f, 0.45f, 0.45f) },
         { CategoriaItem.Chip, new Color(0.45f, 0.7f, 1f) },
         { CategoriaItem.Cuidado, new Color(0.8f, 0.6f, 1f) },
+        { CategoriaItem.Skill, new Color(1f, 0.85f, 0.3f) },
+        { CategoriaItem.Especial, new Color(0.6f, 0.6f, 0.7f) },
     };
 
     private List<DigimonBase> _fichas = new List<DigimonBase>();

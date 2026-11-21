@@ -47,9 +47,61 @@ service cloud.firestore {
       allow write: if request.auth != null && request.resource.data.uid == request.auth.uid;
     }
 
+    // Duelos ao vivo entre amigos: só os dois Tamers do duelo leem e mexem; quem desafia cria com o próprio uid.
+    match /duelos/{duelo} {
+      allow read, update, delete: if request.auth != null &&
+        (request.auth.uid == resource.data.de || request.auth.uid == resource.data.para);
+      allow create: if request.auth != null && request.resource.data.de == request.auth.uid;
+
+      // Lado de cada um (pronto na arena e sinal de vida): cada um grava só o seu.
+      match /lados/{uid} {
+        allow read: if request.auth != null;
+        allow write: if request.auth != null && request.auth.uid == uid;
+      }
+      // A luta gravada pelo anfitrião (quem desafiou), em blocos de 1 s: os dois leem, só o anfitrião grava.
+      match /quadros/{bloco} {
+        allow read: if request.auth != null;
+        allow write: if request.auth != null &&
+          request.auth.uid == get(/databases/$(database)/documents/duelos/$(duelo)).data.de;
+      }
+    }
+
+    // Posição no mapa (amigos por perto): o dono grava; só ele e os AMIGOS dele leem
+    // (amigo = existe publico/{dono}/amigos/{quem lê}, criado ao aceitar o pedido de amizade).
+    match /posicoes/{uid} {
+      allow write: if request.auth != null && request.auth.uid == uid;
+      allow read: if request.auth != null && (request.auth.uid == uid ||
+        exists(/databases/$(database)/documents/publico/$(uid)/amigos/$(request.auth.uid)));
+    }
+
     // Raids: vida compartilhada do chefe e o dano de cada um.
     match /raids/{raid} {
       allow read, create, update: if request.auth != null;
+    }
+
+    // Raid ao vivo: o host da sala abre a luta (escalação) e grava os quadros; os outros só leem e marcam "pronto".
+    match /raidLutas/{luta} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.resource.data.host == request.auth.uid;
+      allow update: if request.auth != null && resource.data.host == request.auth.uid;
+
+      match /quadros/{bloco} {
+        allow read: if request.auth != null;
+        allow write: if request.auth != null &&
+          request.auth.uid == get(/databases/$(database)/documents/raidLutas/$(luta)).data.host;
+      }
+      match /prontos/{uid} {
+        allow read: if request.auth != null;
+        allow write: if request.auth != null && request.auth.uid == uid;
+      }
+    }
+
+    // Versão mais nova do jogo (aviso de "atualize o jogo"): todos leem; só dá para SUBIR o número da build.
+    match /config/versao {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && request.resource.data.build is int;
+      allow update: if request.auth != null && request.resource.data.build is int
+        && request.resource.data.build > resource.data.build;
     }
   }
 }

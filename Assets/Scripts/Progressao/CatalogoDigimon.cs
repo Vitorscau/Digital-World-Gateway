@@ -77,6 +77,43 @@ public static class CatalogoDigimon
         _porNome = dic;
     }
 
+    // ------------------------------------------------------------ Disponibilidade
+
+    /// <summary>Arquivo com as espécies desligadas (uma por linha), editado em Tools/Digimon Nexus/Árvore de Digivolução.</summary>
+    public const string ArquivoIndisponiveis = "Digimons/indisponiveis";
+
+    private static HashSet<string> _indisponiveis;
+
+    private static HashSet<string> Indisponiveis
+    {
+        get
+        {
+            if (_indisponiveis != null) return _indisponiveis;
+            _indisponiveis = new HashSet<string>();
+            var texto = Resources.Load<TextAsset>(ArquivoIndisponiveis);
+            if (texto != null)
+                foreach (var bruta in texto.text.Split('\n'))
+                {
+                    var linha = bruta.Trim();
+                    if (linha.Length > 0 && !linha.StartsWith("#")) _indisponiveis.Add(Normalizar(linha));
+                }
+            return _indisponiveis;
+        }
+    }
+
+    /// <summary>
+    /// A espécie está no jogo para ser obtida (tem modelo e não foi desligada)? Indisponíveis não aparecem no mapa,
+    /// nas raids, nos ovos, na Digidex nem como destino de digivolução/DNA. Quem o jogador já tem continua funcionando.
+    /// </summary>
+    public static bool Disponivel(DigimonBase f) =>
+        f != null && f.Prefab != null && !Indisponiveis.Contains(Normalizar(f.name)) &&
+        (string.IsNullOrEmpty(f.Name) || !Indisponiveis.Contains(Normalizar(f.Name)));
+
+    public static bool Disponivel(string especie) => Disponivel(Buscar(especie));
+
+    /// <summary>Relê a lista de indisponíveis (a ferramenta chama depois de salvar).</summary>
+    public static void RecarregarDisponiveis() => _indisponiveis = null;
+
     public static string Normalizar(string s) =>
         s.Trim().ToLowerInvariant().Replace(" ", "").Replace("_", "").Replace("-", "");
 }

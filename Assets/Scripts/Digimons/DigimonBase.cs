@@ -177,7 +177,8 @@ using UnityEngine;
         Wind,
         Light,
         Dark,
-        Neutral
+        Null,  // o "neutro" do Time Stranger (antes se chamava Neutral; mesmo valor, os assets e saves não mudam)
+        Steel  // Aço (Time Stranger)
     }
     [System.Serializable]
     public class LearnableMove

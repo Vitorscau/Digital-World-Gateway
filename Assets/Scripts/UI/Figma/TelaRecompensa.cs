@@ -54,17 +54,27 @@ public class TelaRecompensa : TelaFigma
 
     private void Preencher()
     {
-        var sprite = FigmaUI.S("painel_recompensa");
+        RectTransform painel;
+        if (TemaUI.Win95)
+        {
+            // Tema Windows 95: janela "Rewards" com barra de título (o conteúdo começa abaixo dela).
+            painel = FigmaUI.Ret(Raiz, "Painel", X, Y, W, H);
+            FigmaUI.Janela(painel, "Rewards", Fechar, 58f); // X fecha (como o OK)
+        }
+        else
+        {
+            var sprite = FigmaUI.S("painel_recompensa");
 
-        // Borda branca: o mesmo formato, um pouco maior, atrás do painel.
-        FigmaUI.Imagem(FigmaUI.Ret(Raiz, "Borda", X - 4f, Y - 4f, W + 8f, H + 8f), sprite, Color.white);
+            // Borda branca: o mesmo formato, um pouco maior, atrás do painel.
+            FigmaUI.Imagem(FigmaUI.Ret(Raiz, "Borda", X - 4f, Y - 4f, W + 8f, H + 8f), sprite, Color.white);
 
-        // Painel azul com a textura de pixels recortada no formato dele.
-        var painel = FigmaUI.Ret(Raiz, "Painel", X, Y, W, H);
-        FigmaUI.Imagem(painel, sprite);
-        painel.gameObject.AddComponent<Mask>().showMaskGraphic = true;
-        var textura = FigmaUI.Local(painel, "Textura", 0, 0, W, H);
-        FigmaUI.Imagem(textura, FigmaUI.S("textura_pixel"), new Color(1, 1, 1, 0.15f));
+            // Painel azul com a textura de pixels recortada no formato dele.
+            painel = FigmaUI.Ret(Raiz, "Painel", X, Y, W, H);
+            FigmaUI.Imagem(painel, sprite);
+            painel.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            var textura = FigmaUI.Local(painel, "Textura", 0, 0, W, H);
+            FigmaUI.Imagem(textura, FigmaUI.S("textura_pixel"), new Color(1, 1, 1, 0.15f));
+        }
 
         Linha(painel, "Acquired Tamer EXP", $"{_r.XpTamer} EXP", 102f, 102f);
         Divisor(painel, 194f);

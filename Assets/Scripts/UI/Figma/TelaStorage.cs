@@ -12,12 +12,33 @@ public class TelaStorage : TelaFigma
     private RectTransform _grade;
     private TMP_InputField _busca;
 
+    private ExplorerWin95 _explorer;
+
     protected override void Construir()
     {
-        MontarMolduraComTitulo("Storage");
+        if (TemaUI.Win95)
+        {
+            // Pasta do Explorer: busca e filtros por tipo na barra de ferramentas, a lista ocupando a janela.
+            Titulo = $"Storage ({PerfilJogador.Atual.colecao.Count}/{PerfilJogador.Atual.LimiteStorage})";
+            // Segunda linha: fase (Stage) e elemento.
+            var fases = System.Enum.GetValues(typeof(DigimonStage)).Cast<DigimonStage>()
+                .Select(s => (NomeLegivel(s.ToString()), s.ToString())).ToArray();
+            var elementos = System.Enum.GetValues(typeof(DigimonAttribute)).Cast<DigimonAttribute>()
+                .Select(a => (a.ToString(), a.ToString())).ToArray();
+            _explorer = ExplorerWin95.Montar(Raiz, Atualizar,
+                new[] { ("All", ""), ("Vaccine", "Vaccine"), ("Data", "Data"), ("Virus", "Virus") },
+                new[] { ("Stage", fases), ("Element", elementos) });
+            _busca = _explorer.Busca;
+            _grade = _explorer.Grade(226f + AlturaBarraHp);
+            Atualizar();
+            return;
+        }
+        MontarMolduraComTitulo($"Storage  {PerfilJogador.Atual.colecao.Count}/{PerfilJogador.Atual.LimiteStorage}");
         _busca = CampoBusca(Raiz, 219f, _ => Atualizar());
         FigmaUI.Divisor(Raiz, 429f);
 
+        // Tema Windows 95: a lista é uma pasta do Explorer (campo branco afundado) com os Digimon como ícones.
+        if (TemaUI.Win95) FigmaUI.Imagem(FigmaUI.Ret(Raiz, "Pasta", 56f, 450f, 914f, 1530f), Win95UI.Afundado);
         // Grade: 4 colunas de 215 x 214 (+ a barra de HP embaixo), espaço de 8, começando em x = 71, y = 465.
         var area = FigmaUI.Ret(Raiz, "Lista", 71f, 465f, 884f, 1500f);
         _grade = Rolagem(area);
@@ -33,6 +54,10 @@ public class TelaStorage : TelaFigma
 
     protected override void AoMudarPerfil() => Atualizar();
 
+    /// <summary>"InTraining" → "In-Training", "SuperUltimate" → "Super Ultimate".</summary>
+    private static string NomeLegivel(string s) =>
+        s == "InTraining" ? "In-Training" : System.Text.RegularExpressions.Regex.Replace(s, "(?<=[a-z])(?=[A-Z])", " ");
+
     private void Atualizar()
     {
         foreach (Transform c in _grade) Destroy(c.gameObject);
@@ -40,13 +65,67 @@ public class TelaStorage : TelaFigma
         var filtro = (_busca != null ? _busca.text : "").Trim().ToLowerInvariant();
         var lista = p.colecao
             .Where(d => string.IsNullOrEmpty(filtro) || (d.Ficha != null ? d.Ficha.Name : d.especie).ToLowerInvariant().Contains(filtro))
+            .Where(d => _explorer == null || _explorer.Filtro == "" || (d.Ficha != null && d.Ficha.Type.ToString() == _explorer.Filtro))
+            .Where(d => _explorer == null || _explorer.Combo("Stage") == "" || (d.Ficha != null && d.Ficha.Stage.ToString() == _explorer.Combo("Stage")))
+            .Where(d => _explorer == null || _explorer.Combo("Element") == "" || (d.Ficha != null && d.Ficha.Atribute.ToString() == _explorer.Combo("Element")))
             .OrderByDescending(d => d.id == p.parceiroId).ThenByDescending(d => CrescimentoDigimon.DP(d));
+        if (_explorer != null) _explorer.Status.text = $"{lista.Count()} object(s)";
         foreach (var d in lista)
         {
             var alvo = d;
             CuidadoDigimon.Atualizar(d); // HP volta com o tempo
+            if (TemaUI.Win95)
+            {
+                IconeDePasta(_grade, d.Ficha, d.Ficha != null ? d.Ficha.Name.Trim() : d.especie, d.id == p.parceiroId, () => TelaDigimon.Abrir(alvo));
+                continue;
+            }
             Celula(_grade, d.Ficha, d.especie, d.Ficha != null ? CrescimentoDigimon.DP(d).ToString() : "", d.id == p.parceiroId, () => TelaDigimon.Abrir(alvo), vida: d.vida);
         }
+    }
+
+    /// <summary>
+    /// Tema Windows 95: um ícone de pasta do Explorer — a sprite do Digimon e o nome embaixo (o parceiro fica
+    /// "selecionado": nome em branco no fundo azul).
+    /// </summary>
+    public static RectTransform IconeDePasta(RectTransform grade, DigimonBase ficha, string nome, bool selecionado, System.Action aoTocar)
+    {
+        var go = new GameObject(nome, typeof(RectTransform));
+        var rt = (RectTransform)go.transform;
+        rt.SetParent(grade, false);
+        const float lado = 132f;
+        if (SpritesDigimon.Tem(ficha))
+        {
+            var sprite = FigmaUI.Imagem(FigmaUI.Local(rt, "Sprite", (215f - lado) / 2f, 12f, lado, lado), null);
+            SpritesDigimon.Mostrar(sprite, ficha);
+        }
+        else
+        {
+            var foto = FigmaUI.Local(rt, "Foto", (215f - lado) / 2f, 12f, lado, lado);
+            var img = foto.gameObject.AddComponent<RawImage>();
+            img.texture = RetratoDigimon.Obter(ficha, 256);
+            img.raycastTarget = false;
+            img.color = img.texture == null ? Color.clear : Color.white;
+        }
+        if (selecionado)
+        {
+            // Nome do parceiro "selecionado": faixa azul atrás do nome, texto branco (como no Explorer).
+            var medida = FigmaUI.Texto(rt, nome, 34f, FigmaUI.Peso.Normal, TextAlignmentOptions.Top, false);
+            var largura = Mathf.Min(207f, medida.GetPreferredValues(nome).x + 12f);
+            Object.Destroy(medida.gameObject);
+            FigmaUI.Imagem(FigmaUI.Local(rt, "Selecao", (215f - largura) / 2f, lado + 16f, largura, 42f), Win95UI.Liso, Win95UI.Azul);
+        }
+        var texto = FigmaUI.Texto(rt, nome, 34f, FigmaUI.Peso.Normal, TextAlignmentOptions.Top, false);
+        texto.color = selecionado ? Color.white : Win95UI.Texto;
+        if (selecionado) texto.gameObject.AddComponent<SemContraste>();
+        texto.textWrappingMode = TextWrappingModes.Normal;
+        texto.overflowMode = TextOverflowModes.Ellipsis;
+        var tr = texto.rectTransform;
+        tr.anchorMin = tr.anchorMax = new Vector2(0f, 1f);
+        tr.pivot = new Vector2(0f, 1f);
+        tr.anchoredPosition = new Vector2(4f, -(lado + 18f));
+        tr.sizeDelta = new Vector2(207f, 80f);
+        FigmaUI.BotaoEm(rt, aoTocar);
+        return rt;
     }
 
     /// <summary>
@@ -140,7 +219,8 @@ public class TelaStorage : TelaFigma
     /// <summary>Ícone redondo do elemento (Resources/UI/Elementos). Null se não houver.</summary>
     public static Sprite IconeElemento(DigimonBase f) => f != null ? IconeElemento(f.Atribute) : null;
 
-    public static Sprite IconeElemento(DigimonAttribute a) => Resources.Load<Sprite>("UI/Elementos/" + a);
+    public static Sprite IconeElemento(DigimonAttribute a) =>
+        Resources.Load<Sprite>("UI/Elementos/" + (a == DigimonAttribute.Null ? "Neutral" : a == DigimonAttribute.Steel ? "Metal" : a.ToString())); // Neutral = Null, Metal = Steel
 
     /// <summary>
     /// Símbolo do tipo (Vírus = caveira, Data = cubo, Vacina = estrela, Free = traço) na cor do elemento
@@ -148,7 +228,8 @@ public class TelaStorage : TelaFigma
     /// </summary>
     public static Sprite IconeTipo(DigimonBase f) => f != null ? IconeTipo(f.Atribute, f.Type) : null;
 
-    public static Sprite IconeTipo(DigimonAttribute a, DigimonType t) => Resources.Load<Sprite>($"UI/Tipos/{a}_{t}");
+    public static Sprite IconeTipo(DigimonAttribute a, DigimonType t) =>
+        Resources.Load<Sprite>($"UI/Tipos/{(a == DigimonAttribute.Null ? "Neutral" : a == DigimonAttribute.Steel ? "Metal" : a.ToString())}_{t}"); // ícones: Neutral = Null, Metal = Steel
 
     /// <summary>Símbolo do tipo em branco (o do elemento Light, que é branco), para ir dentro do quadradinho colorido.</summary>
     public static Sprite IconeTipoBranco(DigimonBase f) => f != null ? IconeTipo(DigimonAttribute.Light, f.Type) : null;
@@ -167,6 +248,7 @@ public class TelaStorage : TelaFigma
             case DigimonAttribute.Wind: return Hex(0xB5FEEB);
             case DigimonAttribute.Light: return Hex(0xFFFEEA);
             case DigimonAttribute.Dark: return Hex(0xC26EEB);
+            case DigimonAttribute.Steel: return Hex(0x8C98A6);
             default: return Hex(0xA9AEB8);
         }
     }
@@ -191,6 +273,7 @@ public class TelaStorage : TelaFigma
             case DigimonAttribute.Plant: return new Color(0.5f, 0.82f, 0.46f);
             case DigimonAttribute.Wind: return new Color(0.66f, 0.9f, 0.88f);
             case DigimonAttribute.Dark: return new Color(0.55f, 0.45f, 0.7f);
+            case DigimonAttribute.Steel: return new Color(0.7f, 0.74f, 0.8f);
             case DigimonAttribute.Light: return new Color(0.98f, 0.92f, 0.6f);
             default: return new Color(0.83f, 0.74f, 0.55f);
         }

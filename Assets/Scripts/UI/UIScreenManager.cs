@@ -27,6 +27,17 @@ public class UIScreenManager : MonoBehaviour
         }
         _jaMostrada = true;
 
+        if (TemaUI.Win95)
+        {
+            // Tema Windows 95: o aviso vira uma caixa de mensagem com o ícone de alerta.
+            telaInicialBackground.SetActive(false);
+            popupInicial.gameObject.SetActive(false);
+            HUD.SetActive(false);
+            Win95Shell.Mensagem("Stay Aware", "Stay aware of your surroundings.\nDo not enter dangerous areas while playing Gateway.",
+                "aviso", () => HUD.SetActive(true));
+            return;
+        }
+
         // O fundo cobre a tela toda em qualquer proporção (o grupo "Stay" encolhe para caber na área segura).
         var cobrir = telaInicialBackground.GetComponent<CobrirTela>();
         if (cobrir == null) cobrir = telaInicialBackground.AddComponent<CobrirTela>();

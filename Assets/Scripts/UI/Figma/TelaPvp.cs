@@ -17,7 +17,7 @@ public class TelaPvp : TelaFigma
 
     protected override void Construir()
     {
-        MontarMolduraComTitulo("PvP Battle");
+        MontarMolduraComTitulo("Coliseum");
         var p = PerfilJogador.Atual;
         Pvp.VerificarTemporada(p);
         // Começa na liga mais alta em que o parceiro pode entrar... da mais baixa para cima.

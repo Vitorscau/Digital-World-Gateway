@@ -27,6 +27,7 @@ public static class UIPadrao
     /// <summary>Painel azul com textura e moldura branca (como "Stay Aware" e Missões).</summary>
     public static RectTransform Painel(Transform pai, string nome)
     {
+        if (TemaUI.Win95) return Imagem(pai, nome, Win95UI.Elevado, Color.white, true); // janela cinza em relevo
         var rt = Imagem(pai, nome, E.Fundo, E.Fundo != null ? Color.white : E.AzulCartao, false);
         var img = rt.GetComponent<Image>();
         img.type = Image.Type.Simple;
@@ -40,12 +41,28 @@ public static class UIPadrao
     }
 
     /// <summary>Cartão de lista (fundo azul claro, borda branca de cantos cortados).</summary>
-    public static RectTransform Cartao(Transform pai, string nome) =>
-        Imagem(pai, nome, E.Cartao, E.Cartao != null ? Color.white : E.AzulCartao, true);
+    public static RectTransform Cartao(Transform pai, string nome) => TemaUI.Win95
+        ? Imagem(pai, nome, Win95UI.Elevado, Color.white, true)
+        : Imagem(pai, nome, E.Cartao, E.Cartao != null ? Color.white : E.AzulCartao, true);
 
     /// <summary>Botão octogonal azul com texto (ou selecionado, azul escuro).</summary>
     public static Button Botao(Transform pai, string rotulo, Action aoTocar, bool selecionado = false, float tamanhoFonte = 40)
     {
+        if (TemaUI.Win95)
+        {
+            // Botão do Windows 95: relevo cinza, texto preto, afunda ao apertar (selecionado = afundado).
+            var r = Imagem(pai, rotulo, selecionado ? Win95UI.Pressionado : Win95UI.Elevado, Color.white, true);
+            var bw = r.gameObject.AddComponent<Button>();
+            bw.transition = Selectable.Transition.SpriteSwap;
+            var estados = bw.spriteState;
+            estados.pressedSprite = Win95UI.Pressionado;
+            bw.spriteState = estados;
+            bw.onClick.AddListener(() => aoTocar?.Invoke());
+            var tw = Texto(r, rotulo, tamanhoFonte, false, TextAlignmentOptions.Center);
+            Esticar(tw.rectTransform, 12, 4);
+            r.gameObject.AddComponent<AfundarRotulo>();
+            return bw;
+        }
         var rt = Imagem(pai, rotulo, selecionado ? E.BotaoSelecionado : E.Botao,
             E.Botao != null ? Color.white : (selecionado ? E.AzulSelecionado : E.Azul), true);
         var b = rt.gameObject.AddComponent<Button>();
@@ -59,7 +76,8 @@ public static class UIPadrao
     public static void Selecionar(Button b, bool selecionado)
     {
         var img = b.GetComponent<Image>();
-        if (E.Botao != null) img.sprite = selecionado ? E.BotaoSelecionado : E.Botao;
+        if (TemaUI.Win95) img.sprite = selecionado ? Win95UI.Pressionado : Win95UI.Elevado;
+        else if (E.Botao != null) img.sprite = selecionado ? E.BotaoSelecionado : E.Botao;
         else img.color = selecionado ? E.AzulSelecionado : E.Azul;
     }
 

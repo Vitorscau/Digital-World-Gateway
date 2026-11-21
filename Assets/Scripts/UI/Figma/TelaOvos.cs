@@ -111,6 +111,13 @@ public class TelaChocarOvo : TelaFigma
 
     public static void Mostrar(OvoSalvo ovo)
     {
+        var p = PerfilJogador.Atual;
+        if (p.StorageCheio)
+        {
+            // O ovo espera pronto; choca quando abrir espaço.
+            AvisoNaTela.Mostrar($"An egg is ready to hatch, but your Storage is full ({p.colecao.Count}/{p.LimiteStorage}). Release a Digimon or buy more space in the Shop.");
+            return;
+        }
         var t = Abrir<TelaChocarOvo>();
         t._ovo = ovo;
         t.StartCoroutine(t.Animar());

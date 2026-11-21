@@ -104,6 +104,11 @@ public class TelaAmigos : TelaFigma
         Titulo(_raid != null ? $"Invite to the {_raid.Ficha?.Name.Trim()} raid" : "Loading...");
         List<Amigos.Ficha> pedidos = null, amigos = null;
         yield return Amigos.Pedidos(l => pedidos = l);
+        if (pedidos != null)
+        {
+            Amigos.PedidosPendentes = pedidos.Count;
+            foreach (var p in pedidos) Amigos.MarcarAvisado(p.Uid); // já viu aqui: sem janela nem notificação depois
+        }
         yield return Amigos.Lista(l => amigos = l);
         foreach (Transform c in _lista) Destroy(c.gameObject);
 
@@ -132,9 +137,9 @@ public class TelaAmigos : TelaFigma
     private void Texto(string texto) =>
         FigmaUI.TextoLocal(Bloco("Texto", 80f), 0f, 0f, LinhaW, 80f, texto, 34f, FigmaUI.Peso.Normal, TextAlignmentOptions.Left);
 
-    private RectTransform Cartao(Amigos.Ficha f, string detalhe)
+    private RectTransform Cartao(Amigos.Ficha f, string detalhe, float altura = 190f)
     {
-        var rt = Bloco(f.Uid, 190f);
+        var rt = Bloco(f.Uid, altura);
         FigmaUI.PainelAzul(rt, false);
         var ficha = CatalogoDigimon.Buscar(f.Parceiro);
         var foto = FigmaUI.Local(rt, "Parceiro", 20f, 20f, 150f, 150f);
@@ -150,7 +155,7 @@ public class TelaAmigos : TelaFigma
             }
         }
         FigmaUI.TextoLocal(rt, 190f, 25f, 420f, 60f, f.Nome, 42f, FigmaUI.Peso.Negrito, TextAlignmentOptions.Left);
-        var d = FigmaUI.TextoLocal(rt, 190f, 90f, 420f, 80f, detalhe, 30f, FigmaUI.Peso.Normal, TextAlignmentOptions.TopLeft);
+        var d = FigmaUI.TextoLocal(rt, 190f, 90f, 420f, altura - 110f, detalhe, 30f, FigmaUI.Peso.Normal, TextAlignmentOptions.TopLeft);
         d.textWrappingMode = TextWrappingModes.Normal;
         return rt;
     }
@@ -168,7 +173,20 @@ public class TelaAmigos : TelaFigma
     {
         var parceiro = CatalogoDigimon.Buscar(a.Parceiro);
         var visto = a.VistoTexto;
-        var rt = Cartao(a, $"Lv {a.Nivel}" + (parceiro != null ? $"  ·  {parceiro.Name.Trim()}" : "") + (visto.Length > 0 ? $"\n{visto}" : ""));
+        // Amigo numa raid (que eu ainda não venci): mostra qual e o botão Join (entra na sala dele, se ainda estiver aberta).
+        var raid = _raid == null && a.Raid != null && !Raids.Vencida(a.Raid) ? a.Raid : null;
+        var naRaid = raid != null ? $"\n<color=#FF6B70>In a {raid.Estrelas}-star raid: {raid.Ficha.Name.Trim()}</color>" : "";
+        var rt = Cartao(a, $"Lv {a.Nivel}" + (parceiro != null ? $"  ·  {parceiro.Name.Trim()}" : "") + (visto.Length > 0 ? $"\n{visto}" : "") + naRaid,
+            raid != null ? 272f : 190f);
+        if (raid != null)
+        {
+            FigmaUI.BotaoBack(rt, 0f, 0f, () =>
+            {
+                if (Dialogo.Aberto) return;
+                TelaRaid.Abrir(raid, null); // Join lá dentro entra na sala do amigo (raid.Sala)
+            }, "Join", 0.55f);
+            Posicionar(rt.Find("Botao_Join") as RectTransform, 640f, 182f);
+        }
         if (_raid != null)
         {
             FigmaUI.BotaoBack(rt, 0f, 0f, () => StartCoroutine(Raids.Convidar(a, _raid, Aviso)), "Invite", 0.55f);
@@ -176,6 +194,10 @@ public class TelaAmigos : TelaFigma
         }
         else
         {
+            // Tocar no amigo (ou em Duel) desafia para um duelo ao vivo.
+            FigmaUI.BotaoEm(rt, () => TelaDuelo.Desafiar(a)).transition = Selectable.Transition.None;
+            FigmaUI.BotaoBack(rt, 0f, 0f, () => TelaDuelo.Desafiar(a), "Duel", 0.55f);
+            Posicionar(rt.Find("Botao_Duel") as RectTransform, 640f, 18f);
             var rotulo = _confirmarRemover == a.Uid ? "Sure?" : "Remove";
             FigmaUI.BotaoBack(rt, 0f, 0f, () =>
             {
@@ -183,7 +205,7 @@ public class TelaAmigos : TelaFigma
                 _confirmarRemover = null;
                 StartCoroutine(RemoverRotina(a));
             }, rotulo, 0.55f);
-            Posicionar(rt.Find("Botao_" + rotulo) as RectTransform, 640f, 58f);
+            Posicionar(rt.Find("Botao_" + rotulo) as RectTransform, 640f, 100f);
         }
     }
 

@@ -10,7 +10,7 @@ using UnityEngine.XR.ARFoundation;
 /// <summary>
 /// Cena de cuidado do parceiro: um V-Pet em 3D e AR.
 /// - Toque no chão para chamar o Digimon (no AR, ele aparece no chão de verdade; sem AR, num chão virtual).
-/// - Alimentar (Meat da Bag), Treinar (minigame), Limpar e carinho tocando nele. Ele dorme sozinho das 23h às 8h.
+/// - Alimentar (escolhe uma comida da Bag; o aviso diz quanto cada barra subiu), Treinar (minigame), Limpar e carinho tocando nele. Ele dorme sozinho das 23h às 8h.
 /// - Barras de Fome, Energia, Humor e Amizade. Tudo fica salvo no perfil.
 /// Aberta ao tocar na foto do parceiro na HUD do mapa.
 /// </summary>
@@ -59,9 +59,13 @@ public class CenaCuidado : MonoBehaviour
         }
     }
 
+    /// <summary>A música do mapa (Map_Scene toca o mesmo arquivo pelo AudioSource do Canvas).</summary>
+    public const string MusicaMapa = "Musica/file_city";
+
     private void Start()
     {
         _inicio = Time.time;
+        Sons.Musica(MusicaMapa, 0.5f); // a mesma música do mapa (File City)
         _cam = Camera.main;
         _perfil = PerfilJogador.Atual;
         _parceiro = _perfil.Parceiro;
@@ -104,6 +108,7 @@ public class CenaCuidado : MonoBehaviour
         CenarioDigital.Ambiente(_cam, 3f, 10f);
         CenarioDigital.Chao(Vector3.zero, 1.9f, 3f, new Vector2(12f, 12f));
         CenarioDigital.Particulas(Vector3.zero, 2.5f, 0.5f);
+        _cameraFixa = true;
         Colocar(Vector3.zero);
         _dica.text = $"Tap {Nome} to pet it. Tap the ground to call it.";
     }
@@ -131,9 +136,45 @@ public class CenaCuidado : MonoBehaviour
         var chao = _cam.transform.position + frente.normalized * 1.3f;
         chao.y = _cam.transform.position.y - 0.9f;
         ChaoVirtual(chao);
+        // Sem AR a câmera não se move sozinha: o Colocar enquadra o Digimon.
+        _cameraFixa = true;
         Colocar(chao);
-        // Sem AR a câmera não se move sozinha: olha para o Digimon.
-        _cam.transform.LookAt(chao + Vector3.up * alturaRookieMetros * 0.6f);
+    }
+
+    // ------------------------------------------------------------ Enquadramento (sem AR)
+
+    /// <summary>Sem AR: a câmera é nossa e enquadra o Digimon pelo tamanho dele.</summary>
+    private bool _cameraFixa;
+    /// <summary>Quanto da tela o Digimon ocupa: a faixa livre entre os painéis de cima e os botões de baixo.</summary>
+    private const float FracaoAltura = 0.4f, FracaoLargura = 0.7f, DistanciaMinima = 2.3f;
+
+    /// <summary>
+    /// Afasta e mira a câmera para o Digimon inteiro caber na faixa livre do meio da tela (os grandes não ficam mais
+    /// cortados nem atrás dos painéis). Mantém o lado de onde a câmera olha e uma vista um pouco de cima.
+    /// </summary>
+    private void Enquadrar()
+    {
+        if (_pet == null || _cam == null) return;
+        var b = DigimonVisual.LimitesDaPose(_pet.gameObject, out var ok);
+        if (!ok) return;
+        var altura = Mathf.Max(b.size.y, 0.05f);
+        var largura = Mathf.Max(Mathf.Max(b.size.x, b.size.z), 0.05f);
+        var vfov = _cam.fieldOfView * Mathf.Deg2Rad;
+        var hfov = 2f * Mathf.Atan(Mathf.Tan(vfov / 2f) * _cam.aspect);
+        var dAltura = altura / FracaoAltura / (2f * Mathf.Tan(vfov / 2f));
+        var dLargura = largura / FracaoLargura / (2f * Mathf.Tan(hfov / 2f));
+        // Nunca mais perto que a vista antiga (~2,3 m): os pequenos ficam como eram, só os grandes afastam a câmera.
+        var distancia = Mathf.Max(Mathf.Max(dAltura, dLargura) + largura * 0.5f, DistanciaMinima);
+
+        var alvo = b.center;
+        var deLado = _cam.transform.position - alvo;
+        deLado.y = 0f;
+        if (deLado.sqrMagnitude < 1e-4f) deLado = Vector3.back;
+        var direcao = (deLado.normalized + Vector3.up * 0.32f).normalized; // de frente, um pouco de cima
+        _cam.transform.position = alvo + direcao * distancia;
+        _cam.transform.LookAt(alvo);
+        _cam.nearClipPlane = Mathf.Min(0.05f, distancia * 0.05f);
+        _cam.farClipPlane = Mathf.Max(_cam.farClipPlane, distancia * 6f);
     }
 
     private void ChaoVirtual(Vector3 centro)
@@ -158,7 +199,11 @@ public class CenaCuidado : MonoBehaviour
         foreach (var c in go.GetComponents<MapDigimon>()) Destroy(c);
         foreach (var c in go.GetComponents<CriaturaArena>()) Destroy(c);
         foreach (var rb in go.GetComponentsInChildren<Rigidbody>()) rb.isKinematic = true;
-        if (go.GetComponentInChildren<Collider>() == null) go.AddComponent<CapsuleCollider>();
+        var colisorNovo = go.GetComponentInChildren<Collider>() == null ? go.AddComponent<CapsuleCollider>() : null;
+        // Modelo com os limites da malha errados no arquivo (zerados no Yokomon, deslocados no Agumon Black): sem isso
+        // ele some e volta conforme a câmera do AR mexe. Só um Digimon na cena, então calcular sempre é barato.
+        foreach (var s in go.GetComponentsInChildren<SkinnedMeshRenderer>()) s.updateWhenOffscreen = true;
+        StartCoroutine(CorrigirLimitesDepois(go)); // peças escondidas com osso em escala 0 (ShineGreymon): sem "Invalid AABB"
 
         // Tamanho real pelo estágio, pés no chão, olhando para o Tamer.
         var altura = alturaRookieMetros * Proporcao(_ficha.Stage) * DigimonVisual.Ajuste(_ficha);
@@ -168,6 +213,7 @@ public class CenaCuidado : MonoBehaviour
         var olhar = _cam.transform.position - chao;
         olhar.y = 0;
         if (olhar.sqrMagnitude > 1e-4f) go.transform.rotation = Quaternion.LookRotation(olhar);
+        if (colisorNovo != null) AjustarColisor(colisorNovo, go);
 
         // Sombra redonda no chão (deixa o modelo "pisando" no mundo real).
         var sombra = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -182,9 +228,34 @@ public class CenaCuidado : MonoBehaviour
 
         _pet = go.AddComponent<DigimonVirtual>();
         _pet.Iniciar(this, _parceiro, chao, altura);
+        if (_cameraFixa) Enquadrar(); // sem AR: câmera no tamanho dele (também depois de digivolver)
         CriarCocos();
         _dica.text = "Tap your partner to pet it. Tap the ground to call it.";
         StartCoroutine(SumirDica(6f));
+    }
+
+    /// <summary>
+    /// O colisor criado (o modelo não tinha) do tamanho do corpo de verdade. O padrão (raio 0,5 e altura 2 na escala
+    /// do modelo) fica gigante num modelo com escala alta (Yokomon: ~37 m) e a câmera fica dentro dele, então o
+    /// toque não acerta o Digimon e o carinho não funciona.
+    /// </summary>
+    private static void AjustarColisor(CapsuleCollider col, GameObject go)
+    {
+        var b = DigimonVisual.LimitesReais(go, out var ok);
+        if (!ok || b.size.y <= 0.0001f) return;
+        var escala = Mathf.Max(0.0001f, go.transform.lossyScale.y);
+        col.direction = 1; // em pé
+        col.center = go.transform.InverseTransformPoint(b.center);
+        col.height = b.size.y / escala;
+        // Um pouco mais largo que o corpo: mais fácil de acertar com o dedo.
+        col.radius = Mathf.Max(b.size.x, b.size.z) * 0.6f / escala;
+    }
+
+    /// <summary>Um quadro depois de criar (o Animator já posou o modelo): corrige as peças com limites inválidos.</summary>
+    private static System.Collections.IEnumerator CorrigirLimitesDepois(GameObject go)
+    {
+        yield return null;
+        if (go != null) DigimonVisual.CorrigirLimitesInvalidos(go);
     }
 
     private static float Proporcao(DigimonStage e)
@@ -264,6 +335,15 @@ public class CenaCuidado : MonoBehaviour
     private void Update()
     {
         if (_ficha == null) return;
+        // Trocou de parceiro no Storage (aberto pela barra de tarefas): recarrega o Care com o novo.
+        // (ou o parceiro mudou de espécie por fora: Digi-Egg usado pela Bag, fusão de DNA)
+        var trocou = _perfil.Parceiro != _parceiro || (_parceiro != null && _ficha != null && _parceiro.especie != _ficha.name);
+        if (_perfil.Parceiro != null && trocou && !TelaFigma.AlgumaAberta && !TelaCarregamento.Carregando)
+        {
+            _perfil.Salvar();
+            TelaCarregamento.Ir(Cenas.Cuidado);
+            return;
+        }
         TocarOuEsfregar();
         Pinca();
         AtualizarUI();
@@ -367,16 +447,34 @@ public class CenaCuidado : MonoBehaviour
     {
         if (!PetPronto()) return;
         if (_pet.Dormindo) { _pet.Acordar(true); return; }
-        switch (CuidadoDigimon.Alimentar(_perfil, _parceiro))
+        if (CuidadoDigimon.Cheio(_parceiro)) { _pet.RecusarComida(); return; } // cheio: recusa sem abrir a escolha
+        if (CuidadoDigimon.ComidasNaBag(_perfil) <= 0)
+        {
+            AvisoNaTela.Mostrar("No food in your Bag. Win battles or decode Encrypted Data to get more.");
+            return;
+        }
+        PopupDigimon.Fechar(ChavePedido);
+        TelaComida.Escolher(DarComida);
+    }
+
+    /// <summary>A comida escolhida no Feed: ele come e o aviso diz quanto cada barra subiu.</summary>
+    private void DarComida(DefinicaoItem comida)
+    {
+        if (comida == null || _pet == null || _parceiro == null) return;
+        switch (CuidadoDigimon.Comer(_perfil, _parceiro, comida))
         {
             case CuidadoDigimon.ResultadoComida.SemComida:
-                AvisoNaTela.Mostrar("No food in your Bag. Win battles or decode Encrypted Data to get more.");
+                AvisoNaTela.Mostrar($"No {comida.Nome} left.");
                 break;
             case CuidadoDigimon.ResultadoComida.Cheio:
                 _pet.RecusarComida();
                 break;
             default:
+                _perfil.Salvar();
                 StartCoroutine(_pet.Comer());
+                AvisoNaTela.Mostrar($"{Nome} ate the {comida.Nome}!" +
+                    (string.IsNullOrEmpty(CuidadoDigimon.UltimoEfeito) ? "" : $"\n{CuidadoDigimon.UltimoEfeito}"));
+                AtualizarUI();
                 break;
         }
     }
@@ -389,6 +487,12 @@ public class CenaCuidado : MonoBehaviour
         if (motivo != null)
         {
             AvisoNaTela.Mostrar($"{Nome} {motivo}.");
+            return;
+        }
+        var custoTreino = TreinoMinigame.CustoBits(_parceiro);
+        if (_perfil.bits < custoTreino)
+        {
+            AvisoNaTela.Mostrar($"Training costs {custoTreino} BIT. You have {_perfil.bits} BIT. Earn more from missions, raids and Encrypted Data.");
             return;
         }
         _treino = TreinoMinigame.Abrir(_raiz, _pet, _parceiro, Nome, () =>
@@ -414,6 +518,15 @@ public class CenaCuidado : MonoBehaviour
         return false;
     }
 
+    /// <summary>Liga ou desliga o AR e recarrega a cena no outro modo (também muda em Settings).</summary>
+    private void AlternarAR()
+    {
+        if (_treino != null || TelaCarregamento.Carregando) return;
+        _perfil.cuidadoAR = _semAR; // estava sem AR: liga; estava com AR: desliga
+        _perfil.Salvar();
+        TelaCarregamento.Ir(Cenas.Cuidado);
+    }
+
     private void Voltar()
     {
         _perfil.Salvar();
@@ -429,6 +542,13 @@ public class CenaCuidado : MonoBehaviour
 
     public void Balao(DigimonVirtual quem, string texto, Sprite icone)
     {
+        if (TemaUI.Win95)
+        {
+            // Windows 95: a fala vira uma janelinha do Digimon acima da cabeça dele (fecha sozinha).
+            if (!PopupDigimon.Aberta(ChavePedido))
+                PopupDigimon.Mostrar("fala", _ficha, texto, 2.8f, PontoAcimaDoPet);
+            return;
+        }
         if (_balao == null) return;
         _balaoTexto.text = texto;
         _balaoIcone.sprite = icone;
@@ -436,6 +556,38 @@ public class CenaCuidado : MonoBehaviour
         _balaoTexto.rectTransform.offsetMin = new Vector2(icone != null ? 110f : 20f, 0);
         _fimBalao = Time.time + 2.8f;
         _balao.gameObject.SetActive(true);
+    }
+
+    private const string ChavePedido = "pedido";
+    private float _proximoPedidoSujeira;
+
+    /// <summary>Ponto da tela acima da cabeça do Digimon (null se ele não está à vista).</summary>
+    private Vector3? PontoAcimaDoPet()
+    {
+        if (_pet == null || _cam == null) return null;
+        var tela = _cam.WorldToScreenPoint(_pet.Topo);
+        return tela.z > 0f ? tela : (Vector3?)null;
+    }
+
+    /// <summary>Ele vem pedir comida: balão (tema antigo) ou janela com "Feed" (Windows 95).</summary>
+    public void PedirComida(DigimonVirtual quem)
+    {
+        if (!TemaUI.Win95) { Balao(quem, "Hungry!", Itens.Icone(Itens.Meat)); return; }
+        PopupDigimon.Fechar("fala");
+        PopupDigimon.Mostrar(ChavePedido, _ficha, $"I'm hungry! Can I have something to eat?\n<size=80%>Food in your Bag: {CuidadoDigimon.ComidasNaBag(_perfil)}</size>",
+            60f, PontoAcimaDoPet, ("Feed", Alimentar), ("Later", null));
+    }
+
+    /// <summary>Reclama da sujeira: balão (tema antigo) ou janela com "Clean" (Windows 95).</summary>
+    public void ReclamarSujeira(DigimonVirtual quem)
+    {
+        if (!TemaUI.Win95) { Balao(quem, "What a mess...", null); return; }
+        if (Time.time < _proximoPedidoSujeira || PopupDigimon.Aberta(ChavePedido)) return;
+        _proximoPedidoSujeira = Time.time + 25f;
+        PopupDigimon.Fechar("fala");
+        var n = _parceiro.cocos;
+        PopupDigimon.Mostrar(ChavePedido, _ficha, $"This place is dirty... ({n} poop{(n == 1 ? "" : "s")})\nCan you clean it up?",
+            60f, PontoAcimaDoPet, ("Clean", Limpar), ("Later", null));
     }
 
     public void Coracoes(Vector3 mundo, int quantos)
@@ -501,7 +653,9 @@ public class CenaCuidado : MonoBehaviour
         _rotuloComida = Rotulo(FigmaUI.BotaoBack(_raiz, e, 1720f, Alimentar, "Feed", 430f / 395f));
         Rotulo(FigmaUI.BotaoBack(_raiz, e + 460f, 1720f, Treinar, "Train", 430f / 395f));
         // (sem botão de dormir: ele dorme sozinho quando o Tamer dorme, das 23h às 8h)
-        Rotulo(FigmaUI.BotaoBack(_raiz, (FigmaUI.Largura - 430f) / 2f, 1880f, Limpar, "Clean", 430f / 395f));
+        Rotulo(FigmaUI.BotaoBack(_raiz, e, 1880f, Limpar, "Clean", 430f / 395f));
+        // AR liga/desliga aqui mesmo (a cena recarrega no outro modo).
+        Rotulo(FigmaUI.BotaoBack(_raiz, e + 460f, 1880f, AlternarAR, _semAR ? "AR: Off" : "AR: On", 430f / 395f));
         FigmaUI.BotaoBack(_raiz, (FigmaUI.Largura - 300f) / 2f, 2050f, Voltar, "Back", 300f / 395f);
     }
 

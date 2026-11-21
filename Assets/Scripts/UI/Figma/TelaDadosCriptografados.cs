@@ -14,11 +14,12 @@ using UnityEngine.UI;
 public class TelaDadosCriptografados : TelaFigma
 {
     private const int XpPorDecifrar = 50;
-    private const int XpPrimeiraVez = 250;
+    private const int XpPrimeiraVez = 125; // bônus de lugar novo (era 250)
     private const float ChanceScan = 0.35f;
     private const int PontosScan = 5;
     private const double ChanceOvo = 0.15;
-
+    /// <summary>Chance de vir um Raid Pass ao decifrar (só se ainda couber na Bag: máximo <see cref="Raids.MaxPassesBag"/>).</summary>
+    private const double ChancePasseRaid = 0.2;
     private PontoDados _ponto;
     private CategoriaDados _categoria = CategoriaDados.Geral;
     private TMP_Text _estado;
@@ -124,8 +125,12 @@ public class TelaDadosCriptografados : TelaFigma
             perfil.AdicionarItem(id);
         }
 
+        // Às vezes vem um Raid Pass junto (só se a Bag ainda tiver espaço para ele).
+        if (rnd.NextDouble() < ChancePasseRaid && perfil.AdicionarItem(Raids.ItemPasse) > 0)
+            itens[Raids.ItemPasse] = itens.TryGetValue(Raids.ItemPasse, out var np) ? np + 1 : 1;
+
         var primeiraVez = perfil.MarcarPontoUsado(_ponto.Chave, gerente != null ? gerente.RecargaSegundos : 300);
-        var xp = XpPorDecifrar + (primeiraVez ? XpPrimeiraVez : 0);
+        var xp = PerfilJogador.XpTamer(XpPorDecifrar + (primeiraVez ? XpPrimeiraVez : 0));
         perfil.GanharXp(xp);
         if (_categoria.BitsExtra > 0) perfil.bits += _categoria.BitsExtra;
 
@@ -177,7 +182,8 @@ public class TelaDadosCriptografados : TelaFigma
         FigmaUI.TextoEm(Raiz, 87f, 1340f, 855f, 60f, "Data decoded!", 44f, FigmaUI.Peso.Negrito);
 
         // Ícones dos itens lado a lado, com a quantidade.
-        const float lado = 150f, espaco = 60f;
+        var lado = itens.Count >= 5 ? 140f : 150f;   // 5 itens (4 + Raid Pass): mais juntos para caber na caixa
+        var espaco = itens.Count >= 5 ? 20f : 60f;
         var largura = itens.Count * lado + (itens.Count - 1) * espaco;
         var x = (FigmaUI.Largura - largura) / 2f;
         foreach (var kv in itens)

@@ -18,7 +18,9 @@ public enum TipoMissao
     AlimentarDigimon,
     TreinarDigimon,
     CapturarEspecie,     // baixar uma espécie específica pelo Scan ("Digi Convert AGUMON")
-    Digivolver
+    Digivolver,
+    VencerEspecie,       // deletar uma espécie específica ("Delete 3 Kuramon")
+    ObterItem            // conseguir um item (Item), ex.: um Black Gear de uma raid
 }
 
 /// <summary>Item dado como recompensa (id de <see cref="Itens"/>).</summary>
@@ -40,6 +42,7 @@ public class DefinicaoMissao
     public DigimonAttribute Atributo;
     public DigimonType TipoDigimon;
     public string Especie;
+    public string Item;          // ObterItem: id do item
     public int RecompensaXp;
     public int RecompensaBits;
     public RecompensaItem[] RecompensaItens = Array.Empty<RecompensaItem>();
@@ -114,27 +117,54 @@ public static class Missoes
 
     private const int MissoesPorDia = 3;
 
+    /// <summary>Toda missão diária também dá 1 Raid Pass (é de onde vêm os passes, além do grátis do dia).</summary>
+    static Missoes()
+    {
+        foreach (var d in Banco)
+        {
+            var lista = new List<RecompensaItem>(d.RecompensaItens ?? Array.Empty<RecompensaItem>()) { new RecompensaItem(Raids.ItemPasse, 1) };
+            d.RecompensaItens = lista.ToArray();
+        }
+    }
+
     // ------------------------------------------------------------ História
 
+    /// <summary>Versão da história. Saves de uma versão anterior recomeçam do prólogo (PerfilJogador.Corrigir).</summary>
+    public const int VersaoHistoria = 2;
+
+    /// <summary>Primeiro passo do prólogo: enquanto ele está ativo, o mapa só tem Kuramons (fracos, perto do Tamer).</summary>
+    public const string MissaoKuramon = "pr_kuramon";
+    public const string EspecieInfestacao = "Kuramon";
+
+    // História: o Diaboromon voltou a atacar a internet, que agora está ligada ao Digimundo. O Tamer protege o Gateway
+    // (os Digimon não podem interferir no mundo real) e procura pistas do Diaboromon. Cada passo tem um diálogo do
+    // Jijimon no começo e no fim: Resources/Dialogos/hist_<id>_inicio.txt e hist_<id>_fim.txt (HUDParceiro).
     public static readonly CapituloHistoria[] Historia =
     {
         new CapituloHistoria
         {
-            Titulo = "Prologue 1: Discovering a new World",
+            Titulo = "Prologue: Diaboromon Returns",
+            Passos = new[]
+            {
+                new DefinicaoMissao { Id = MissaoKuramon, Titulo = "Delete 3 Kuramon", Tipo = TipoMissao.VencerEspecie, Especie = EspecieInfestacao, Meta = 3,
+                    RecompensaXp = 400, RecompensaBits = 400, RecompensaItens = Com((Itens.Meat, 3), ("small_recovery", 3), (Itens.Digilure, 1)) },
+                new DefinicaoMissao { Id = "pr_treinar", Titulo = "Train your partner", Tipo = TipoMissao.TreinarDigimon, Meta = 1,
+                    RecompensaXp = 400, RecompensaBits = 400, RecompensaItens = Com(("blue_apple", 2), ("rest_pillow", 2), ("digimushroom", 1)) },
+                new DefinicaoMissao { Id = "pr_digivolver", Titulo = "Digivolve your partner", Tipo = TipoMissao.Digivolver, Meta = 1,
+                    RecompensaXp = 600, RecompensaBits = 600, RecompensaItens = Com((Raids.ItemPasse, 3), ("medium_recovery", 2), (Itens.Acelerador, 1)) },
+                new DefinicaoMissao { Id = "pr_blackgear", Titulo = "Get a Black Gear from a Raid", Tipo = TipoMissao.ObterItem, Item = Itens.BlackGear, Meta = 1,
+                    RecompensaXp = 1000, RecompensaBits = 1500, RecompensaItens = Com(("omni_disk", 1), ("gold_acorn", 2), (Itens.Digilure, 2), (Raids.ItemPasse, 2)) },
+            }
+        },
+        new CapituloHistoria
+        {
+            Titulo = "Chapter 1: Guarding the Gateway",
             Passos = new[]
             {
                 new DefinicaoMissao { Id = "h1_virus", Titulo = "Delete a Virus type Digimon", Tipo = TipoMissao.VencerTipo, TipoDigimon = DigimonType.Virus, Meta = 1, RecompensaXp = 100, RecompensaBits = 30, RecompensaItens = Meat() },
                 new DefinicaoMissao { Id = "h1_dados", Titulo = "Decode an Encrypted Data", Tipo = TipoMissao.DecifrarDados, Meta = 1, RecompensaXp = 100, RecompensaBits = 30 },
                 new DefinicaoMissao { Id = "h1_alimentar", Titulo = "Feed your partner", Tipo = TipoMissao.AlimentarDigimon, Meta = 1, RecompensaXp = 100, RecompensaBits = 30, RecompensaItens = Meat() },
                 new DefinicaoMissao { Id = "h1_andar", Titulo = "Walk 500 m with your partner", Tipo = TipoMissao.AndarMetros, Meta = 500, RecompensaXp = 200, RecompensaBits = 60, RecompensaItens = Com((Itens.Bandage, 1), ("digimushroom", 1)) },
-            }
-        },
-        new CapituloHistoria
-        {
-            Titulo = "Prologue 2: The Bond with your Partner",
-            Passos = new[]
-            {
-                new DefinicaoMissao { Id = "h2_treinar", Titulo = "Train your partner 2 times", Tipo = TipoMissao.TreinarDigimon, Meta = 2, RecompensaXp = 150, RecompensaBits = 40, RecompensaItens = Com(("rest_pillow", 1)) },
                 new DefinicaoMissao { Id = "h2_vencer", Titulo = "Delete 3 Digimon", Tipo = TipoMissao.VencerBatalhas, Meta = 3, RecompensaXp = 150, RecompensaBits = 40, RecompensaItens = Bandage() },
                 new DefinicaoMissao { Id = "h2_parque", Titulo = "Find a Digimon in a park", Tipo = TipoMissao.EncontrarNoHabitat, Habitat = HabitatDigimon.Parque, Meta = 1, RecompensaXp = 150, RecompensaBits = 40 },
                 new DefinicaoMissao { Id = "h2_scan", Titulo = "Digi Convert a Digimon", Tipo = TipoMissao.CapturarDigimons, Meta = 1, RecompensaXp = 300, RecompensaBits = 80, RecompensaItens = Meat(2) },
@@ -142,16 +172,33 @@ public static class Missoes
         },
         new CapituloHistoria
         {
-            Titulo = "Chapter 1: Signs of Digivolution",
+            Titulo = "Chapter 2: Traces of Diaboromon",
             Passos = new[]
             {
                 new DefinicaoMissao { Id = "c1_fogo", Titulo = "Delete a Fire Digimon", Tipo = TipoMissao.VencerAtributo, Atributo = DigimonAttribute.Fire, Meta = 1, RecompensaXp = 200, RecompensaBits = 60 },
                 new DefinicaoMissao { Id = "c1_dados", Titulo = "Decode 5 Encrypted Data", Tipo = TipoMissao.DecifrarDados, Meta = 5, RecompensaXp = 250, RecompensaBits = 80, RecompensaItens = Meat() },
                 new DefinicaoMissao { Id = "c1_andar", Titulo = "Walk 2 km", Tipo = TipoMissao.AndarMetros, Meta = 2000, RecompensaXp = 300, RecompensaBits = 100, RecompensaItens = Com((Itens.Bandage, 2), ("rest_pillow", 1)) },
-                new DefinicaoMissao { Id = "c1_digivolver", Titulo = "Digivolve your partner", Tipo = TipoMissao.Digivolver, Meta = 1, RecompensaXp = 500, RecompensaBits = 200, RecompensaItens = Meat(3) },
+                new DefinicaoMissao { Id = "c2_raids", Titulo = "Get 3 Black Gears from Raids", Tipo = TipoMissao.ObterItem, Item = Itens.BlackGear, Meta = 3, RecompensaXp = 600, RecompensaBits = 300, RecompensaItens = Com((Raids.ItemPasse, 2), ("medium_recovery", 2)) },
             }
         },
     };
+
+    /// <summary>
+    /// Infestação de Kuramon (primeiro passo do prólogo): só aparecem Kuramons no mapa, perto do Tamer e mais fracos
+    /// que o parceiro. Depois dela, o mapa volta ao normal.
+    /// </summary>
+    public static bool InfestacaoKuramon
+    {
+        get
+        {
+            var p = PerfilJogador.Atual;
+            if (p == null || !p.inicioFeito || p.Parceiro == null) return false;
+            return HistoriaAtual()?.Missao.Id == MissaoKuramon;
+        }
+    }
+
+    /// <summary>Este selvagem é um Kuramon da infestação (fica bem mais fraco que o parceiro)?</summary>
+    public static bool EhDaInfestacao(string especie) => InfestacaoKuramon && MesmaEspecie(especie, EspecieInfestacao);
 
     // ------------------------------------------------------------ Especiais
 
@@ -335,7 +382,12 @@ public static class Missoes
     public static void RegistrarVitoria(DigimonBase inimigo) =>
         Avancar(d => d.Tipo == TipoMissao.VencerBatalhas ||
                      (d.Tipo == TipoMissao.VencerAtributo && inimigo != null && inimigo.Atribute == d.Atributo) ||
-                     (d.Tipo == TipoMissao.VencerTipo && inimigo != null && inimigo.Type == d.TipoDigimon), 1);
+                     (d.Tipo == TipoMissao.VencerTipo && inimigo != null && inimigo.Type == d.TipoDigimon) ||
+                     (d.Tipo == TipoMissao.VencerEspecie && inimigo != null && MesmaEspecie(inimigo.name, d.Especie)), 1);
+
+    /// <summary>Conseguiu um item que alguma missão pede (ex.: Black Gear de uma raid).</summary>
+    public static void RegistrarItem(string item, int quantidade = 1) =>
+        Avancar(d => d.Tipo == TipoMissao.ObterItem && d.Item == item, quantidade);
 
     public static void RegistrarCaptura(string especie = null)
     {
@@ -412,7 +464,7 @@ public static class Missoes
     {
         prog.resgatada = true;
         var perfil = PerfilJogador.Atual;
-        perfil.GanharXp(def.RecompensaXp);
+        perfil.GanharXp(PerfilJogador.XpTamer(def.RecompensaXp));
         // O parceiro não tem EXP (estilo Next Order): ganha amizade (linha "Partner Friendship" do popup).
         var amizade = def.RecompensaXp >= 300 ? 2 : 1;
         if (perfil.Parceiro != null) CuidadoDigimon.Amizade(perfil.Parceiro, amizade);
@@ -423,7 +475,7 @@ public static class Missoes
         // Popup com as recompensas (Figma "2444"): aparece no mapa assim que não houver outra tela aberta.
         TelaRecompensa.Enfileirar(new TelaRecompensa.Recompensa
         {
-            XpTamer = def.RecompensaXp, Amizade = amizade, Bits = def.RecompensaBits, Itens = def.RecompensaItens
+            XpTamer = PerfilJogador.XpTamer(def.RecompensaXp), Amizade = amizade, Bits = def.RecompensaBits, Itens = def.RecompensaItens
         });
         Concluida?.Invoke(def);
     }

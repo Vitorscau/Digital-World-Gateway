@@ -32,6 +32,50 @@ public class Digimon
         Iniciar();
     }
 
+    /// <summary>Até este nível do Tamer os selvagens ficam abaixo do parceiro (começo do jogo).</summary>
+    public const int NivelFimDoComeco = 10;
+
+    /// <summary>Fração máxima dos status do parceiro para os Kuramons da infestação do prólogo.</summary>
+    public const float TetoInfestacao = 0.55f;
+
+    /// <summary>
+    /// Fração máxima dos status do parceiro que um selvagem pode ter: 75% até o nível 3 do Tamer, subindo até 100% no
+    /// nível <see cref="NivelFimDoComeco"/>; depois, sem limite (float.MaxValue).
+    /// </summary>
+    public static float TetoSelvagem(int nivelTamer)
+    {
+        if (nivelTamer >= NivelFimDoComeco) return float.MaxValue;
+        return Mathf.Lerp(0.75f, 1f, Mathf.InverseLerp(3f, NivelFimDoComeco, nivelTamer));
+    }
+
+    /// <summary>
+    /// Selvagem do mapa: como <see cref="Digimon(DigimonBase, int)"/>, mas no começo do jogo cada status (já com o
+    /// talento da espécie) fica abaixo do mesmo status do parceiro, para as primeiras lutas serem ganháveis.
+    /// </summary>
+    public static Digimon Selvagem(DigimonBase ficha, int nivel)
+    {
+        var d = new Digimon(ficha, nivel);
+        var perfil = PerfilJogador.Atual;
+        var parceiro = perfil != null ? perfil.Parceiro : null;
+        if (parceiro == null || parceiro.Ficha == null) return d;
+        var teto = TetoSelvagem(perfil.nivel);
+        // Kuramon da infestação (primeira missão do prólogo): bem mais fraco que o parceiro, em qualquer nível.
+        if (Missoes.EhDaInfestacao(ficha.name)) teto = Mathf.Min(teto, TetoInfestacao);
+        if (teto >= float.MaxValue) return d;
+        var p = new Digimon(parceiro);
+        var mudou = false;
+        for (var s = 0; s < d.Bruto.Length; s++)
+        {
+            var meu = CrescimentoDigimon.NaLuta(ficha, d.Bruto[s], s);
+            var limite = CrescimentoDigimon.NaLuta(p.Base, p.Bruto[s], s) * teto;
+            if (meu <= limite || meu <= 0) continue;
+            d.Bruto[s] *= limite / meu;
+            mudou = true;
+        }
+        if (mudou) d.Iniciar();
+        return d;
+    }
+
     /// <summary>Um Digimon da coleção (parceiro): os status acumulados dele, a amizade e a espécie atual.</summary>
     public Digimon(DigimonSalvo d)
     {
@@ -94,6 +138,33 @@ public class Digimon
             return Mathf.Clamp(e, 0.3f, 0.95f);
         }
     }
+
+    /// <summary>
+    /// Quanto um status já foi treinado (0 a 1): o caminho andado no estágio atual e um pouco por cada estágio
+    /// acima de Rookie (digivolver não deixa ele "esquecer" o que aprendeu).
+    /// </summary>
+    public float Experiencia(StatusEspecie.Status s)
+    {
+        var i = (int)s;
+        if (Base == null || Bruto == null || i >= Bruto.Length) return 0f;
+        var ini = CrescimentoDigimon.Inicio(Base.Stage, i);
+        var teto = CrescimentoDigimon.Teto(Base.Stage, i);
+        var caminho = teto > ini ? Mathf.Clamp01((Bruto[i] - ini) / (teto - ini)) : 1f;
+        var estagios = Mathf.Max(0, CrescimentoDigimon.Estagio(Base.Stage) - 2);
+        return Mathf.Clamp01(0.6f * caminho + 0.13f * estagios);
+    }
+
+    /// <summary>
+    /// Esperteza com técnicas de longe: a da espécie + o treino de INT (Brains). Mira onde o inimigo vai estar,
+    /// escolhe a técnica de longe certa e evita as que ele desviaria.
+    /// </summary>
+    public float EspertezaLonge => Mathf.Clamp(Esperteza + 0.4f * Experiencia(StatusEspecie.Status.INT), 0.3f, 0.98f);
+
+    /// <summary>
+    /// Esperteza no corpo a corpo: a da espécie + o treino de ATK (Offense). Aproveita o inimigo atordoado, circula
+    /// e escolhe bem o golpe de perto, e espera a guarda cair.
+    /// </summary>
+    public float EspertezaPerto => Mathf.Clamp(Esperteza + 0.4f * Experiencia(StatusEspecie.Status.ATK), 0.3f, 0.98f);
 
     /// <summary>
     /// Jeito de lutar. Se a ficha não tiver um definido (Durable é o padrão), vem do status mais forte da espécie.

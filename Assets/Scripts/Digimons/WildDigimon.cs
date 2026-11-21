@@ -38,7 +38,31 @@ public class WildDigimon : MonoBehaviour
         Habitat = habitat;
         Ficha = ficha;
         Modelo = modelo;
+        GarantirColisor();
         CorDificuldade.Aplicar(this); // anel do chão verde (fácil) a vermelho (difícil), comparado com o parceiro
+    }
+
+    /// <summary>
+    /// Modelos sem colisor (ex.: Agumon, Gabumon e Koromon novos) não recebem o toque: cria uma cápsula do tamanho
+    /// do modelo, um pouco mais larga para ser fácil de tocar no celular.
+    /// </summary>
+    private void GarantirColisor()
+    {
+        foreach (var c in GetComponentsInChildren<Collider>())
+            if (c.enabled && !c.isTrigger) return;
+        // Só o corpo (o anel do chão e as partículas não contam).
+        Renderer[] rs = GetComponentsInChildren<SkinnedMeshRenderer>();
+        if (rs.Length == 0) rs = GetComponentsInChildren<MeshRenderer>();
+        if (rs.Length == 0) return;
+        var b = rs[0].bounds;
+        foreach (var r in rs) b.Encapsulate(r.bounds);
+        var escala = transform.lossyScale;
+        var ex = Mathf.Max(1e-6f, Mathf.Abs(escala.x));
+        var ey = Mathf.Max(1e-6f, Mathf.Abs(escala.y));
+        var cap = gameObject.AddComponent<CapsuleCollider>();
+        cap.center = transform.InverseTransformPoint(b.center);
+        cap.height = b.size.y / ey;
+        cap.radius = Mathf.Max(b.size.x, b.size.z) * 0.6f / ex;
     }
 
     /// <summary>

@@ -100,6 +100,7 @@ public static class DigimonVisual
         }
         // Limites que acompanham a animação (senão o Unity esconde partes ou mede errado).
         foreach (var s in corpo.GetComponentsInChildren<SkinnedMeshRenderer>()) s.updateWhenOffscreen = true;
+        CorrigirLimitesInvalidos(corpo);
         // A malha não encolhe/estica na troca de animação (bug de mistura do Mecanim em objetos que não são ossos).
         TravaEscala.Aplicar(corpo);
 
@@ -203,6 +204,53 @@ public static class DigimonVisual
     }
 
     /// <summary>Altura (em unidades do mundo) de um modelo, contando só as malhas.</summary>
+    private static bool Valido(Bounds b) =>
+        !(float.IsNaN(b.center.x) || float.IsNaN(b.center.y) || float.IsNaN(b.center.z) ||
+          float.IsInfinity(b.extents.x) || float.IsInfinity(b.extents.y) || float.IsInfinity(b.extents.z) || b.extents.x < 0f);
+
+    /// <summary>
+    /// Peças que o modelo esconde zerando a escala de um osso (ShineGreymon: escudo e asas extras no idle) ficam com a
+    /// caixa de limites inválida (NaN) quando ela acompanha a pose — o Unity enche o console de "Invalid AABB".
+    /// Chame depois de posar o modelo: essas peças passam a usar uma caixa fixa (a do corpo todo, com folga) presa
+    /// à raiz do esqueleto, que nunca encolhe. As outras não mudam.
+    /// </summary>
+    public static void CorrigirLimitesInvalidos(GameObject go)
+    {
+        if (go == null) return;
+        var malhas = go.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        List<SkinnedMeshRenderer> ruins = null;
+        var temCaixa = false;
+        var caixa = new Bounds();
+        foreach (var s in malhas)
+        {
+            var b = s.bounds;
+            if (!Valido(b)) { (ruins ??= new List<SkinnedMeshRenderer>()).Add(s); continue; }
+            if (b.size.sqrMagnitude <= 0f) continue;
+            if (!temCaixa) { caixa = b; temCaixa = true; } else caixa.Encapsulate(b);
+        }
+        if (ruins == null || !temCaixa) return;
+        caixa.Expand(caixa.size.magnitude * 0.5f); // folga: a peça escondida pode sair do corpo quando aparece
+        foreach (var s in ruins)
+        {
+            // Raiz estável: sobe do osso atual até um que não esteja com escala zero (normalmente o J_root).
+            var raiz = s.rootBone != null ? s.rootBone : s.transform;
+            for (var t = raiz; t != null && t != go.transform.parent; t = t.parent)
+                if (t.lossyScale.sqrMagnitude > 1e-12f && (t.name == "J_root" || t.parent == null || t.parent == go.transform)) { raiz = t; break; }
+            while (raiz != null && raiz.lossyScale.sqrMagnitude <= 1e-12f) raiz = raiz.parent;
+            if (raiz == null) raiz = go.transform;
+            // Caixa do corpo (mundo) levada para o espaço da raiz: os 8 cantos.
+            var local = new Bounds(raiz.InverseTransformPoint(caixa.min), Vector3.zero);
+            for (var i = 0; i < 8; i++)
+            {
+                var canto = new Vector3((i & 1) == 0 ? caixa.min.x : caixa.max.x, (i & 2) == 0 ? caixa.min.y : caixa.max.y, (i & 4) == 0 ? caixa.min.z : caixa.max.z);
+                local.Encapsulate(raiz.InverseTransformPoint(canto));
+            }
+            s.updateWhenOffscreen = false;
+            s.rootBone = raiz;
+            s.localBounds = local;
+        }
+    }
+
     public static float Altura(GameObject go)
     {
         var b = Limites(go, out var ok);
@@ -223,6 +271,9 @@ public static class DigimonVisual
     /// Limites da malha na pose atual da animação (a malha deformada pelos ossos), não da pose de importação.
     /// Os limites comuns de um SkinnedMeshRenderer vêm do arquivo e não mudam com a escala dos ossos.
     /// </summary>
+    /// <summary>Limites reais da malha na pose atual (em mundo), mesmo quando o modelo vem com os limites do arquivo errados.</summary>
+    public static Bounds LimitesReais(GameObject go, out bool ok) => LimitesAnimados(go, out ok);
+
     private static Bounds LimitesAnimados(GameObject go, out bool ok)
     {
         ok = false;

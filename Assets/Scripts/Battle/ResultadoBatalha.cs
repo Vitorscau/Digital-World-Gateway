@@ -26,6 +26,9 @@ public static class ResultadoBatalha
         /// <summary>Os mesmos ganhos, um por linha (status, antes, depois).</summary>
         public readonly List<(string sigla, int antes, int depois)> ListaGanhos = new List<(string, int, int)>();
 
+        /// <summary>Técnicas que o parceiro aprendeu nesta vitória.</summary>
+        public readonly List<string> TecnicasNovas = new List<string>();
+
         /// <summary>Texto curto dos ganhos para o painel de recompensa.</summary>
         public string GanhosCurtos => Ganhos.Length > 0 ? Ganhos : "-";
 
@@ -43,6 +46,7 @@ public static class ResultadoBatalha
             (Venceu ? "<size=90><b>VICTORY!</b></size>\n\n" : $"<size=90><b>DEFEAT</b></size>\n\n{NomeInimigo} fled.\n\n") +
             LinhaScan + "\n\n" +
             (Ganhos.Length > 0 ? $"{NomeParceiro}: <color=#FFE066>{Ganhos}</color>\n" : "") +
+            (TecnicasNovas.Count > 0 ? $"{NomeParceiro} learned <color=#FFE066>{string.Join(", ", TecnicasNovas)}</color>!\n" : "") +
             $"Tamer: +{XpJogador} EXP" + (NivelJogadorNovo > 0 ? $"  <color=#FFE066>level {NivelJogadorNovo}!</color>" : "") +
             (Bits > 0 ? $"\n+{Bits} BIT" : "") +
             (Itens.Count > 0 ? "\n" + string.Join("  ", Itens.ConvertAll(i => "+1 " + NomeDoItem(i))) : "");
@@ -75,7 +79,7 @@ public static class ResultadoBatalha
             // O parceiro cresce no que usou na luta (mais contra inimigos fortes).
             if (parceiro != null && parceiro.Ficha != null && encontro.FichaInimigo != null)
             {
-                var antes = CrescimentoDigimon.DepoisDaVitoria(parceiro, new Digimon(parceiro), new Digimon(encontro.FichaInimigo, nivelInimigo));
+                var antes = CrescimentoDigimon.DepoisDaVitoria(parceiro, new Digimon(parceiro), Digimon.Selvagem(encontro.FichaInimigo, nivelInimigo));
                 r.Ganhos = CrescimentoDigimon.TextoGanhos(parceiro, antes);
                 if (antes != null)
                     foreach (var s in CrescimentoDigimon.OrdemTela)
@@ -85,7 +89,14 @@ public static class ResultadoBatalha
                         if (para > de) r.ListaGanhos.Add((CrescimentoDigimon.Sigla(s), de, para));
                     }
             }
-            r.XpJogador = 50 + nivelInimigo * 10;
+            // Técnicas: o treino libera as da espécie e às vezes ele aprende uma geral (status, cura...).
+            if (parceiro != null)
+                foreach (var nome in TecnicasDigimon.DepoisDaVitoria(parceiro))
+                {
+                    r.TecnicasNovas.Add(nome);
+                    AvisoNaTela.Mostrar($"{r.NomeParceiro ?? "Your partner"} learned {nome}!");
+                }
+            r.XpJogador = PerfilJogador.XpTamer(50 + nivelInimigo * 10);
             r.Bits = 10 + nivelInimigo * 2;
             perfil.bits += r.Bits;
             perfil.vitorias++;
@@ -102,7 +113,7 @@ public static class ResultadoBatalha
         }
         else
         {
-            r.XpJogador = 10;
+            r.XpJogador = PerfilJogador.XpTamer(10);
             CrescimentoDigimon.IniciarBatalha(); // derrota não faz crescer
             perfil.derrotas++;
             r.ScanDepois = perfil.AdicionarScan(encontro.EspecieInimigo, 5);

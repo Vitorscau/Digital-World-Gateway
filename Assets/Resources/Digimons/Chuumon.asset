@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1e18f3ccabe201a4a98914ec2a406acf, type: 3}
+  m_Name: Chuumon
+  m_EditorClassIdentifier: Assembly-CSharp::DigimonBase
+  name_: Chuumon
+  description_: Chuumon, Rookie Digimon of the Virus type.
+  prefab_: {fileID: 5194759021325652199, guid: 0d86b7652493ee448a6ea7256f583d43, type: 3}
+  animator_: {fileID: 4691593612171884811, guid: 0d86b7652493ee448a6ea7256f583d43,
+    type: 3}
+  stage_: 2
+  atribute_: 7
+  personalities_: 6
+  type_: 0
+  move_:
+    KnownMoves: []
+    SelectedMoves: []
+    PassiveSkill: []
+  drops_:
+    Drops: []
+  ATK: 45
+  DEF: 40
+  HP: 423
+  INT: 33
+  SP: 33
+  SPD: 43
+  CAM: 0
+  MU: 0
+  ABI: 0
+  learnableMoves_:
+  - movebase: {fileID: 11400000, guid: d772f4ca8ef7b4f4faadc7ec658ec018, type: 2}
+    level: 1
+  - movebase: {fileID: 11400000, guid: 2cdc681c0161631429815db68cdc6b41, type: 2}
+    level: 6

@@ -122,7 +122,162 @@ public static class ImportarDigimonLinks
                 default: return m.Groups[1].Value.ToLowerInvariant();
             }
         }
-        return (partes.Length >= 2 ? partes[1] : take).Trim().ToLowerInvariant();
+        var nome = (partes.Length >= 2 ? partes[1] : take).Trim().ToLowerInvariant();
+        // Outros jogos (ex.: Digital Beast): "run"/"walk" é a animação de andar.
+        if (nome == "run" || nome == "walk") return "move";
+        return nome;
+    }
+
+    /// <summary>
+    /// Alguns FBX do Cyber Sleuth (Terriermon, Keramon) trazem o corpo duas vezes: chrXXX_0 e chrXXX_1 com os mesmos
+    /// triângulos, um por cima do outro. As duas cópias brigam na tela e o outline (casco invertido) de uma aparece
+    /// por cima da outra em manchas (e a cópia de cima esconde os olhos). Desliga a cópia (o objeto, para nenhum
+    /// efeito religar o renderer).
+    /// </summary>
+    public static int DesligarCopias(GameObject go, string nome)
+    {
+        // Só a cópia do corpo de verdade: mesmo nome-base (chr701_0 / chr701_1), mesmos triângulos e no mesmo lugar e
+        // tamanho. Peças com a mesma contagem de triângulos mas de propósito (asas esquerda/direita, camadas de
+        // efeito "base"/"add" do ShineGreymon, Volcanicdramon...) têm nomes diferentes e ficam.
+        static string Base(string n) { var i = n.LastIndexOf('_'); return i > 0 ? n.Substring(0, i) : n; }
+        static bool MesmoLugar(Mesh a, Mesh b)
+        {
+            var escala = Mathf.Max(1e-6f, a.bounds.size.magnitude);
+            return (a.bounds.center - b.bounds.center).magnitude / escala < 0.02f && (a.bounds.size - b.bounds.size).magnitude / escala < 0.03f;
+        }
+        var desligadas = 0;
+        var malhas = go.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(s => s.sharedMesh != null).ToList();
+        for (var i = 1; i < malhas.Count; i++)
+        {
+            if (!malhas[i].gameObject.activeSelf) continue;
+            var m = malhas[i].sharedMesh;
+            var tris = Indices(m);
+            if (!malhas.Take(i).Any(a => a.gameObject.activeSelf && Base(a.name) == Base(malhas[i].name) &&
+                                         Indices(a.sharedMesh) == tris && MesmoLugar(a.sharedMesh, m))) continue;
+            malhas[i].gameObject.SetActive(false);
+            desligadas++;
+            Log.AppendLine($"{nome}: {malhas[i].name} é cópia do corpo (mesmos triângulos): desligada.");
+        }
+        return desligadas;
+    }
+
+    /// <summary>
+    /// Outro jeito de vir o corpo duplicado (Cyber Sleuth: Flamedramon, Dinobeemon, Silphymon...): o corpo inteiro numa
+    /// malha só E também dividido em pedaços (a soma dos triângulos dos pedaços = os da malha inteira, no mesmo lugar).
+    /// A malha inteira é o casco de outline que vem no modelo (normais para dentro): com ela ligada, o Digimon fica
+    /// vermelho (o outline do jogo por cima). Ela é desligada; os pedaços ficam.
+    /// </summary>
+    public static int DesligarCopiasCombinadas(GameObject go, string nome)
+    {
+        var desligadas = 0;
+        var malhas = go.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(s => s.sharedMesh != null && s.gameObject.activeSelf).ToList();
+        if (malhas.Count < 3 || malhas.Count > 14) return 0;
+        int Tris(SkinnedMeshRenderer s) => Indices(s.sharedMesh) / 3;
+        bool Ligada(SkinnedMeshRenderer s) => s.gameObject.activeSelf;
+        foreach (var inteira in malhas.OrderByDescending(Tris))
+        {
+            if (!Ligada(inteira)) continue;
+            var outras = malhas.Where(o => o != inteira && Ligada(o) && Tris(o) < Tris(inteira)).ToList();
+            var alvo = Tris(inteira);
+            // Procura um grupo de outras malhas cuja soma de triângulos dá exatamente a da inteira (no máx. 2^13 grupos).
+            List<SkinnedMeshRenderer> grupo = null;
+            var n = outras.Count;
+            for (var mask = 1; mask < (1 << n) && grupo == null; mask++)
+            {
+                var soma = 0;
+                var qtd = 0;
+                for (var i = 0; i < n; i++) if ((mask & (1 << i)) != 0) { soma += Tris(outras[i]); qtd++; }
+                if (soma != alvo || qtd < 2) continue;
+                var g = new List<SkinnedMeshRenderer>();
+                for (var i = 0; i < n; i++) if ((mask & (1 << i)) != 0) g.Add(outras[i]);
+                // No mesmo lugar: a caixa da inteira ≈ a união das caixas do grupo.
+                var b = g[0].sharedMesh.bounds;
+                foreach (var o in g) b.Encapsulate(o.sharedMesh.bounds);
+                var bi = inteira.sharedMesh.bounds;
+                var escala = Mathf.Max(1e-6f, bi.size.magnitude);
+                if ((b.center - bi.center).magnitude / escala < 0.03f && (b.size - bi.size).magnitude / escala < 0.05f) grupo = g;
+            }
+            if (grupo == null) continue;
+            // A malha inteira é o casco de outline do próprio modelo (normais para dentro): ligada, pinta o Digimon
+            // todo de vermelho. Sempre ela é desligada; os pedaços são o corpo de verdade.
+            var desligar = new List<SkinnedMeshRenderer> { inteira };
+            foreach (var d in desligar) { d.gameObject.SetActive(false); desligadas++; }
+            Log.AppendLine($"{nome}: corpo duplicado ({inteira.name} = {string.Join("+", grupo.Select(o => o.name))}): desligado {string.Join(", ", desligar.Select(o => o.name))}.");
+        }
+
+        // Casco em vários pedaços com a mesma textura do corpo (Goldramon, Kentaurosmon, Merukimon, PileVolcamon...): um
+        // grupo de malhas cujos triângulos somam exatamente os das outras (o casco é uma cópia do corpo) e cujas faces
+        // apontam mais para dentro que as do resto. O grupo é o casco; o resto é o corpo.
+        var ligadas = malhas.Where(Ligada).ToList();
+        var total = ligadas.Sum(Tris);
+        if (ligadas.Count >= 2 && ligadas.Count <= 14 && total % 2 == 0)
+        {
+            var dentro = ligadas.Select(FracaoFacesParaDentro).ToArray();
+            int melhor = 0;
+            var melhorDif = 0.07f;
+            for (var mask = 1; mask < (1 << ligadas.Count) - 1; mask++)
+            {
+                var soma = 0;
+                for (var i = 0; i < ligadas.Count; i++) if ((mask & (1 << i)) != 0) soma += Tris(ligadas[i]);
+                if (soma * 2 != total) continue;
+                float a = 0f, b = 0f;
+                var todasParaDentro = true;
+                for (var i = 0; i < ligadas.Count; i++)
+                {
+                    if ((mask & (1 << i)) != 0) { a += dentro[i] * Tris(ligadas[i]); if (dentro[i] < 0.48f) todasParaDentro = false; }
+                    else b += dentro[i] * Tris(ligadas[i]);
+                }
+                var dif = a / soma - b / (total - soma);
+                if (todasParaDentro && dif > melhorDif) { melhorDif = dif; melhor = mask; }
+            }
+            if (melhor != 0)
+            {
+                var casco = ligadas.Where((s, i) => (melhor & (1 << i)) != 0).ToList();
+                foreach (var s in casco) { s.gameObject.SetActive(false); desligadas++; }
+                Log.AppendLine($"{nome}: casco em pedaços (soma dos triângulos = corpo): desligado {string.Join(", ", casco.Select(o => o.name))}.");
+            }
+        }
+
+        // Casco dividido em vários pedaços (Chaosmon): a maior parte das faces aponta para dentro (no corpo normal é
+        // menos da metade), é grande e não usa a textura de cor principal ("a0X": o casco vem com a "env"/"b01").
+        foreach (var s in malhas)
+        {
+            if (!Ligada(s) || Tris(s) < 1000) continue;
+            var mat = s.sharedMaterial;
+            if (mat != null && Regex.IsMatch(mat.name, @"a0\d$", RegexOptions.IgnoreCase)) continue;
+            if (FracaoFacesParaDentro(s) < 0.54f) continue;
+            s.gameObject.SetActive(false);
+            desligadas++;
+            Log.AppendLine($"{nome}: {s.name} é casco de outline (faces para dentro): desligado.");
+        }
+        return desligadas;
+    }
+
+    /// <summary>Fração das faces que apontam para o centro da malha (casco de outline invertido: mais da metade).</summary>
+    private static float FracaoFacesParaDentro(SkinnedMeshRenderer s)
+    {
+        // Cópia "assada" (sempre legível, mesmo com o Read/Write da malha desligado).
+        var m = new Mesh();
+        s.BakeMesh(m, false);
+        var v = m.vertices;
+        var t = m.triangles;
+        var c = m.bounds.center;
+        var dentro = 0;
+        for (var i = 0; i + 2 < t.Length; i += 3)
+        {
+            Vector3 a = v[t[i]], b = v[t[i + 1]], d = v[t[i + 2]];
+            if (Vector3.Dot(Vector3.Cross(b - a, d - a), (a + b + d) / 3f - c) < 0f) dentro++;
+        }
+        UnityEngine.Object.DestroyImmediate(m);
+        return t.Length < 3 ? 0f : dentro / (t.Length / 3f);
+    }
+
+    /// <summary>Quantos índices (3 por triângulo) a malha tem, sem precisar do Read/Write.</summary>
+    private static int Indices(Mesh m)
+    {
+        var n = 0;
+        for (var i = 0; i < m.subMeshCount; i++) n += (int)m.GetIndexCount(i);
+        return n;
     }
 
     [MenuItem("Tools/Digimon Nexus/Importar Digimon Links")]
@@ -315,8 +470,13 @@ public static class ImportarDigimonLinks
                 r.sharedMaterials = mats;
             }
 
-            // Modelos do Cyber Sleuth vêm de cabeça para baixo (outro eixo "para cima"). As peças vão para
-            // dentro de um "Corpo" girado 180° — com o Animator nele, os caminhos da animação continuam iguais.
+            // Cyber Sleuth também pelo esqueleto: alguns vêm com materiais "chr369a01" (sem o "_mat_001"), mas o
+            // esqueleto é sempre "chrNNN_armature". Sem isso eles ficavam deitados (Keramon, Monochromon, Myotismon...).
+            if (!cyberSleuth)
+                cyberSleuth = go.transform.Cast<Transform>().Any(t => Regex.IsMatch(t.name, @"^chr\d+_armature$", RegexOptions.IgnoreCase));
+
+            // Modelos do Cyber Sleuth vêm deitados (outro eixo "para cima"). As peças vão para
+            // dentro de um "Corpo" girado 90° — com o Animator nele, os caminhos da animação continuam iguais.
             var corpo = go.transform;
             if (cyberSleuth)
             {
@@ -346,6 +506,9 @@ public static class ImportarDigimonLinks
                 if (idle != null) idle.SampleAnimation(corpo.gameObject, 0f); // pose de pé para medir
             }
             else Log.AppendLine($"sem animação: {nome}");
+
+            DesligarCopias(go, nome);
+            DesligarCopiasCombinadas(go, nome);
 
             // Tamanho pelo estágio, como os Digimon que já existem.
             var altura = AlturaMalhas(go, out var limites);
@@ -635,7 +798,7 @@ public static class ImportarDigimonLinks
         var n = nome.ToLowerInvariant().Replace(" ", "");
         foreach (var (a, chaves) in Elementos)
             if (chaves.Any(k => n.Contains(k.Replace(" ", "")))) return a;
-        return DigimonAttribute.Neutral;
+        return DigimonAttribute.Null;
     }
 
     private static readonly string[] Vacinas =

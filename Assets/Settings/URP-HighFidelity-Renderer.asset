@@ -41,8 +41,9 @@ MonoBehaviour:
     probeVolumeBlendStatesCS: {fileID: 0}
   m_RendererFeatures:
   - {fileID: 9108931158406370095}
-  - {fileID: 0}
-  m_RendererFeatureMap: 2f934c9ca06c697e51ed59fc60043cef
+  - {fileID: -1208085785445012143}
+  - {fileID: 4018646668915597965}
+  m_RendererFeatureMap: 2f934c9ca06c697e51ed59fc60043cef8d62858ada19c537
   m_UseNativeRenderPass: 0
   xrSystemData: {fileID: 11400000, guid: 60e1133243b97e347b653163a8c01b64, type: 2}
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
@@ -71,6 +72,23 @@ MonoBehaviour:
   m_DepthTextureFormat: 0
   m_AccurateGbufferNormals: 0
   m_IntermediateTextureMode: 1
+--- !u!114 &4018646668915597965
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7afc38c2d1fc5794db8af8261ba5f3b1, type: 3}
+  m_Name: ContornoOToon
+  m_EditorClassIdentifier: OtoonShader::OToon.OutlineObjectFeature
+  m_Active: 1
+  mask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  Event: 250
 --- !u!114 &9108931158406370095
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -43,11 +43,16 @@ public class EstiloUI : ScriptableObject
 
     private static EstiloUI _atual;
 
+    /// <summary>Esquece o estilo carregado (depois de trocar o tema).</summary>
+    public static void Recarregar() => _atual = null;
+
     /// <summary>O estilo do projeto (ou um padrão com as mesmas cores, se o asset não existir).</summary>
     public static EstiloUI Atual
     {
         get
         {
+            // Tema Windows 95: o mesmo estilo com as fontes W95FA (os sprites do tema vêm de Win95UI).
+            if (_atual == null && TemaUI.Win95) _atual = Resources.Load<EstiloUI>("UI/EstiloWin95");
             if (_atual == null) _atual = Resources.Load<EstiloUI>("UI/EstiloUI");
             if (_atual == null) _atual = CreateInstance<EstiloUI>();
             return _atual;

@@ -159,8 +159,18 @@ public class PontoDados : MonoBehaviour
                 r.GetPropertyBlock(_bloco, i);
                 // Disponível: tingido com a cor da categoria do lugar (mercado verde, farmácia ciano...). Recarregando: roxo.
                 var cat = CategoriaDados.De(Tipo);
-                var tinta = cat == CategoriaDados.Geral ? Color.white : Color.Lerp(Color.white, cat.Cor, UsarPassagemDeTrem ? 0.3f : 0.7f); // tinta leve: não apaga as cores
-                _bloco.SetColor(CorBase, disponivel ? cores[i] * tinta : cores[i] * Roxo);
+                var c = cores[i];
+                var cor = c;
+                if (cat != CategoriaDados.Geral)
+                {
+                    // Pinta com a cor da categoria (em vez de multiplicar pelo lilás do modelo, que deixava todos
+                    // parecidos), mantendo o claro e escuro do modelo.
+                    var luz = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
+                    var forte = cat.Cor * Mathf.Lerp(0.5f, 1.3f, luz);
+                    forte.a = c.a;
+                    cor = Color.Lerp(c, forte, UsarPassagemDeTrem ? 0.6f : 0.92f);
+                }
+                _bloco.SetColor(CorBase, disponivel ? cor : c * Roxo);
                 r.SetPropertyBlock(_bloco, i);
             }
         }

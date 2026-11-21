@@ -13,8 +13,20 @@ public class TelaDigidex : TelaFigma
     private TMP_InputField _busca;
     private TMP_Text _contagem;
 
+    private ExplorerWin95 _explorer;
+
     protected override void Construir()
     {
+        if (TemaUI.Win95)
+        {
+            Titulo = "Digidex";
+            _explorer = ExplorerWin95.Montar(Raiz, Atualizar, ("All", ""), ("Seen", "Visto"), ("Owned", "Obtido"));
+            _busca = _explorer.Busca;
+            _contagem = _explorer.Status;
+            _grade = _explorer.Grade(214f);
+            Atualizar();
+            return;
+        }
         MontarMolduraComTitulo("Digidex");
         _busca = TelaStorage.CampoBusca(Raiz, 219f, _ => Atualizar());
         _contagem = FigmaUI.TextoEm(Raiz, 87f, 372f, 855f, 50f, "", 34f, FigmaUI.Peso.Normal);
@@ -44,6 +56,8 @@ public class TelaDigidex : TelaFigma
             var numero = $"#{Digidex.Numero(ficha):000}";
             // A busca só acha quem já é conhecido (o nome dos outros é segredo).
             if (filtro.Length > 0 && (!conhecido || !ficha.Name.ToLowerInvariant().Contains(filtro))) continue;
+            if (_explorer != null && _explorer.Filtro == "Visto" && !conhecido) continue;
+            if (_explorer != null && _explorer.Filtro == "Obtido" && Digidex.EstadoDe(ficha) != Digidex.Estado.Obtido) continue;
             if (conhecido)
             {
                 var f = ficha;
@@ -64,6 +78,36 @@ public class TelaDigidex : TelaFigma
         FigmaUI.Imagem(FigmaUI.Local(rt, "Moldura", 0, 0, 214.5f, 214f), moldura, new Color(1, 1, 1, 0.35f));
         FigmaUI.TextoLocal(rt, 0f, 40f, 214f, 100f, "???", 64f, FigmaUI.Peso.Negrito).color = new Color(1, 1, 1, 0.55f);
         FigmaUI.TextoLocal(rt, 0f, 150f, 205f, 50f, numero, 32f, FigmaUI.Peso.Negrito, TextAlignmentOptions.Right).color = new Color(1, 1, 1, 0.55f);
+        return rt;
+    }
+
+    /// <summary>
+    /// Célula escura com a sombra (silhueta preta) do Digimon ainda desconhecido, "?" e o número: dá uma pista da forma
+    /// sem revelar quem é. Usada no caminho de digivolução.
+    /// </summary>
+    public static RectTransform CelulaSombra(RectTransform pai, DigimonBase ficha, string numero)
+    {
+        var rt = (RectTransform)new GameObject("Sombra", typeof(RectTransform)).transform;
+        rt.SetParent(pai, false);
+        FigmaUI.Imagem(FigmaUI.Local(rt, "Fundo", 4f, 4f, 207f, 207f), null, new Color(0.62f, 0.7f, 0.8f, 0.95f));
+        var sombra = new Color(0.02f, 0.03f, 0.06f, 1f);
+        if (SpritesDigimon.Tem(ficha))
+        {
+            var sprite = FigmaUI.Imagem(FigmaUI.Local(rt, "Silhueta", 35f, 30f, 144f, 144f), null, sombra);
+            SpritesDigimon.Mostrar(sprite, ficha);
+        }
+        else
+        {
+            var foto = FigmaUI.Local(rt, "Silhueta", 4f, 4f, 207f, 207f);
+            var img = foto.gameObject.AddComponent<RawImage>();
+            img.texture = RetratoDigimon.Obter(ficha, 256);
+            img.raycastTarget = false;
+            img.color = img.texture != null ? sombra : Color.clear;
+        }
+        var moldura = FigmaUI.S("tile_moldura_branco") ?? FigmaUI.S("tile_moldura");
+        FigmaUI.Imagem(FigmaUI.Local(rt, "Moldura", 0, 0, 214.5f, 214f), moldura, new Color(1, 1, 1, 0.5f));
+        FigmaUI.TextoLocal(rt, 12f, 6f, 60f, 60f, "?", 48f, FigmaUI.Peso.Negrito, TextAlignmentOptions.Left).color = new Color(1, 1, 1, 0.9f);
+        FigmaUI.TextoLocal(rt, 0f, 150f, 205f, 50f, numero, 32f, FigmaUI.Peso.Negrito, TextAlignmentOptions.Right).color = new Color(1, 1, 1, 0.9f);
         return rt;
     }
 }
@@ -108,7 +152,7 @@ public class TelaDigidexEntrada : TelaFigma
             FigmaUI.Peso.Negrito, TextAlignmentOptions.Right);
         selo.color = estado == Digidex.Estado.Obtido ? EstiloUI.Atual.Destaque : Color.white;
 
-        FigmaUI.TextoEm(Raiz, 87f, 895f, 855f, 50f, Digivolucao.TextoTempoDoEstagio(f.Stage), 34f, FigmaUI.Peso.Normal).color = new Color(1, 1, 1, 0.85f);
+        FigmaUI.TextoEm(Raiz, 87f, 895f, 855f, 50f, Digivolucao.TextoTempoDoEstagio(f), 34f, FigmaUI.Peso.Normal).color = new Color(1, 1, 1, 0.85f);
 
         // Rolagem com "Digivolves from" (fileira) e "Digivolves to" (lista com requisitos).
         var area = FigmaUI.Ret(Raiz, "Arvore", 71f, 960f, 884f, 1060f);
@@ -158,7 +202,7 @@ public class TelaDigidexEntrada : TelaFigma
         FigmaUI.BotaoBack(Raiz, (FigmaUI.Largura - 395f) / 2f, 2061.5f, () => Abrir<TelaDigidex>());
     }
 
-    /// <summary>Célula de um vizinho na árvore: conhecido abre a página dele; desconhecido é "???".</summary>
+    /// <summary>Célula de um vizinho na árvore: conhecido abre a página dele; desconhecido é a sombra dele.</summary>
     private static RectTransform Vizinho(RectTransform pai, DigimonBase f)
     {
         var numero = $"#{Digidex.Numero(f):000}";
@@ -166,7 +210,7 @@ public class TelaDigidexEntrada : TelaFigma
         if (Digidex.Conhecido(f))
             cel = TelaStorage.Celula(pai, f, f.name, numero, Digidex.EstadoDe(f) == Digidex.Estado.Obtido, () => Abrir(f));
         else
-            cel = TelaDigidex.CelulaDesconhecida(pai, numero);
+            cel = TelaDigidex.CelulaSombra(pai, f, numero); // a sombra dá uma pista da forma, sem dizer quem é
         cel.sizeDelta = new Vector2(215f, 214f);
         return cel;
     }

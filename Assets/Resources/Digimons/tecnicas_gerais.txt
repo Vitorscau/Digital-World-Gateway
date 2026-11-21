@@ -1,0 +1,45 @@
+# Técnicas gerais ("Attachment Skills" do Digimon Story: Time Stranger): qualquer Digimon pode aprender (vencendo batalhas,
+# do elemento dele, Null ou Steel, a partir do estágio indicado). Só técnicas e efeitos que existem no Time Stranger.
+# Formato: Nome|Tipo|Elemento|Poder|Custo SP|Estilo visual|Cor (#RRGGBB ou vazio)|Estagio minimo|Ajustes
+# Tipo: Physical | Magic | Support    Estagio: Rookie | Champion | Ultimate | Mega
+# Elemento: Fire, Water, Plant, Electric, Earth, Wind, Light, Dark, Steel, Null
+# Ajustes: status=veneno|paralisia|sono|confusao|cristalizacao ; chance=0.6 ; cura=0.3 ; purifica=1
+#          buff=ataque|defesa|velocidade ; mod=0.3 (+30%; no inimigo, -30%) ; alvo=inimigo ; tempo=12 (s) ; imune=1 (sem status)
+
+# --- Status (60% de chance, como no Time Stranger)
+Venom Trap|Magic|Null|30|4|Bolhas|#9B4DFF|Rookie|status=veneno;chance=0.6
+Ripping Net|Magic|Null|30|4|Projetil|#FFD83A|Rookie|status=paralisia;chance=0.6
+Idle Bubble|Magic|Null|25|4|Bolhas|#8EA2FF|Rookie|status=sono;chance=0.6
+Panic Wisp|Magic|Null|30|4|Espiral|#FF7FCC|Rookie|status=confusao;chance=0.6
+Texture Blow|Magic|Null|30|6|Projetil|#73F2FF|Champion|status=cristalizacao;chance=0.6
+
+# --- Ataques do elemento
+Burst Flame|Magic|Fire|60|5|Projetil|#FF5A1A|Rookie|
+Wolkenapalm|Physical|Fire|75|7|Golpe|#FF4A10|Champion|
+Magma Fall|Magic|Fire|85|8|Chuva|#FF6A1A|Champion|
+Hydro Water|Magic|Water|55|5|Bolhas|#3FA9FF|Rookie|
+Shock Plasma|Magic|Electric|60|5|Relampago|#FFE14A|Rookie|
+Lightning Claw|Physical|Electric|65|5|Garras|#FFE14A|Rookie|
+Thunder Fall|Magic|Electric|80|7|Relampago|#FFF27A|Champion|
+Thorn Strike|Physical|Plant|55|5|Garras|#59D94A|Rookie|
+Needle Plant|Physical|Plant|60|5|Espinhos|#6BE04A|Rookie|
+Gaia Blaster|Magic|Earth|60|5|Pilar|#B07A3A|Rookie|
+Saint Knuckle|Physical|Light|80|7|Golpe|#FFF3B0|Champion|
+Nightmare|Magic|Dark|60|5|Projetil|#6A2CA8|Rookie|
+Void Ray|Magic|Dark|95|9|Raio|#4B1A7A|Ultimate|
+Iron Slash|Physical|Steel|70|6|Corte|#C9D3DD|Champion|
+Full Metal Pile|Magic|Steel|95|9|Pilar|#AEB8C4|Ultimate|
+Lunatic Gate|Physical|Null|100|10|Investida|#B8A8FF|Ultimate|
+
+# --- Cura e suporte
+Heal|Support|Null|0|5|Aura|#7CFF9B|Rookie|cura=0.3
+X-Heal|Support|Null|0|9|Aura|#3DFF6E|Ultimate|cura=0.55
+Meditator|Support|Null|0|4|Aura|#BFFFF2|Rookie|purifica=1
+Restore|Support|Null|0|7|Aura|#9DFFE0|Champion|purifica=1
+
+# --- Buffs e debuffs
+Attack Charge|Support|Null|0|4|Aura|#FF7A5A|Rookie|buff=ataque;mod=0.3;tempo=10
+Guard Field|Support|Null|0|4|Aura|#5AB4FF|Rookie|buff=defesa;mod=0.3;tempo=10
+Speed Charge|Support|Null|0|4|Aura|#7CFFB0|Rookie|buff=velocidade;mod=0.3;tempo=10
+Speed Bind|Support|Null|0|5|Espiral|#C08CFF|Champion|buff=velocidade;mod=0.3;tempo=10;alvo=inimigo
+Safety Guard|Support|Null|0|6|Aura|#FFFFFF|Champion|imune=1;tempo=12

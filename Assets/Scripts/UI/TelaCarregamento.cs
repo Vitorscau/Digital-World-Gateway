@@ -60,6 +60,14 @@ public class TelaCarregamento : MonoBehaviour
         if (!t._rodando) t.StartCoroutine(t.Rodar());
     }
 
+    /// <summary>Joga fora a tela montada (para montar de novo com outro tema).</summary>
+    public static void Descartar()
+    {
+        if (_instancia == null || _instancia._rodando) return;
+        DestroyImmediate(_instancia.gameObject);
+        _instancia = null;
+    }
+
     private static void Garantir()
     {
         if (_instancia != null) return;
@@ -76,6 +84,12 @@ public class TelaCarregamento : MonoBehaviour
         _grupo = raiz.parent.gameObject.AddComponent<CanvasGroup>();
         _grupo.alpha = 0f;
         _grupo.blocksRaycasts = false;
+
+        if (TemaUI.Win95)
+        {
+            MontarWin95(raiz);
+            return;
+        }
 
         FigmaUI.Fundo(raiz);
 
@@ -94,6 +108,26 @@ public class TelaCarregamento : MonoBehaviour
         _barraCheia = BarraFina(_barraFundo);
     }
 
+    /// <summary>
+    /// Tema Windows 95 (maquete do Figma): janela "MS-DOS Prompt" preta na tela toda e, no meio, uma caixa de
+    /// mensagem com o computador, o parceiro e o globo, a dica e a barra de progresso em blocos. Fica por cima da
+    /// barra de tarefas.
+    /// </summary>
+    private CarregamentoDos _dos;
+
+    private void MontarWin95(RectTransform raiz)
+    {
+        raiz.GetComponentInParent<Canvas>().sortingOrder = 950;
+        // Prompt do MS-DOS com o parceiro levando a carta do computador até o globo.
+        var parceiro = PerfilJogador.Atual.Parceiro != null ? CatalogoDigimon.Buscar(PerfilJogador.Atual.Parceiro.especie) : null;
+        _dos = CarregamentoDos.Montar(raiz, parceiro);
+        _barraFundo = _dos.BarraTrilho;
+        _barraCheia = _dos.BarraCheia;
+        _dica = _dos.Dica;
+        _logo = FigmaUI.Ret(raiz, "Logo", 0, 0, 1, 1);
+        _logo.gameObject.SetActive(false);
+    }
+
     // ------------------------------------------------------------ Peças usadas também no menu (LoadingManager)
 
     /// <summary>Próxima dica, nunca igual à anterior (<paramref name="indice"/> guarda a última mostrada).</summary>
@@ -110,6 +144,16 @@ public class TelaCarregamento : MonoBehaviour
     public static RectTransform BarraFina(RectTransform trilho)
     {
         var h = trilho.sizeDelta.y;
+        if (TemaUI.Win95)
+        {
+            // Barra de progresso do Windows 95: campo afundado com blocos azuis.
+            if (h < 30f) trilho.sizeDelta = new Vector2(trilho.sizeDelta.x, h = 36f);
+            FigmaUI.Imagem(trilho, Win95UI.AfundadoFino);
+            var m = 2f * Win95UI.Pixel;
+            var c = FigmaUI.Local(trilho, "Cheia", m, m, 0f, h - 2f * m);
+            FigmaUI.BlocosNaBarra(c, h - 2f * m);
+            return c;
+        }
         // Cores das barras do Figma (EXP): trilho azul-escuro e parte cheia azul-claro.
         var fundo = FigmaUI.Imagem(trilho, FigmaUI.Arredondado(), FigmaUI.AzulBarraFundo);
         trilho.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(0f, -3f);
@@ -125,6 +169,12 @@ public class TelaCarregamento : MonoBehaviour
     public static void AtualizarBarraFina(RectTransform trilho, RectTransform cheia, float p)
     {
         var h = trilho.sizeDelta.y;
+        if (TemaUI.Win95)
+        {
+            var m = 2f * Win95UI.Pixel;
+            cheia.sizeDelta = new Vector2((trilho.sizeDelta.x - 2f * m) * Mathf.Clamp01(p), h - 2f * m);
+            return;
+        }
         cheia.sizeDelta = new Vector2(Mathf.Lerp(h, trilho.sizeDelta.x, Mathf.Clamp01(p)), h);
     }
 
@@ -167,6 +217,9 @@ public class TelaCarregamento : MonoBehaviour
                 yield return null;
             }
 
+            // AR só liga aqui, antes de ativar uma cena de AR (ligar na abertura do app travava o celular).
+            if (XrSobDemanda.EhCenaAR(cena)) yield return XrSobDemanda.Garantir();
+
             // 2) Ativa a cena nova (o quadro pesado acontece aqui, escondido pela tela).
             _aceitaNova = true; // a cena nova pode pedir outra (ex.: jogo novo vai para o Digitama)
             op.allowSceneActivation = true;
@@ -204,7 +257,11 @@ public class TelaCarregamento : MonoBehaviour
 
     private void NovaDica() => _dica.text = ProximaDica(ref _indiceDica);
 
-    private void Progresso(float p) => AtualizarBarraFina(_barraFundo, _barraCheia, p);
+    private void Progresso(float p)
+    {
+        AtualizarBarraFina(_barraFundo, _barraCheia, p);
+        if (_dos != null) _dos.Progresso(p);
+    }
 
     private IEnumerator Fade(float alvo, float duracao)
     {

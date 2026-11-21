@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1e18f3ccabe201a4a98914ec2a406acf, type: 3}
+  m_Name: Diaboromon
+  m_EditorClassIdentifier: Assembly-CSharp::DigimonBase
+  name_: Diaboromon
+  description_: Diaboromon, Mega Digimon of the Virus type.
+  prefab_: {fileID: 1140150561484572457, guid: 4561cb765c2cd7141bfe5b3f797e32ae, type: 3}
+  animator_: {fileID: 9129517953861696386, guid: 4561cb765c2cd7141bfe5b3f797e32ae,
+    type: 3}
+  stage_: 5
+  atribute_: 7
+  personalities_: 7
+  type_: 3
+  move_:
+    KnownMoves: []
+    SelectedMoves: []
+    PassiveSkill: []
+  drops_:
+    Drops: []
+  ATK: 121
+  DEF: 94
+  HP: 1033
+  INT: 85
+  SP: 94
+  SPD: 80
+  CAM: 0
+  MU: 0
+  ABI: 0
+  learnableMoves_:
+  - movebase: {fileID: 11400000, guid: d772f4ca8ef7b4f4faadc7ec658ec018, type: 2}
+    level: 1
+  - movebase: {fileID: 11400000, guid: 2cdc681c0161631429815db68cdc6b41, type: 2}
+    level: 6

@@ -1,16 +1,22 @@
+using TMPro;
 using UnityEngine;
 
 /// <summary>
 /// No Encrypted Data com raid ativa: um portal digital (rasgo ciano na dimensão) de pé em cima do ponto, virado
 /// para a câmera, soltando quadradinhos de dados, com um anel pulsando no chão. Some quando a raid acaba.
+/// Raid já vencida pelo jogador: o portal fica cinza e quieto, sem dados saindo, com "CLEARED" em cima
+/// (não dá para fazer de novo; a tela da raid mostra "Raid cleared").
 /// Adicionado pelo PontoDados.
 /// </summary>
 public class MarcadorRaid : MonoBehaviour
 {
     private static readonly Color Ciano = new Color(0.3f, 0.9f, 1f);
+    private static readonly Color Cinza = new Color(0.62f, 0.66f, 0.7f);
 
     private PontoDados _ponto;
     private string _raidId;
+    private bool _vencida;
+    private Color _corAnel = Ciano;
     private LineRenderer _anel;
     private float _proximaVerificacao;
     private float _raio = 20f;
@@ -24,13 +30,14 @@ public class MarcadorRaid : MonoBehaviour
         {
             _proximaVerificacao = Time.unscaledTime + 10f;
             var raid = Raids.NoPonto(_ponto.Chave, _ponto.Nome);
-            if (raid?.Id != _raidId) Trocar(raid);
+            var vencida = Raids.Vencida(raid);
+            if (raid?.Id != _raidId || vencida != _vencida) Trocar(raid, vencida);
         }
         AnimarPortal();
         if (_anel != null)
         {
-            var pulso = 0.5f + 0.5f * Mathf.Sin(Time.time * 3f);
-            var c = Ciano;
+            var pulso = _vencida ? 0.3f : 0.5f + 0.5f * Mathf.Sin(Time.time * 3f); // vencida: não pulsa
+            var c = _corAnel;
             c.a = 0.5f + 0.4f * pulso;
             _anel.startColor = _anel.endColor = c;
             var r = _raio * (1f + 0.08f * pulso);
@@ -138,9 +145,43 @@ public class MarcadorRaid : MonoBehaviour
         if (_disco != null) _disco.localScale = Vector3.one * _tamanhoDisco * (1f + 0.03f * Mathf.Sin(Time.time * 2f));
     }
 
-    private void Trocar(InfoRaid raid)
+    /// <summary>Raid vencida: portal cinza, devagar e meio apagado, sem dados saindo, e "CLEARED" em cima.</summary>
+    private void MarcarVencida(float referencia)
+    {
+        if (_portal == null) return;
+        var dados = _portal.Find("Dados");
+        if (dados != null) Destroy(dados.gameObject);
+        if (_disco != null)
+        {
+            var rd = _disco.GetComponent<Renderer>();
+            var m = new Material(rd.sharedMaterial);
+            m.SetColor("_Cor", Cinza);
+            m.SetColor("_Fundo", new Color(0.08f, 0.09f, 0.1f));
+            m.SetFloat("_Brilho", 0.9f);
+            m.SetFloat("_Velocidade", 0.15f);
+            m.SetFloat("_Alfa", 0.65f);
+            rd.material = m;
+        }
+        var rotulo = new GameObject("Cleared").AddComponent<TextMeshPro>();
+        rotulo.transform.SetParent(_portal, false);
+        rotulo.transform.localPosition = Vector3.up * referencia * 2.1f;
+        rotulo.transform.localRotation = Quaternion.Euler(0f, 180f, 0f); // o portal olha para a câmera; o texto lê de trás
+        rotulo.text = "CLEARED";
+        rotulo.alignment = TextAlignmentOptions.Center;
+        rotulo.fontStyle = FontStyles.Bold;
+        rotulo.fontSize = Mathf.Clamp(referencia * 1.1f, 6f, 40f);
+        rotulo.color = new Color(0.55f, 1f, 0.55f);
+        rotulo.outlineWidth = 0.25f;
+        rotulo.outlineColor = new Color32(0, 0, 0, 220);
+        rotulo.textWrappingMode = TextWrappingModes.NoWrap;
+        rotulo.rectTransform.sizeDelta = new Vector2(referencia * 8f, referencia * 1.5f);
+    }
+
+    private void Trocar(InfoRaid raid, bool vencida)
     {
         _raidId = raid?.Id;
+        _vencida = vencida;
+        _corAnel = vencida ? Cinza : Ciano;
         if (_anel != null) Destroy(_anel.gameObject);
         if (_portal != null) Destroy(_portal.gameObject);
         _anel = null;
@@ -155,6 +196,7 @@ public class MarcadorRaid : MonoBehaviour
         var referencia = DigimonController.AlturaMundoReferencia > 0f ? DigimonController.AlturaMundoReferencia : 14f;
         _raio = referencia * 1.3f;
         CriarPortal(referencia);
+        if (vencida) MarcarVencida(referencia);
 
         var go = new GameObject("AnelRaid");
         go.transform.SetParent(transform, false);

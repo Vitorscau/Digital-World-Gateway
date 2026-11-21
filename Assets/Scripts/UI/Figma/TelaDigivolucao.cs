@@ -6,35 +6,44 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Sequência clássica de digivolução (estilo anime Adventure/02):
-/// 1. o Digimon aparece e o fundo escurece: "X digivolve para...";
-/// 2. fundo de digivolução: raios de luz girando na cor do elemento, colunas de código digital caindo,
-///    anéis de dados saindo do Digimon e um brilho pulsando atrás da silhueta;
-/// 3. as silhuetas da forma antiga e da nova se alternam cada vez mais rápido, crescendo;
-/// 4. explosão branca com faíscas e o novo Digimon aparece com o nome em destaque.
+/// Sequência de digivolução em 3D, no estilo da abertura do anime (Adventure):
+/// 1. a forma antiga em cima de um disco de luz, dentro do cilindro com o nome dela girando: "X digivolve to...";
+/// 2. a energia na cor do elemento sobe do disco, o cilindro acelera e o Digimon pisca em silhueta branca;
+/// 3. as silhuetas da forma antiga e da nova se alternam cada vez mais rápido;
+/// 4. clarão branco: a espécie muda, o cilindro passa a ter o nome novo e a câmera sobe dos pés à cabeça;
+/// 5. a câmera se afasta, sai uma chuva de dados e o nome novo "bate" na tela.
+/// O cenário, o Digimon e o cilindro de nomes são os da janela "New Digimon discovered!" (<see cref="TelaDescoberta"/>).
 /// Ao terminar, a espécie do parceiro já mudou.
-/// O título e as colunas de código usam a fonte Digicode (letras digitais), e a palavra "digivolução" passa
-/// flutuando no fundo em vários idiomas (fontes em Resources/Fontes, veja o LEIA-ME de lá).
 /// </summary>
 public class TelaDigivolucao : TelaFigma
 {
+    private const int Camada = 31;           // a mesma camada dos retratos (só as câmeras deles a desenham)
+    private const float RaioCilindro = 1.3f;
+    private const float AlturaVelha = 1f, AlturaNova = 1.3f;
+
     private DigimonSalvo _d;
     private DigimonBase _velha, _nova;
     private Action<DigimonBase> _aoTerminar;
-    private RetratoVivo _retratoVelho, _retratoNovo;
-
-    private RawImage _imagem;
-    private Image _escuro, _raiosA, _raiosB, _brilho, _clarao;
-    private RectTransform _efeitos;
-    private TMP_Text _texto, _nome;
-    private readonly List<(RectTransform rt, Image img, float atraso)> _aneis = new List<(RectTransform, Image, float)>();
-    private readonly List<(RectTransform rt, TMP_Text txt, float vel)> _codigo = new List<(RectTransform, TMP_Text, float)>();
-    private readonly List<(RectTransform rt, TMP_Text txt, float vel, float alfa)> _palavras = new List<(RectTransform, TMP_Text, float, float)>();
     private Color _corElemento = Color.cyan;
-    private float _intensidade; // 0 = sem efeitos, 1 = digivolução a todo vapor
-    private float _inicioEfeito;
 
-    private const float CentroY = 780f; // centro do Digimon na tela (coordenadas do Figma)
+    // Estúdio 3D
+    private GameObject _estudio;
+    private Transform _raiz;
+    private Camera _cam;
+    private RenderTexture _textura;
+    private GameObject _modeloVelho, _modeloNovo;
+    private List<Transform> _faixas = new List<Transform>();
+    private Transform _disco, _aura;
+    private Material _matDisco, _matAura, _matSilhueta;
+    private readonly List<(Transform t, Material m, float vel, float fase)> _energia = new List<(Transform, Material, float, float)>();
+    private readonly Dictionary<Renderer, Material[]> _materiaisOriginais = new Dictionary<Renderer, Material[]>();
+    private float _forcaEnergia;   // 0 = parado, 1 = energia subindo a todo vapor
+    private float _tremor;         // tremor da câmera
+    private Vector3 _camPos, _camAlvo;
+
+    // Interface
+    private Image _clarao, _brilhoTela;
+    private TMP_Text _titulo, _subtitulo, _texto, _nome;
 
     /// <summary>Só uma digivolução por vez (evita abrir duas se o perfil mudar no meio).</summary>
     public static bool Acontecendo { get; private set; }
@@ -54,61 +63,44 @@ public class TelaDigivolucao : TelaFigma
 
     protected override void Construir()
     {
-        FigmaUI.Fundo(Raiz);
-        _escuro = Tela("Escuro", new Color(0.02f, 0.03f, 0.12f, 0f));
+        Titulo = "Digivolution";
+        var preto = FigmaUI.Ret(Raiz, "Preto", 0, 0, 1, 1);
+        FigmaUI.TelaCheia(preto);
+        FigmaUI.Imagem(preto, null, Color.black).raycastTarget = true; // bloqueia toques no que está atrás
 
-        // Camada de efeitos (atrás do Digimon).
-        _efeitos = FigmaUI.Ret(Raiz, "Efeitos", 0, 0, 1, 1);
-        FigmaUI.Esticar(_efeitos);
-        _raiosA = Centralizada("RaiosA", Formas.Raios(), 2400f, CentroY);
-        _raiosB = Centralizada("RaiosB", Formas.Raios(), 1700f, CentroY);
-        for (var i = 0; i < 26; i++) Coluna(i);
-        MontarPalavras();
-        for (var i = 0; i < 4; i++)
-        {
-            var anel = Centralizada("Anel", Formas.Anel(), 300f, CentroY);
-            _aneis.Add((anel.rectTransform, anel, i * 0.35f));
-        }
-        _brilho = Centralizada("Brilho", Formas.Brilho(), 950f, CentroY);
+        // A cena 3D ocupa a tela toda (a textura é criada na proporção da tela em Animar).
+        var foto = FigmaUI.Ret(Raiz, "Cena3D", 0, 0, 1, 1);
+        FigmaUI.TelaCheia(foto);
+        foto.gameObject.AddComponent<RawImage>().raycastTarget = false;
 
-        // Digimon.
-        _imagem = FigmaUI.Ret(Raiz, "Digimon", 164.5f, CentroY - 350f, 700f, 700f).gameObject.AddComponent<RawImage>();
-        _imagem.raycastTarget = false;
-        _imagem.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-        _imagem.rectTransform.anchoredPosition += new Vector2(350f, -350f);
+        // Brilho na cor do elemento por cima da cena (a "energia" tingindo a tela, como no anime).
+        var brilho = FigmaUI.Ret(Raiz, "BrilhoTela", 0, 0, 1, 1);
+        FigmaUI.TelaCheia(brilho);
+        _brilhoTela = FigmaUI.Imagem(brilho, Formas.Brilho(), new Color(1, 1, 1, 0));
+        _brilhoTela.rectTransform.localScale = new Vector3(1.6f, 1.2f, 1f);
 
-        var titulo = FigmaUI.TextoEm(Raiz, 0, 110f, FigmaUI.Largura, 110f, "DIGIVOLUTION", 96f, FigmaUI.Peso.Negrito);
+        _titulo = FigmaUI.TextoEm(Raiz, 0, 110f, FigmaUI.Largura, 110f, "DIGIVOLUTION", 96f, FigmaUI.Peso.Negrito);
         var digicode = Fonte("digicode_bold");
-        if (digicode != null) titulo.font = digicode;
-        FigmaUI.TextoEm(Raiz, 0, 225f, FigmaUI.Largura, 60f, "Digivolution", 44f, FigmaUI.Peso.Negrito);
-        _texto = FigmaUI.TextoEm(Raiz, 60f, 1260f, 909f, 140f, "", 54f, FigmaUI.Peso.Negrito);
+        if (digicode != null) _titulo.font = digicode;
+        _subtitulo = FigmaUI.TextoEm(Raiz, 0, 225f, FigmaUI.Largura, 60f, "Digivolution", 44f, FigmaUI.Peso.Negrito);
+        _texto = FigmaUI.TextoEm(Raiz, 60f, 1640f, 909f, 140f, "", 54f, FigmaUI.Peso.Negrito);
         _texto.textWrappingMode = TextWrappingModes.Normal;
-        _nome = FigmaUI.TextoEm(Raiz, 0, 1400f, FigmaUI.Largura, 150f, "", 110f, FigmaUI.Peso.Negrito);
-        _clarao = Tela("Clarao", new Color(1, 1, 1, 0));
-        DefinirIntensidade(0f);
+        _nome = FigmaUI.TextoEm(Raiz, 0, 1760f, FigmaUI.Largura, 150f, "", 110f, FigmaUI.Peso.Negrito);
+        foreach (var t in new[] { _titulo, _subtitulo, _texto, _nome })
+        {
+            t.color = Color.white;
+            t.outlineWidth = 0.18f; // contorno escuro: lê sobre o clarão e sobre a energia
+            t.outlineColor = new Color32(0, 0, 0, 200);
+        }
+        _clarao = FigmaUI.Imagem(Cheia("Clarao"), null, new Color(1, 1, 1, 0));
     }
 
-    // ------------------------------------------------------------ Peças
-
-    private Image Tela(string nome, Color cor)
+    private RectTransform Cheia(string nome)
     {
         var rt = FigmaUI.Ret(Raiz, nome, 0, 0, 1, 1);
         FigmaUI.TelaCheia(rt);
-        return FigmaUI.Imagem(rt, null, cor);
+        return rt;
     }
-
-    private Image Centralizada(string nome, Sprite s, float lado, float cy)
-    {
-        var rt = FigmaUI.Ret(_efeitos, nome, 0, 0, lado, lado);
-        rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = new Vector2(0f, -cy);
-        return FigmaUI.Imagem(rt, s);
-    }
-
-    // Com a fonte Digicode, cada letra vira uma letra digital.
-    private const string Glifos = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-
-    // ------------------------------------------------------------ Fontes e "digivolução" em vários idiomas
 
     private static readonly Dictionary<string, TMP_FontAsset> _fontes = new Dictionary<string, TMP_FontAsset>();
 
@@ -122,234 +114,402 @@ public class TelaDigivolucao : TelaFigma
         return f;
     }
 
-    /// <summary>A palavra e a fonte que tem as letras dela.</summary>
-    private static readonly (string texto, string fonte)[] Palavras =
-    {
-        ("DIGIVOLUTION", null),               // inglês (Lato)
-        ("DIGIVOLUTION", "digicode_bold"),    // letras digitais
-        ("進化", "noto_jp_digivolucao"),       // japonês
-        ("デジモン進化", "noto_jp_digivolucao"),
-        ("进化", "noto_sc_digivolucao"),       // chinês
-        ("数码进化", "noto_sc_digivolucao"),
-        ("진화", "noto_kr_digivolucao"),       // coreano
-        ("DIGIVOLUÇÃO", "noto_latin_digivolucao"),     // português
-        ("DIGIEVOLUCIÓN", "noto_latin_digivolucao"),   // espanhol
-        ("ЭВОЛЮЦИЯ", "noto_latin_digivolucao"),        // russo
-        ("ΕΞΕΛΙΞΗ", "noto_latin_digivolucao"),         // grego
-    };
+    // ------------------------------------------------------------ Estúdio 3D
 
-    /// <summary>Faixas com a palavra "digivolução" em vários idiomas, cruzando o fundo para os dois lados.</summary>
-    private void MontarPalavras()
+    private void MontarEstudio()
     {
-        for (var i = 0; i < 14; i++)
+        var cor = _corElemento;
+        _estudio = new GameObject("EstudioDigivolucao");
+        _estudio.transform.position = new Vector3(400f, -1000f, 0f);
+        _raiz = _estudio.transform;
+
+        var alto = 1600;
+        var largo = Mathf.Clamp(Mathf.RoundToInt(alto * (float)Screen.width / Mathf.Max(1, Screen.height)), 600, 2400);
+        _textura = new RenderTexture(largo, alto, 24, TelaDescoberta.FormatoSemAlfa) { name = "Digivolucao", antiAliasing = 2 };
+        _textura.Create();
+        Raiz.Find("Cena3D").GetComponent<RawImage>().texture = _textura;
+
+        _cam = new GameObject("Camera").AddComponent<Camera>();
+        _cam.transform.SetParent(_raiz, false);
+        _cam.cullingMask = 1 << Camada;
+        _cam.clearFlags = CameraClearFlags.SolidColor;
+        _cam.backgroundColor = Color.Lerp(cor, Color.black, 0.85f);
+        _cam.fieldOfView = 46f;
+        _cam.nearClipPlane = 0.05f;
+        _cam.farClipPlane = 60f;
+        _cam.targetTexture = _textura;
+        _cam.gameObject.AddComponent<CameraSemNevoa>();
+        foreach (var c in Camera.allCameras)
+            if (c != _cam && c.GetComponentInParent<RetratoVivo>() == null) c.cullingMask &= ~(1 << Camada);
+
+        var luz = new GameObject("Luz").AddComponent<Light>();
+        luz.transform.SetParent(_raiz, false);
+        luz.type = LightType.Directional;
+        luz.intensity = 1.1f;
+        luz.cullingMask = 1 << Camada;
+        luz.transform.rotation = Quaternion.Euler(30f, -30f, 0f);
+        var contorno = new GameObject("LuzContorno").AddComponent<Light>();
+        contorno.transform.SetParent(_raiz, false);
+        contorno.type = LightType.Directional;
+        contorno.color = Color.Lerp(cor, Color.white, 0.35f);
+        contorno.intensity = 1.2f;
+        contorno.cullingMask = 1 << Camada;
+        contorno.transform.rotation = Quaternion.Euler(20f, 160f, 0f);
+
+        TelaDescoberta.MontarFundo(_raiz, Color.Lerp(cor, Color.black, 0.35f));
+
+        // Disco de luz branca no chão, embaixo do Digimon.
+        _matDisco = Formas.MaterialSemLuz(new Color(1, 1, 1, 0.5f), Formas.Brilho().texture, true);
+        _disco = Quad("Disco", _matDisco);
+        _disco.localPosition = new Vector3(0f, 0.015f, 0f);
+        _disco.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        _disco.localScale = Vector3.one * 2.2f;
+
+        // Aura atrás do Digimon novo (aparece no fim).
+        _matAura = Formas.MaterialSemLuz(new Color(cor.r, cor.g, cor.b, 0f), Formas.Brilho().texture, true);
+        _aura = Quad("Aura", _matAura);
+        _aura.localPosition = new Vector3(0f, AlturaNova * 0.55f, 0.6f);
+        _aura.localScale = Vector3.one * 3.2f;
+
+        // Riscos de energia subindo do disco (na cor do elemento, mais claros).
+        var claro = Color.Lerp(cor, Color.white, 0.6f);
+        for (var i = 0; i < 70; i++)
         {
-            var (texto, nomeFonte) = Palavras[i % Palavras.Length];
-            var tamanho = UnityEngine.Random.Range(48f, 120f);
-            var y = 300f + i * 115f + UnityEngine.Random.Range(-30f, 30f);
-            var t = FigmaUI.TextoEm(_efeitos, 0f, y, 1400f, tamanho * 1.3f, texto, tamanho, FigmaUI.Peso.Negrito, TextAlignmentOptions.MidlineLeft, false);
-            t.textWrappingMode = TextWrappingModes.NoWrap;
-            if (nomeFonte != null)
+            var m = Formas.MaterialSemLuz(new Color(claro.r, claro.g, claro.b, 0f), null, true);
+            var risco = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(risco.GetComponent<Collider>());
+            risco.name = "Energia";
+            risco.transform.SetParent(_raiz, false);
+            var ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+            var dist = UnityEngine.Random.Range(0.25f, 1.15f);
+            risco.transform.localPosition = new Vector3(Mathf.Sin(ang) * dist, UnityEngine.Random.Range(0f, 3f), Mathf.Cos(ang) * dist);
+            var largura = UnityEngine.Random.Range(0.005f, 0.014f);
+            risco.transform.localScale = new Vector3(largura, UnityEngine.Random.Range(0.2f, 0.6f), largura);
+            var r = risco.GetComponent<Renderer>();
+            r.sharedMaterial = m;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _energia.Add((risco.transform, m, UnityEngine.Random.Range(1.2f, 3.2f), UnityEngine.Random.Range(0f, 10f)));
+        }
+
+        _modeloVelho = TelaDescoberta.MontarDigimon(_velha, _raiz, AlturaVelha);
+        _modeloNovo = TelaDescoberta.MontarDigimon(_nova, _raiz, AlturaNova);
+        if (_modeloNovo != null) _modeloNovo.SetActive(false);
+        _matSilhueta = Formas.MaterialSemLuz(Color.white);
+        _faixas = TelaDescoberta.MontarCilindro(_raiz, _velha, _corElemento, RaioCilindro);
+        NaCamada(_estudio);
+        Mirar(Orbita(-25f, 4.8f, 2.1f), new Vector3(0f, 0.55f, 0f));
+    }
+
+    private Transform Quad(string nome, Material m)
+    {
+        var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        Destroy(q.GetComponent<Collider>());
+        q.name = nome;
+        q.transform.SetParent(_raiz, false);
+        var r = q.GetComponent<Renderer>();
+        r.sharedMaterial = m;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        return q.transform;
+    }
+
+    private static void NaCamada(GameObject go)
+    {
+        foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Camada;
+    }
+
+    /// <summary>Ponto em volta do Digimon: ângulo (0 = de frente), distância e altura.</summary>
+    private static Vector3 Orbita(float graus, float dist, float altura)
+    {
+        var a = graus * Mathf.Deg2Rad;
+        return new Vector3(Mathf.Sin(a) * dist, altura, -Mathf.Cos(a) * dist);
+    }
+
+    private void Mirar(Vector3 pos, Vector3 alvo)
+    {
+        _camPos = pos;
+        _camAlvo = alvo;
+    }
+
+    /// <summary>Troca os materiais do modelo pela silhueta branca (ou devolve os originais).</summary>
+    private void Silhueta(GameObject go, bool branca)
+    {
+        if (go == null) return;
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+        {
+            if (!_materiaisOriginais.TryGetValue(r, out var originais))
             {
-                var f = Fonte(nomeFonte);
-                if (f != null) t.font = f;
+                originais = r.sharedMaterials;
+                _materiaisOriginais[r] = originais;
             }
-            var rt = t.rectTransform;
-            var p = rt.anchoredPosition;
-            p.x = UnityEngine.Random.Range(-900f, FigmaUI.Largura);
-            rt.anchoredPosition = p;
-            var vel = UnityEngine.Random.Range(60f, 160f) * (i % 2 == 0 ? 1f : -1f);
-            _palavras.Add((rt, t, vel, UnityEngine.Random.Range(0.18f, 0.4f)));
+            if (!branca) { r.sharedMaterials = originais; continue; }
+            var brancos = new Material[originais.Length];
+            for (var i = 0; i < brancos.Length; i++) brancos[i] = _matSilhueta;
+            r.sharedMaterials = brancos;
         }
     }
 
-    private void Coluna(int i)
+    private void TrocarCilindro(DigimonBase ficha)
     {
-        var x = (i + 0.5f) * FigmaUI.Largura / 26f - 20f;
-        var t = FigmaUI.TextoEm(_efeitos, x, -400f, 40f, 1400f, TextoAleatorio(18), 34f, FigmaUI.Peso.Negrito, TextAlignmentOptions.Top, false);
-        t.textWrappingMode = TextWrappingModes.Normal;
-        var digicode = Fonte("digicode_bold");
-        if (digicode != null) t.font = digicode;
-        t.lineSpacing = -20f;
-        _codigo.Add((t.rectTransform, t, UnityEngine.Random.Range(250f, 700f)));
+        foreach (var f in _faixas) if (f != null) Destroy(f.gameObject);
+        _faixas = TelaDescoberta.MontarCilindro(_raiz, ficha, _corElemento, RaioCilindro);
+        foreach (var f in _faixas) NaCamada(f.gameObject);
     }
 
-    private static string TextoAleatorio(int n)
+    private void VelocidadeCilindro(float k)
     {
-        var c = new char[n * 2];
-        for (var i = 0; i < n; i++)
+        foreach (var f in _faixas)
         {
-            c[i * 2] = Glifos[UnityEngine.Random.Range(0, Glifos.Length)];
-            c[i * 2 + 1] = '\n';
+            if (f == null) continue;
+            var g = f.GetComponent<Girar>();
+            if (g != null) g.Multiplicador = k;
         }
-        return new string(c);
     }
 
-    private void DefinirIntensidade(float v)
-    {
-        _intensidade = v;
-        _efeitos.gameObject.SetActive(v > 0.001f);
-    }
-
-    // ------------------------------------------------------------ Movimento dos efeitos
+    // ------------------------------------------------------------ Movimento
 
     private void Update()
     {
-        if (_intensidade <= 0.001f) return;
-        var t = Time.unscaledTime - _inicioEfeito;
+        if (_cam == null) return;
+        var t = Time.unscaledTime;
         var dt = Time.unscaledDeltaTime;
-        var cor = _corElemento;
 
-        // "Digivolução" em vários idiomas cruzando a tela (some de um lado e volta do outro).
-        foreach (var (rt, txt, vel, alfa) in _palavras)
+        // Câmera: segue o alvo com suavidade e treme com a energia.
+        var tremor = new Vector3(Mathf.PerlinNoise(t * 18f, 0f) - 0.5f, Mathf.PerlinNoise(0f, t * 18f) - 0.5f, 0f) * _tremor * 0.08f;
+        _cam.transform.localPosition = Vector3.Lerp(_cam.transform.localPosition, _camPos, 1f - Mathf.Exp(-dt * 6f)) ;
+        _cam.transform.LookAt(_raiz.position + _camAlvo + tremor);
+
+        // Energia subindo do disco.
+        var cor = Color.Lerp(_corElemento, Color.white, 0.6f);
+        foreach (var (tr, m, vel, fase) in _energia)
         {
-            var p = rt.anchoredPosition;
-            p.x += vel * dt * (0.5f + _intensidade);
-            var largura = txt.preferredWidth;
-            if (vel > 0f && p.x > FigmaUI.Largura + 50f) p.x = -largura - 50f;
-            if (vel < 0f && p.x < -largura - 50f) p.x = FigmaUI.Largura + 50f;
-            rt.anchoredPosition = p;
-            txt.color = new Color(Mathf.Lerp(cor.r, 1f, 0.55f), Mathf.Lerp(cor.g, 1f, 0.55f), Mathf.Lerp(cor.b, 1f, 0.55f), alfa * _intensidade);
+            var p = tr.localPosition;
+            p.y += vel * dt * (0.4f + _forcaEnergia * 1.6f);
+            if (p.y > 3.2f) p.y = 0f;
+            tr.localPosition = p;
+            var a = _forcaEnergia * Mathf.Clamp01(1f - p.y / 3.2f) * (0.6f + 0.4f * Mathf.Sin(t * 7f + fase));
+            var c = new Color(cor.r, cor.g, cor.b, a);
+            m.color = c;
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
         }
 
-        _raiosA.rectTransform.localEulerAngles = new Vector3(0, 0, t * 25f);
-        _raiosB.rectTransform.localEulerAngles = new Vector3(0, 0, -t * 40f);
-        _raiosA.color = new Color(cor.r, cor.g, cor.b, 0.55f * _intensidade);
-        _raiosB.color = new Color(Mathf.Lerp(cor.r, 1f, 0.6f), Mathf.Lerp(cor.g, 1f, 0.6f), Mathf.Lerp(cor.b, 1f, 0.6f), 0.35f * _intensidade);
-
-        // Brilho pulsando atrás da silhueta.
-        var pulso = 1f + Mathf.Sin(t * 9f) * 0.08f;
-        _brilho.rectTransform.localScale = Vector3.one * pulso * (0.8f + _intensidade * 0.4f);
-        _brilho.color = new Color(1f, 1f, 1f, 0.9f * _intensidade);
-
-        // Anéis de dados saindo do centro, um atrás do outro.
-        foreach (var (rt, img, atraso) in _aneis)
+        // O disco pulsa e cresce com a energia.
+        if (_disco != null)
         {
-            var k = Mathf.Repeat((t - atraso) * 0.7f, 1f);
-            rt.localScale = Vector3.one * Mathf.Lerp(0.6f, 5f, k);
-            img.color = new Color(Mathf.Lerp(cor.r, 1f, 0.5f), Mathf.Lerp(cor.g, 1f, 0.5f), Mathf.Lerp(cor.b, 1f, 0.5f), (1f - k) * _intensidade);
+            var pulso = 1f + Mathf.Sin(t * 8f) * 0.05f * _forcaEnergia;
+            _disco.localScale = Vector3.one * (2.2f + _forcaEnergia * 1.4f) * pulso;
+            var a = 0.45f + _forcaEnergia * 0.55f;
+            Cor(_matDisco, new Color(1f, 1f, Mathf.Lerp(1f, 0.85f, _forcaEnergia), a));
         }
+        if (_aura != null) _aura.rotation = Quaternion.LookRotation(_aura.position - _cam.transform.position);
 
-        // Código digital caindo.
-        foreach (var (rt, txt, vel) in _codigo)
-        {
-            var p = rt.anchoredPosition;
-            p.y -= vel * dt * (0.6f + _intensidade);
-            if (p.y < -2600f) { p.y = 500f; txt.text = TextoAleatorio(18); }
-            rt.anchoredPosition = p;
-            txt.color = new Color(Mathf.Lerp(cor.r, 0.6f, 0.4f), Mathf.Lerp(cor.g, 1f, 0.4f), Mathf.Lerp(cor.b, 1f, 0.4f), 0.35f * _intensidade);
-        }
+        // A tela tinge na cor do elemento.
+        var ct = _corElemento;
+        _brilhoTela.color = new Color(ct.r, ct.g, ct.b, _forcaEnergia * (0.35f + 0.1f * Mathf.Sin(t * 5f)));
+    }
+
+    /// <summary>
+    /// O ajuste de contraste do Windows 95 acha que o fundo é cinza e escurece os textos; aqui eles ficam brancos
+    /// (sobre a cena 3D escura).
+    /// </summary>
+    private void LateUpdate()
+    {
+        foreach (var t in new[] { _titulo, _subtitulo, _texto, _nome })
+            if (t != null && (t.color.r < 0.99f || t.color.g < 0.99f)) t.color = new Color(1f, 1f, 1f, t.color.a);
+    }
+
+    private static void Cor(Material m, Color c)
+    {
+        if (m == null) return;
+        m.color = c;
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
     }
 
     // ------------------------------------------------------------ Sequência
 
     private static string Nome(DigimonBase f) => f != null ? f.Name.Trim() : "?";
 
+    /// <summary>Anima um valor de 0 a 1 em <paramref name="duracao"/> segundos (tempo real), chamando <paramref name="passo"/>.</summary>
+    private static IEnumerator Durante(float duracao, Action<float> passo)
+    {
+        for (float t = 0; t < 1f; t += Time.unscaledDeltaTime / duracao)
+        {
+            passo(t);
+            yield return null;
+        }
+        passo(1f);
+    }
+
+    private static float Suave(float k) => k * k * (3f - 2f * k);
+
     private IEnumerator Animar()
     {
-        _retratoVelho = RetratoVivo.Criar(_velha, 512, true);
-        _retratoNovo = RetratoVivo.Criar(_nova, 512, true);
-        yield return null; // um quadro para as câmeras enquadrarem
+        MontarEstudio();
+        _cam.transform.localPosition = _camPos;
+        _texto.text = $"{Nome(_velha)} digivolve to...";
+        _nome.text = "";
 
-        // 1. Começo: o Digimon brilha e o fundo escurece.
-        Mostrar(_retratoVelho, Color.white, 1f);
-        _texto.text = $"{Nome(_velha)} is digivolving into...";
-        for (float t = 0; t < 1f; t += Time.unscaledDeltaTime / 1.2f)
+        // 1. Abertura: sai do preto, a câmera gira devagar em volta da forma antiga no disco de luz.
+        _clarao.color = Color.black;
+        yield return Durante(2.4f, k =>
         {
-            _escuro.color = new Color(0.02f, 0.03f, 0.12f, t * 0.92f);
-            yield return null;
-        }
-
-        // 2. Fundo de digivolução liga.
-        _inicioEfeito = Time.unscaledTime;
-        for (float t = 0; t < 1f; t += Time.unscaledDeltaTime / 0.6f)
-        {
-            DefinirIntensidade(t);
-            _clarao.color = new Color(1, 1, 1, (1f - t) * 0.6f);
-            yield return null;
-        }
-        DefinirIntensidade(1f);
+            _clarao.color = new Color(0f, 0f, 0f, 1f - Mathf.Clamp01(k * 2.5f));
+            Mirar(Orbita(Mathf.Lerp(-25f, 0f, Suave(k)), 4.8f, 2.1f), new Vector3(0f, 0.55f, 0f));
+        });
         _clarao.color = new Color(1, 1, 1, 0);
 
-        // 3. Silhuetas alternando, cada vez mais rápido e maiores.
-        var intervalo = 0.4f;
-        for (var i = 0; i < 20; i++)
+        // 2. A energia sobe, o cilindro acelera e o Digimon começa a brilhar.
+        var piscadas = 0f;
+        yield return Durante(3f, k =>
         {
-            var nova = i % 2 == 0;
-            var escala = 0.9f + i * 0.015f;
-            Mostrar(nova ? _retratoNovo : _retratoVelho, Color.black, escala);
+            _forcaEnergia = Suave(k);
+            _tremor = k * 0.6f;
+            VelocidadeCilindro(1f + k * 4f);
+            Mirar(Orbita(Mathf.Lerp(0f, 12f, k), Mathf.Lerp(4.8f, 3.7f, Suave(k)), Mathf.Lerp(2.1f, 1.45f, k)), new Vector3(0f, 0.6f, 0f));
+            // Pisca em branco cada vez mais vezes.
+            piscadas += Time.unscaledDeltaTime * Mathf.Lerp(1.5f, 9f, k);
+            Silhueta(_modeloVelho, k > 0.25f && Mathf.Repeat(piscadas, 1f) < Mathf.Lerp(0.2f, 0.7f, k));
+        });
+        Silhueta(_modeloVelho, true);
+
+        // 3. Silhuetas: a forma antiga e a nova se alternam, cada vez mais rápido.
+        Silhueta(_modeloNovo, true);
+        var intervalo = 0.32f;
+        for (var i = 0; i < 16; i++)
+        {
+            var nova = i % 2 == 1;
+            if (_modeloVelho != null) _modeloVelho.SetActive(!nova);
+            if (_modeloNovo != null) _modeloNovo.SetActive(nova);
+            _tremor = 0.6f + i * 0.03f;
+            Mirar(Orbita(12f - i * 0.8f, Mathf.Lerp(3.7f, 3.2f, i / 15f), 1.45f), new Vector3(0f, 0.7f, 0f));
             yield return new WaitForSecondsRealtime(intervalo);
-            intervalo = Mathf.Max(0.04f, intervalo * 0.84f);
+            intervalo = Mathf.Max(0.05f, intervalo * 0.82f);
         }
 
-        // 4. Explosão branca: no auge, a espécie muda.
-        for (float t = 0; t < 1f; t += Time.unscaledDeltaTime * 5f)
-        {
-            _clarao.color = new Color(1, 1, 1, t);
-            yield return null;
-        }
+        // 4. Clarão: no auge, a espécie muda.
+        yield return Durante(0.18f, k => _clarao.color = new Color(1, 1, 1, k));
         Digivolucao.Aplicar(_d, _nova);
-        Mostrar(_retratoNovo, Color.white, 1.1f);
+        Sons.Tocar("Sons/Comum/able_to_evolve", 0.8f);
+        Sons.Digimon(_nova, "intro", 0.9f); // a forma nova se apresenta
+        if (_modeloVelho != null) _modeloVelho.SetActive(false);
+        if (_modeloNovo != null) { _modeloNovo.SetActive(true); Silhueta(_modeloNovo, false); }
+        TrocarCilindro(_nova);
+        VelocidadeCilindro(1.6f);
+        _forcaEnergia = 0.35f;
+        _tremor = 0f;
         _texto.text = "";
-        Faiscas(28);
-        for (float t = 1; t > 0f; t -= Time.unscaledDeltaTime * 1.2f)
-        {
-            _clarao.color = new Color(1, 1, 1, t);
-            _imagem.rectTransform.localScale = Vector3.one * Mathf.Lerp(1f, 1.25f, t);
-            yield return null;
-        }
-        _clarao.color = new Color(1, 1, 1, 0);
+        _titulo.gameObject.SetActive(false);
+        _subtitulo.gameObject.SetActive(false);
 
-        // O nome "bate" na tela, como no anime.
+        // A câmera vai para os pés e sobe até a cabeça (com o nome novo girando em volta).
+        var baixo = new Vector3(0.35f, 0.12f, -2.1f);
+        var cima = new Vector3(-0.15f, AlturaNova * 0.95f, -2.3f);
+        _camPos = baixo;
+        _camAlvo = new Vector3(0f, 0.12f, 0f);
+        _cam.transform.localPosition = baixo;
+        _cam.transform.LookAt(_raiz.position + _camAlvo);
+        yield return Durante(3f, k =>
+        {
+            _clarao.color = new Color(1, 1, 1, 1f - Mathf.Clamp01(k * 3f));
+            var s = Suave(k);
+            _camPos = Vector3.Lerp(baixo, cima, s);
+            _cam.transform.localPosition = _camPos; // aqui a câmera vai junto (sem atraso)
+            _camAlvo = new Vector3(0f, Mathf.Lerp(0.12f, AlturaNova * 0.9f, s), 0f);
+        });
+
+        // 5. Se afasta para o plano inteiro: chuva de dados, aura e o nome novo batendo na tela.
+        Cor(_matAura, new Color(_corElemento.r, _corElemento.g, _corElemento.b, 0f));
+        StartCoroutine(Estilhacos(60));
+        yield return Durante(1.1f, k =>
+        {
+            Mirar(Orbita(Mathf.Lerp(-10f, 0f, k), 4.6f, 1.5f), new Vector3(0f, 0.75f, 0f));
+            Cor(_matAura, new Color(_corElemento.r, _corElemento.g, _corElemento.b, 0.7f * k));
+            _forcaEnergia = Mathf.Lerp(0.35f, 0.15f, k);
+        });
+        StartCoroutine(GirarDevagar());
+
         _nome.text = $"{Nome(_nova)}!";
-        for (float t = 0; t < 1f; t += Time.unscaledDeltaTime * 4f)
+        yield return Durante(0.25f, k =>
         {
-            _nome.rectTransform.localScale = Vector3.one * Mathf.Lerp(2.2f, 1f, t);
-            _nome.alpha = t;
-            yield return null;
-        }
-        _nome.rectTransform.localScale = Vector3.one;
+            _nome.rectTransform.localScale = Vector3.one * Mathf.Lerp(2.2f, 1f, k);
+            _nome.alpha = k;
+        });
         _texto.text = $"{Nome(_velha)} digivolved into";
-        yield return new WaitForSecondsRealtime(0.6f);
+        yield return new WaitForSecondsRealtime(0.9f);
 
-        // Os efeitos acalmam e aparece o OK.
-        for (float t = 1; t > 0.35f; t -= Time.unscaledDeltaTime)
+        if (TemaUI.Win95)
         {
-            DefinirIntensidade(t);
+            // Tema Windows 95: o resultado e o OK numa janela (o nome que "bateu" na tela dá lugar a ela).
+            _texto.gameObject.SetActive(false);
+            _nome.gameObject.SetActive(false);
+            var janela = FigmaUI.Ret(Raiz, "JanelaResultado", (FigmaUI.Largura - 740f) / 2f, 1660f, 740f, 440f);
+            var miolo = FigmaUI.Janela(janela, "Digivolution complete", null, 52f);
+            var icone = FigmaUI.Local(miolo, "Icone", 34f, 40f, 32f * Win95UI.Pixel, 32f * Win95UI.Pixel);
+            FigmaUI.Imagem(icone, Win95UI.Icone("cd")).preserveAspect = true;
+            var t = FigmaUI.Texto(miolo, $"{Nome(_velha)} digivolved into\n<size=160%><b>{Nome(_nova)}!</b></size>", 34f, FigmaUI.Peso.Normal,
+                TextAlignmentOptions.TopLeft, false);
+            FigmaUI.Esticar(t.rectTransform);
+            t.textWrappingMode = TextWrappingModes.Normal;
+            t.rectTransform.offsetMin = new Vector2(34f + 32f * Win95UI.Pixel + 30f, 130f);
+            t.rectTransform.offsetMax = new Vector2(-30f, -40f);
+            var ok = FigmaUI.Local(miolo, "OK", 0, 0, 260f, 86f);
+            ok.anchorMin = ok.anchorMax = new Vector2(0.5f, 0f);
+            ok.pivot = new Vector2(0.5f, 0f);
+            ok.anchoredPosition = new Vector2(0f, 26f);
+            FigmaUI.BotaoWin95(ok, "OK", 34f, Concluir);
+            yield break;
+        }
+        FigmaUI.BotaoBack(Raiz, (FigmaUI.Largura - 395f) / 2f, 1950f, Concluir, "OK");
+    }
+
+    /// <summary>Depois da revelação, a câmera continua girando bem devagar em volta do Digimon novo.</summary>
+    private IEnumerator GirarDevagar()
+    {
+        var inicio = Time.unscaledTime;
+        while (true)
+        {
+            var g = Mathf.Sin((Time.unscaledTime - inicio) * 0.35f) * 18f;
+            Mirar(Orbita(g, 4.6f, 1.5f), new Vector3(0f, 0.75f, 0f));
             yield return null;
         }
-        FigmaUI.BotaoBack(Raiz, (FigmaUI.Largura - 395f) / 2f, 1720f, Concluir, "OK");
     }
 
-    private void Mostrar(RetratoVivo r, Color cor, float escala)
+    /// <summary>Pedaços de dados (quadradinhos na cor do elemento e brancos) saindo do Digimon e caindo devagar.</summary>
+    private IEnumerator Estilhacos(int quantos)
     {
-        _imagem.texture = r != null ? r.Textura : null;
-        _imagem.color = cor;
-        _imagem.rectTransform.localScale = Vector3.one * escala;
-    }
-
-    /// <summary>Faíscas brancas voando para fora do centro.</summary>
-    private void Faiscas(int quantas)
-    {
-        for (var i = 0; i < quantas; i++) StartCoroutine(Faisca());
-    }
-
-    private IEnumerator Faisca()
-    {
-        var rt = FigmaUI.Ret(Raiz, "Faisca", 0, 0, 30f, 30f);
-        rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = new Vector2(0f, -CentroY);
-        var img = FigmaUI.Imagem(rt, Formas.Brilho(), Color.white);
-        var dir = UnityEngine.Random.insideUnitCircle.normalized;
-        var vel = UnityEngine.Random.Range(700f, 1600f);
-        var tam = UnityEngine.Random.Range(20f, 70f);
-        for (float t = 0; t < 1f; t += Time.unscaledDeltaTime * 1.4f)
+        var lista = new List<(Transform t, Material m, Vector3 vel, Vector3 giro)>();
+        for (var i = 0; i < quantos; i++)
         {
-            rt.anchoredPosition = new Vector2(0f, -CentroY) + dir * vel * t;
-            rt.sizeDelta = Vector2.one * tam * (1f - t * 0.5f);
-            img.color = new Color(1f, 1f, Mathf.Lerp(1f, 0.6f, t), 1f - t);
+            var cor = i % 3 == 0 ? Color.white : Color.Lerp(_corElemento, Color.white, UnityEngine.Random.Range(0.1f, 0.6f));
+            var m = Formas.MaterialSemLuz(cor, null, true);
+            var q = Quad("Estilhaco", m);
+            q.GetComponent<Renderer>().sharedMaterial.SetFloat("_Cull", 0f); // as duas faces
+            q.gameObject.layer = Camada;
+            q.localPosition = new Vector3(0f, AlturaNova * UnityEngine.Random.Range(0.3f, 0.9f), 0f);
+            q.localScale = Vector3.one * UnityEngine.Random.Range(0.03f, 0.09f);
+            q.localRotation = UnityEngine.Random.rotation;
+            var dir = UnityEngine.Random.onUnitSphere;
+            dir.y = Mathf.Abs(dir.y) * 0.8f + 0.2f;
+            lista.Add((q, m, dir * UnityEngine.Random.Range(1.2f, 3.2f), UnityEngine.Random.onUnitSphere * UnityEngine.Random.Range(90f, 400f)));
+        }
+        for (float k = 0; k < 1f; k += Time.unscaledDeltaTime / 3.5f)
+        {
+            var dt = Time.unscaledDeltaTime;
+            for (var i = 0; i < lista.Count; i++)
+            {
+                var (t, m, vel, giro) = lista[i];
+                if (t == null) continue;
+                vel *= 1f - dt * 1.8f;              // freia no ar
+                vel += Vector3.down * dt * 0.6f;    // e cai devagar, como penas
+                lista[i] = (t, m, vel, giro);
+                t.localPosition += vel * dt;
+                t.Rotate(giro * dt, Space.Self);
+                var c = m.color;
+                c.a = 1f - k * k;
+                Cor(m, c);
+            }
             yield return null;
         }
-        Destroy(rt.gameObject);
+        foreach (var (t, _, _, _) in lista) if (t != null) Destroy(t.gameObject);
     }
 
     private static Color CorDoElemento(DigimonAttribute a)
@@ -364,6 +524,7 @@ public class TelaDigivolucao : TelaFigma
             case DigimonAttribute.Wind: return new Color(0.5f, 1f, 0.85f);
             case DigimonAttribute.Light: return new Color(1f, 0.95f, 0.6f);
             case DigimonAttribute.Dark: return new Color(0.6f, 0.25f, 0.9f);
+            case DigimonAttribute.Steel: return new Color(0.75f, 0.8f, 0.86f);
             default: return new Color(0.3f, 0.85f, 1f);
         }
     }
@@ -380,7 +541,7 @@ public class TelaDigivolucao : TelaFigma
     {
         base.OnDestroy();
         Acontecendo = false;
-        if (_retratoVelho != null) Destroy(_retratoVelho.gameObject);
-        if (_retratoNovo != null) Destroy(_retratoNovo.gameObject);
+        if (_estudio != null) Destroy(_estudio);
+        if (_textura != null) { _textura.Release(); Destroy(_textura); }
     }
 }

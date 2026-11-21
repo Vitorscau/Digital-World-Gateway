@@ -99,8 +99,12 @@ public class ContaJogador : MonoBehaviour
             yield return Instancia.Sincronizar();
             yield break;
         }
-        if (Estado == Situacao.Indisponivel || JogarSemConta) yield break;
-        // Ainda não escolheu: tela de login até entrar ou escolher jogar sem conta.
+        // Firebase indisponível neste aparelho: segue sem conta para não travar o jogo.
+        if (Estado == Situacao.Indisponivel) yield break;
+#if UNITY_EDITOR
+        yield break; // no editor o login Google não funciona (só no Android): testa sem conta
+#endif
+        // Só com conta Google: tela de login até entrar (quem antes escolheu "sem conta" também precisa entrar).
         var tela = TelaFigma.Abrir<TelaLogin>();
         while (tela != null) yield return null;
     }

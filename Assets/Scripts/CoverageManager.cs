@@ -42,7 +42,7 @@ public class CoverageManager : MonoBehaviour
     [SerializeField] private bool exigirDistancia = false;
     [SerializeField] private float raioUsoMetros = 40f;
     [Tooltip("Minutos até o ponto poder ser decifrado de novo.")]
-    [SerializeField] private int recargaMinutos = 5;
+    [SerializeField] private int recargaMinutos = 10;
 
     private class Candidato
     {

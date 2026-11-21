@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -28,8 +29,15 @@ public static class CuidadoDigimon
     public const float HpPorHora = 1f; // HP que volta sozinho fora de combate: cheio em 1 h
     // Ferimento ("Wound"): fica ferido depois de 3 derrotas (cada vitória desconta 1).
     public const int DerrotasParaFerir = 3;
-    public const float HorasPorErroFerido = 6f;   // ferido por 6 h = 1 erro de cuidado
+    public const float HorasPorErroFerido = 12f;  // ferido por 12 h = 1 erro de cuidado
+    // Prazos dos outros erros de cuidado (horas "valendo"; a noite anda mais devagar).
+    private const float HorasPorErroFome = 12f;   // com fome zerada
+    private const float HorasPorErroTriste = 12f; // com humor abaixo de 10
+    private const float HorasPorErroSujeira = 12f; // com a sujeira no máximo
     private const float HumorPorHoraFerido = 3f;   // dói: o humor cai mais rápido
+    // À noite (23h às 8h) o Digimon dorme: fome, tristeza e os erros de cuidado andam bem mais devagar,
+    // para o Tamer não ser punido por dormir.
+    public const float RitmoNoite = 0.3f;
 
     private static long Agora => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
@@ -44,10 +52,25 @@ public static class CuidadoDigimon
             if (d.proximoCoco <= 0) d.proximoCoco = agora + SegundosEntreCocos;
             return;
         }
-        var horas = (agora - d.ultimoCuidado) / 3600f;
-        if (horas < 1f / 120f) return; // menos de 30 s: nada muda
+        var horasReais = (agora - d.ultimoCuidado) / 3600f;
+        if (horasReais < 1f / 120f) return; // menos de 30 s: nada muda
         var desde = d.ultimoCuidado;
         d.ultimoCuidado = agora;
+        // Horas "valendo": as da noite contam só RitmoNoite (ele está dormindo).
+        var horas = HorasEfetivas(desde, agora);
+
+        // No Storage (não é o parceiro) o Digimon fica "guardado": a fome, o humor e a sujeira param, não faz cocô e
+        // não ganha erros de cuidado (nem pelo ferimento). Só o HP volta com o tempo e a energia descansa.
+        var p = PerfilJogador.Atual;
+        if (p != null && !string.IsNullOrEmpty(p.parceiroId) && d.id != p.parceiroId && p.colecao.Contains(d))
+        {
+            var parado = agora - desde;
+            if (d.proximoCoco > 0) d.proximoCoco += parado;               // o relógio do cocô também para
+            if (d.ferido && d.feridoDesde > 0) d.feridoDesde += parado;   // e o do ferimento
+            d.vida = Mathf.Clamp01(d.vida + HpPorHora * horasReais);
+            d.energia = Mathf.Clamp(d.energia + EnergiaPorHoraDormindo * HorasDeSono(desde, agora), 0f, 100f);
+            return;
+        }
 
         // Cocô: um a cada algumas horas (no máximo 4 acumulados).
         while (d.proximoCoco > 0 && d.proximoCoco <= agora && d.cocos < MaxCocos)
@@ -57,17 +80,17 @@ public static class CuidadoDigimon
         }
         if (d.proximoCoco <= agora) d.proximoCoco = agora + SegundosEntreCocos;
 
-        // Erros de cuidado (como no Digimon World): cada 4 h passadas com fome zerada ou triste demais,
-        // e cada 6 h com a sujeira acumulada no máximo, contam um erro. Mudam o caminho da digivolução.
+        // Erros de cuidado (como no Digimon World): cada 12 h passadas com fome zerada, triste demais
+        // ou com a sujeira acumulada no máximo contam um erro. Mudam o caminho da digivolução.
         var horasComFome = Mathf.Max(0f, horas - d.fome / FomePorHora);
         var horasTriste = d.humor < 10f ? horas : 0f;
-        d.errosCuidado += Mathf.FloorToInt(horasComFome / 4f) + Mathf.FloorToInt(horasTriste / 4f) +
-                          (d.cocos >= MaxCocos ? Mathf.FloorToInt(horas / 6f) : 0);
+        d.errosCuidado += Mathf.FloorToInt(horasComFome / HorasPorErroFome) + Mathf.FloorToInt(horasTriste / HorasPorErroTriste) +
+                          (d.cocos >= MaxCocos ? Mathf.FloorToInt(horas / HorasPorErroSujeira) : 0);
 
-        // Ferido: a cada 6 h sem cuidar do ferimento, mais um erro de cuidado.
+        // Ferido: a cada 12 h sem cuidar do ferimento, mais um erro de cuidado.
         if (d.ferido)
         {
-            var devidos = Mathf.FloorToInt((agora - d.feridoDesde) / 3600f / HorasPorErroFerido);
+            var devidos = Mathf.FloorToInt(HorasEfetivas(d.feridoDesde, agora) / HorasPorErroFerido);
             if (devidos > d.errosPorFerida)
             {
                 d.errosCuidado += devidos - d.errosPorFerida;
@@ -76,13 +99,43 @@ public static class CuidadoDigimon
         }
 
         // Fora de combate o HP volta devagar (os itens de cura aceleram).
-        d.vida = Mathf.Clamp01(d.vida + HpPorHora * horas);
+        d.vida = Mathf.Clamp01(d.vida + HpPorHora * horasReais);
 
         d.fome = Mathf.Clamp(d.fome - FomePorHora * horas, 0f, 100f);
         d.energia = Mathf.Clamp(d.energia + EnergiaPorHoraDormindo * HorasDeSono(desde, agora), 0f, 100f);
         d.humor = Mathf.Clamp(d.humor - (HumorPorHora + d.cocos * HumorPorCocoPorHora + (d.fome < 20f ? 6f : 0f) + (d.ferido ? HumorPorHoraFerido : 0f)) * horas, 0f, 100f);
         // Abandonado triste e com fome por muito tempo: a amizade cai.
         if (d.humor < 15f && d.fome < 15f) d.amizade = Mathf.Max(0, d.amizade - Mathf.FloorToInt(horas));
+    }
+
+    /// <summary>Horas entre dois momentos (Unix) com as da noite valendo só <see cref="RitmoNoite"/>.</summary>
+    public static float HorasEfetivas(long desdeUnix, long ateUnix)
+    {
+        if (ateUnix <= desdeUnix) return 0f;
+        var reais = (ateUnix - desdeUnix) / 3600f;
+        return reais - HorasDeSono(desdeUnix, ateUnix) * (1f - RitmoNoite);
+    }
+
+    /// <summary>Quantas horas reais, a partir de agora, até passarem <paramref name="efetivas"/> horas "valendo" (a noite anda mais devagar).</summary>
+    public static double HorasReaisAte(double efetivas)
+    {
+        if (efetivas <= 0) return efetivas;
+        var t = DateTime.Now;
+        var reais = 0.0;
+        for (var i = 0; i < 400 && efetivas > 1e-6; i++)
+        {
+            var noite = HoraDeDormir(t);
+            // Até a próxima troca (23h ou 8h).
+            var troca = t.Date.AddHours(noite ? HoraAcordar : HoraDormir);
+            if (troca <= t) troca = troca.AddDays(1);
+            var trecho = (troca - t).TotalHours;
+            var ritmo = noite ? RitmoNoite : 1f;
+            if (trecho * ritmo >= efetivas) return reais + efetivas / ritmo;
+            reais += trecho;
+            efetivas -= trecho * ritmo;
+            t = troca;
+        }
+        return reais;
     }
 
     /// <summary>É hora de dormir (23h às 8h no relógio do celular)?</summary>
@@ -140,16 +193,16 @@ public static class CuidadoDigimon
             lista.Add(new AvisoCuidado { Id = id, Horas = Math.Max(horas, 0.25), Titulo = titulo, Texto = texto });
 
         // Fome: pede comida abaixo de 25; em 0 começa a contar erro de cuidado.
-        var horasFome = (d.fome - 25f) / FomePorHora;
+        var horasFome = HorasReaisAte((d.fome - 25f) / FomePorHora);
         Avisar("fome", horasFome, $"{nome} is hungry!", "Your partner is asking for food. Open the game and feed it.");
-        var horasFaminto = d.fome / FomePorHora;
+        var horasFaminto = HorasReaisAte(d.fome / FomePorHora);
         if (horasFaminto > horasFome + 1f)
             Avisar("faminto", horasFaminto, $"{nome} is starving!", "Feed it soon or it will count as a care mistake.");
 
         // Humor: abaixo de 20 ele fica emburrado.
         var quedaHumor = HumorPorHora + d.cocos * HumorPorCocoPorHora + (d.ferido ? HumorPorHoraFerido : 0f);
         if (d.humor > 20f)
-            Avisar("humor", (d.humor - 20f) / quedaHumor, $"{nome} is feeling lonely", "Come play with your partner to cheer it up.");
+            Avisar("humor", HorasReaisAte((d.humor - 20f) / quedaHumor), $"{nome} is feeling lonely", "Come play with your partner to cheer it up.");
 
         // Sujeira: o primeiro cocô e quando a sujeira chega no máximo (aí também vira erro de cuidado).
         var agora = Agora;
@@ -163,8 +216,8 @@ public static class CuidadoDigimon
         // Ferido: lembra um pouco antes de contar o próximo erro de cuidado.
         if (d.ferido)
         {
-            var proximoErro = d.feridoDesde + (d.errosPorFerida + 1) * HorasPorErroFerido * 3600.0;
-            Avisar("ferido", (proximoErro - agora) / 3600.0 - 0.5, $"{nome} is still wounded",
+            var faltaErro = (d.errosPorFerida + 1) * HorasPorErroFerido - HorasEfetivas(d.feridoDesde, agora);
+            Avisar("ferido", HorasReaisAte(faltaErro) - 0.5, $"{nome} is still wounded",
                 "Use a Bandage or Medicine before it becomes a care mistake.");
         }
 
@@ -181,8 +234,8 @@ public static class CuidadoDigimon
         }
 
         // Digivolução: quando acabar o tempo do estágio.
-        if (d.Ficha != null && Digivolucao.HorasNoEstagio(d.Ficha.Stage) > 0f && !Digivolucao.ChegouAHora(d))
-            Avisar("digivolucao", Digivolucao.HorasNoEstagio(d.Ficha.Stage) - Digivolucao.HorasNoEstagioAtual(d),
+        if (d.Ficha != null && Digivolucao.HorasNoEstagio(d.Ficha) > 0f && !Digivolucao.ChegouAHora(d))
+            Avisar("digivolucao", Digivolucao.HorasNoEstagio(d.Ficha) - Digivolucao.HorasNoEstagioAtual(d),
                 $"{nome} is about to digivolve!", "Open the game to see what your partner becomes.");
 
         // Saudade: um dia sem abrir o jogo.
@@ -252,6 +305,7 @@ public static class CuidadoDigimon
     /// </summary>
     public static ResultadoComida Alimentar(PerfilJogador p, DigimonSalvo d)
     {
+        if (Cheio(d)) return ResultadoComida.Cheio; // cheio: recusa antes de escolher a comida (nada é gasto)
         var comida = p.Quantidade(Itens.Meat) > 0 ? Itens.Buscar(Itens.Meat)
             : p.itens.Select(i => Itens.Buscar(i.id)).Where(x => x != null && x.Categoria == CategoriaItem.Comida && x.Humor >= 0f)
                 .OrderBy(x => x.Peso > 0 ? 1f / x.Peso : 99f).FirstOrDefault()
@@ -262,21 +316,55 @@ public static class CuidadoDigimon
         return r;
     }
 
-    /// <summary>Come uma comida da Bag (gasta 1): fome, humor, energia, amizade e às vezes status.</summary>
-    public static ResultadoComida Comer(PerfilJogador p, DigimonSalvo d, DefinicaoItem comida)
+    /// <summary>A partir desta fome (0 a 100) ele está cheio: recusa a comida e ela NÃO é gasta.</summary>
+    public const float LimiteCheio = 80f;
+
+    public static bool Cheio(DigimonSalvo d)
     {
         Atualizar(d);
-        if (d.fome >= 92f) return ResultadoComida.Cheio;
+        return d.fome >= LimiteCheio;
+    }
+
+    /// <summary>Come uma comida da Bag (gasta 1): fome, humor, energia, amizade e às vezes status. Cheio: não come nem gasta.</summary>
+    /// <summary>O que a última comida mudou de verdade ("Hunger +35 · Energy +10 · SPD +2"), já com os limites das barras.</summary>
+    public static string UltimoEfeito = "";
+
+    /// <summary>"+12" / "-5" para as mensagens de efeito.</summary>
+    private static string Sinal(int v) => v > 0 ? "+" + v : v.ToString();
+
+    public static ResultadoComida Comer(PerfilJogador p, DigimonSalvo d, DefinicaoItem comida)
+    {
+        if (Cheio(d)) return ResultadoComida.Cheio;
         if (!p.GastarItem(comida.Id)) return ResultadoComida.SemComida;
         var estavaComFome = d.fome < 60f;
+        float fome0 = d.fome, humor0 = d.humor, energia0 = d.energia;
+        var amizade0 = d.amizade;
         Mudar(ref d.fome, comida.Fome);
         Mudar(ref d.humor, comida.Humor);
         Mudar(ref d.energia, comida.Energia);
         if (estavaComFome && comida.Humor >= 0f) Amizade(d, 1);
         if (comida.Amizade != 0) Amizade(d, comida.Amizade);
-        if (comida.Treino.HasValue && comida.PontosTreino > 0) SomarTreino(d, comida.Treino.Value, comida.PontosTreino);
+        var efeitos = new List<string>();
+        void Barra(string nome, float antes, float depois)
+        {
+            var dif = Mathf.RoundToInt(depois) - Mathf.RoundToInt(antes);
+            if (dif != 0) efeitos.Add($"{nome} {Sinal(dif)}");
+        }
+        Barra("Hunger", fome0, d.fome);
+        Barra("Mood", humor0, d.humor);
+        Barra("Energy", energia0, d.energia);
+        if (d.amizade != amizade0) efeitos.Add($"Friendship {Sinal(d.amizade - amizade0)}");
+        if (comida.Treino.HasValue && comida.PontosTreino > 0)
+        {
+            var subiu = SomarTreino(d, comida.Treino.Value, comida.PontosTreino);
+            efeitos.Add(subiu > 0 ? $"{Sigla(comida.Treino.Value)} +{subiu}" : $"{Sigla(comida.Treino.Value)} trained");
+        }
         if (comida.PontosTodos > 0)
+        {
             for (var s = 0; s < CrescimentoDigimon.N; s++) CrescimentoDigimon.Crescer(d, s, comida.PontosTodos);
+            efeitos.Add("all stats trained");
+        }
+        UltimoEfeito = string.Join("  ·  ", efeitos);
         var agora = Agora;
         if (d.proximoCoco > agora + 1800) d.proximoCoco = agora + 1800; // comeu: cocô em até 30 min
         UltimaComida = comida.Id;
