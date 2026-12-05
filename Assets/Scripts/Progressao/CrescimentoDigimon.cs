@@ -26,8 +26,8 @@ public static class CrescimentoDigimon
     public const float BonusDigivolucao = 0.10f;
     /// <summary>Uma vitória vale ~8 pontos de treino espalhados pelo que foi usado na luta (vezes a força do inimigo).</summary>
     private const float PontosPorVitoria = 8f;
-    /// <summary>Quanto do crescimento de uma vitória os Digimon do Storage também ganham (20%).</summary>
-    private const float FracaoStorage = 0.2f;
+    /// <summary>Quanto do crescimento de uma vitória os Digimon do Storage também ganham (40%).</summary>
+    private const float FracaoStorage = 0.4f;
 
     // Escala da batalha (HP x0,1 e SP x0,5 dos números do Digimon Story, como antes).
     private static float Escala(int s) => s == (int)S.HP ? 0.1f : s == (int)S.SP ? 0.5f : 1f;
@@ -427,7 +427,7 @@ public static class CrescimentoDigimon
     {
         if (d == null || d.Ficha == null) return null;
         var antes = Copia(d);
-        var forca = Mathf.Clamp(Forca(inimigo) / Mathf.Max(1f, Forca(parceiro)), 0.5f, 1.6f);
+        var forca = Mathf.Clamp(Forca(inimigo) / Mathf.Max(1f, Forca(parceiro)), 0.5f, 1.6f) * EventosJogo.MultCrescimento; // (x bônus de evento)
         var peso = new float[N];
         peso[(int)S.ATK] = _fisicos;
         peso[(int)S.INT] = _deLonge;

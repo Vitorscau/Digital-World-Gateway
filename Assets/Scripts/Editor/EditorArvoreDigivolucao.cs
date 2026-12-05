@@ -15,6 +15,7 @@ using UnityEngine;
 ///   Resources/Digivolucao/requisitos_ts.txt  Tamer Rank + status para chegar num Digimon
 ///   Resources/Digivolucao/foco.txt           o status de treino que leva a um Digimon
 ///   Resources/Digivolucao/armadura.txt       Digi-Egg e bases das armaduras
+///   Resources/Digivolucao/descuido.txt       qual destino da linha é a forma de mau cuidado
 ///   Resources/Digivolucao/regras.txt         tempo, treino, amizade e erros por estágio
 /// </summary>
 public class EditorArvoreDigivolucao : EditorWindow
@@ -121,7 +122,7 @@ public class EditorArvoreDigivolucao : EditorWindow
 
     // ------------------------------------------------------------ Estado
 
-    private Arquivo _arvore, _ts, _foco, _armadura;
+    private Arquivo _arvore, _ts, _foco, _armadura, _descuido;
     private List<string> _dna = new List<string>();
     private HashSet<string> _indisponiveis = new HashSet<string>();
     private List<DigimonBase> _fichas = new List<DigimonBase>();
@@ -148,6 +149,7 @@ public class EditorArvoreDigivolucao : EditorWindow
         _ts = new Arquivo(Pasta + "requisitos_ts.txt", "=");
         _foco = new Arquivo(Pasta + "foco.txt", "=");
         _armadura = new Arquivo(Pasta + "armadura.txt", "=");
+        _descuido = new Arquivo(Pasta + "descuido.txt", "=");
         _dna = File.Exists(Pasta + "dna.txt")
             ? File.ReadAllLines(Pasta + "dna.txt").Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith("#")).ToList()
             : new List<string>();
@@ -588,12 +590,35 @@ public class EditorArvoreDigivolucao : EditorWindow
 
         var mudou = false;
         var principal = lista.FindIndex(n => CatalogoDigimon.Disponivel(n)); // a linha principal que vale (o primeiro disponível)
+        // Forma de mau cuidado (do Champion em diante): um dos destinos da própria linha.
+        var mauCuidadoVale = !proximo.Contains(DigimonStage.InTraining) && !proximo.Contains(DigimonStage.Rookie) && !proximo.Contains(DigimonStage.Fresh);
+        var descuidoAtual = mauCuidadoVale ? Digivolucao.DescuidoDe(_sel) : null;
+        var descuidoEscolhido = _descuido.Valor(_sel.name); // null = automático; "-" = nenhuma
         for (var i = 0; i < lista.Count; i++)
         {
             var f = CatalogoDigimon.Buscar(lista[i]);
             var info = infos.FirstOrDefault(x => f != null && x.Destino == f);
             EditorGUILayout.BeginHorizontal();
             GUILayout.Label(i == principal ? "★" : (i + 1).ToString(), GUILayout.Width(18));
+            if (mauCuidadoVale)
+            {
+                var ehDescuido = descuidoAtual != null && CatalogoDigimon.Normalizar(descuidoAtual) == CatalogoDigimon.Normalizar(lista[i]);
+                var cor = GUI.backgroundColor;
+                if (ehDescuido) GUI.backgroundColor = new Color(0.85f, 0.35f, 0.9f);
+                var dica = ehDescuido
+                    ? (descuidoEscolhido == null ? "Mau cuidado (escolhido automático). Clique para fixar este." : "Mau cuidado (escolhido por você). Clique para voltar ao automático.")
+                    : "Clique para fazer este o destino de mau cuidado (muitos erros de cuidado ou nenhum caminho cumprido a tempo).";
+                if (GUILayout.Button(new GUIContent(ehDescuido ? "☠" : "·", dica), GUILayout.Width(24)))
+                {
+                    if (ehDescuido && descuidoEscolhido != null) _descuido.Definir(_sel.name, null); // volta ao automático
+                    else _descuido.Definir(_sel.name, lista[i]);
+                    GUI.backgroundColor = cor;
+                    EditorGUILayout.EndHorizontal();
+                    EditorGUILayout.EndVertical();
+                    return;
+                }
+                GUI.backgroundColor = cor;
+            }
             BotaoDigimon(lista[i]);
             GUILayout.Label(info.Destino != null ? info.Requisito : "✖ " + PorQueNao(f), info.Destino != null ? EditorStyles.wordWrappedMiniLabel : ErroMini(), GUILayout.MinWidth(200));
             GUI.enabled = i > 0;
@@ -606,6 +631,17 @@ public class EditorArvoreDigivolucao : EditorWindow
             if (mudou) break;
         }
         if (lista.Count > 0) EditorGUILayout.LabelField("★ = linha principal (o primeiro disponível da lista). As outras pedem especialização. Use ▲▼ para mudar a ordem.", EditorStyles.miniLabel);
+        if (mauCuidadoVale && lista.Count > 0)
+        {
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.LabelField(descuidoAtual != null
+                    ? $"☠ = mau cuidado: {descuidoAtual}{(descuidoEscolhido == null ? " (automático)" : "")}. Sai com {5}+ erros de cuidado ou sem caminho cumprido a tempo."
+                    : "Sem forma de mau cuidado: o Digimon maltratado segue a linha principal.", EditorStyles.wordWrappedMiniLabel);
+            var nenhuma = descuidoEscolhido == "-";
+            var nn = GUILayout.Toggle(nenhuma, new GUIContent("Nenhuma", "Este Digimon não tem forma de mau cuidado (maltratado segue a linha principal)."), GUILayout.Width(80));
+            if (nn != nenhuma) _descuido.Definir(_sel.name, nn ? "-" : null);
+            EditorGUILayout.EndHorizontal();
+        }
 
         var novo = EscolherDigimon("+ destino", f =>
             proximo.Contains(f.Stage) && !lista.Any(d => CatalogoDigimon.Normalizar(d) == CatalogoDigimon.Normalizar(f.name)) && f != _sel);
@@ -621,7 +657,7 @@ public class EditorArvoreDigivolucao : EditorWindow
         }
         if (mudou) _arvore.Definir(_sel.name, string.Join(", ", lista));
 
-        // Caminhos que o jogo dá e não estão na lista (armaduras, Numemon, automáticos).
+        // Caminhos que o jogo dá e não estão na lista (armaduras, automáticos).
         var extras = infos.Where(x => !lista.Any(d => CatalogoDigimon.Normalizar(d) == CatalogoDigimon.Normalizar(x.Destino.name))).ToList();
         if (extras.Count > 0)
         {

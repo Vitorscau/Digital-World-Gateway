@@ -61,7 +61,7 @@ public static class Raids
         if (string.IsNullOrEmpty(chave)) return null;
         var agoraMin = Rede.Agora / 60;
         var janela = agoraMin / JanelaMin;
-        if (U(Hash(chave, janela, 1)) >= Chance) return null;
+        if (U(Hash(chave, janela, 1)) >= Math.Min(0.9, Chance * EventosJogo.MultChanceRaid)) return null; // (eventos: mais ninhos com raid)
         var inicioMin = janela * JanelaMin + (long)(U(Hash(chave, janela, 2)) * (JanelaMin - DuracaoMin));
         var info = new InfoRaid
         {
@@ -73,6 +73,10 @@ public static class Raids
         if (!info.Ativa) return null;
         info.Estrelas = SortearEstrelas(U(Hash(chave, janela, 3)));
         var chefe = SortearChefe(info.Estrelas, U(Hash(chave, janela, 4)));
+        // Evento com chefes próprios: parte dos ninhos usa um deles (o mesmo para todos: todos leem o mesmo evento).
+        var (chefesEvento, fracaoEvento) = EventosJogo.ChefesRaid();
+        if (chefesEvento.Count > 0 && U(Hash(chave, janela, 5)) < fracaoEvento)
+            chefe = chefesEvento[(int)(U(Hash(chave, janela, 6)) * chefesEvento.Count) % chefesEvento.Count];
         if (chefe == null) return null;
         info.Especie = chefe.name;
         info.HpMax = HpDoChefe(chefe, info.Estrelas);
@@ -222,7 +226,7 @@ public static class Raids
         p.raidsVencidas++;
         var rnd = new System.Random(r.Id.GetHashCode() ^ Environment.TickCount);
         var xp = PerfilJogador.XpTamer(500 * r.Estrelas);
-        var bits = 200 * r.Estrelas;
+        var bits = Mathf.RoundToInt(200 * r.Estrelas * EventosJogo.MultBits); // (x bônus de evento)
         var itens = new Dictionary<string, int>();
         for (var i = 0; i < 1 + r.Estrelas; i++)
         {

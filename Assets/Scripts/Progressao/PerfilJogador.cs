@@ -457,7 +457,7 @@ public class PerfilJogador
     public const float EscalaXpTamer = 1f;
 
     /// <summary>XP de Tamer de uma recompensa já com a <see cref="EscalaXpTamer"/> (use também no texto mostrado).</summary>
-    public static int XpTamer(int valorBase) => valorBase <= 0 ? 0 : Mathf.Max(1, Mathf.RoundToInt(valorBase * EscalaXpTamer));
+    public static int XpTamer(int valorBase) => valorBase <= 0 ? 0 : Mathf.Max(1, Mathf.RoundToInt(valorBase * EscalaXpTamer * EventosJogo.MultXp)); // (x bônus de evento)
 
     /// <summary>Dá XP ao jogador. Retorna quantos níveis subiu.</summary>
     public int GanharXp(int quantidade)

@@ -96,6 +96,13 @@ service cloud.firestore {
       }
     }
 
+    // Eventos ao vivo (bônus, spawn, chefes de raid e missões): todos leem; só se cria/edita pelo Firebase Console
+    // (o console ignora as regras). Um documento por evento, com o JSON dele no campo "json" (Tools/Digimon Nexus/Eventos).
+    match /eventos/{evento} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
     // Versão mais nova do jogo (aviso de "atualize o jogo"): todos leem; só dá para SUBIR o número da build.
     match /config/versao {
       allow read: if request.auth != null;

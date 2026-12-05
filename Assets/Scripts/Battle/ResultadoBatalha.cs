@@ -97,7 +97,7 @@ public static class ResultadoBatalha
                     AvisoNaTela.Mostrar($"{r.NomeParceiro ?? "Your partner"} learned {nome}!");
                 }
             r.XpJogador = PerfilJogador.XpTamer(50 + nivelInimigo * 10);
-            r.Bits = 10 + nivelInimigo * 2;
+            r.Bits = Mathf.RoundToInt((10 + nivelInimigo * 2) * EventosJogo.MultBits); // (x bônus de evento)
             perfil.bits += r.Bits;
             perfil.vitorias++;
             if (parceiro != null) parceiro.vitorias++; // conta para a digivolução

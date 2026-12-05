@@ -480,6 +480,7 @@ public class _DigimonGOP : MonoBehaviour
         {
             if (e == null || e.gameObjectPlacement == null) continue;
             var peso = ConfigSpawn.Peso(e, habitat, ehDia, nivelTamer); // mesma regra da prévia da ferramenta
+            peso *= EventosJogo.MultSpawn(e.digimon); // eventos: espécies/elementos em destaque aparecem mais
             if (peso <= 0f) continue;
             _candidatos.Add(e);
             _pesos.Add(peso);

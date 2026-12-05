@@ -524,6 +524,7 @@ public class Win95Shell : MonoBehaviour
         ("Scan Data", "c95_scan", Abrir<TelaScanLista>()),
         (Amigos.PedidosPendentes > 0 ? $"Friends ({Amigos.PedidosPendentes})" : "Friends", "c95_amigos", Abrir<TelaAmigos>()), // (N) = pedidos esperando
         ("Coliseum", "coliseum", Abrir<TelaPvp>()),
+        ("NFC Duel", "c95_amigos", () => { if (!Dialogo.Aberto) TelaDuelo.Nfc(); }),
         ("Achievements", "c95_conquistas", Abrir<TelaConquistas>()),
         ("Control Panel", "c95_painel", Abrir<TelaSettings>()),
         ("About", "c95_sobre", () => Mensagem("About Digimon World Gateway", "Digimon World Gateway 95\nA Digital World on your map.", "computador")),
@@ -669,7 +670,7 @@ public class Win95Shell : MonoBehaviour
         {
             ("Digivice", Abrir<TelaParceiro>()), ("Profile", Abrir<TelaPerfil>()), (NoCuidado ? "Map" : "Care", CareOuMapa().acao), ("Missions", Missoes),
             ("Items", Abrir<TelaBag>()), ("Shop", Abrir<TelaLoja>()), ("Storage", Abrir<TelaStorage>()), ("Eggs", Abrir<TelaOvos>()),
-            ("Friends", Abrir<TelaAmigos>()), ("Coliseum", Abrir<TelaPvp>()), ("Achievements", Abrir<TelaConquistas>()),
+            ("Friends", Abrir<TelaAmigos>()), ("NFC Duel", () => { if (!Dialogo.Aberto) TelaDuelo.Nfc(); }), ("Coliseum", Abrir<TelaPvp>()), ("Achievements", Abrir<TelaConquistas>()),
             (null, null), ("Settings", Abrir<TelaSettings>()),
         };
     }

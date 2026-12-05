@@ -335,7 +335,9 @@ public static class Missoes
     public static List<EventoEspecial> EventosAtivos()
     {
         var agora = DateTime.Now;
-        return new List<EventoEspecial>(Array.FindAll(Eventos, e => e.Ativo(agora)));
+        var lista = new List<EventoEspecial>(Array.FindAll(Eventos, e => e.Ativo(agora)));
+        lista.AddRange(EventosJogo.ComoEspeciais()); // eventos ao vivo do Firestore (Tools/Digimon Nexus/Eventos)
+        return lista;
     }
 
     /// <summary>Progresso de uma missão de evento (cria se ainda não existe).</summary>

@@ -15,8 +15,9 @@ using UnityEngine;
 ///   do Rookie em diante, o desvio também pede amizade e poucos erros de cuidado.
 /// - Do Rookie em diante, cada caminho pede status mínimos (quanto do caminho do estágio o status que combina com o
 ///   Digimon de destino já andou; obrigatório), amizade e poucos erros de cuidado (basta um dos dois).
-/// - Formas de "mau cuidado" (Numemon, Sukamon, SkullGreymon...) só saem com muitos erros de cuidado.
-///   Se nenhum caminho de Champion for cumprido até 1,5x o tempo do estágio, vira Numemon (ou Sukamon).
+/// - Cada espécie tem uma forma de "mau cuidado" que é um dos destinos da PRÓPRIA linha (escolhida na ferramenta da
+///   árvore, descuido.txt). Ela só sai com muitos erros de cuidado, ou se nenhum caminho for cumprido até 1,5x o
+///   tempo do estágio (sem forma de mau cuidado, segue a linha principal). Ninguém vira Numemon/Sukamon de fora.
 /// - Quem não tiver linha no arquivo digivolve para um Digimon do próximo estágio com o mesmo elemento.
 /// - Destinos que existem no Digimon Story: Time Stranger usam os requisitos de lá (Resources/Digivolucao/requisitos_ts.txt):
 ///   Agent Rank (nível do Tamer) e os status pedidos, convertidos para a escala do jogo. Se mais de um caminho for
@@ -65,6 +66,46 @@ public static class Digivolucao
             }
             return _arvore;
         }
+    }
+
+    // ------------------------------------------------------------ Mau cuidado (descuido.txt)
+
+    private static Dictionary<string, string> _descuido;
+
+    /// <summary>
+    /// A forma de mau cuidado DESTA espécie: sempre um dos destinos da linha dela (arvore.txt), nunca um Digimon de
+    /// fora (antes todo mundo podia virar Numemon/Sukamon). Escolhida na ferramenta Árvore de Digivolução
+    /// (Resources/Digivolucao/descuido.txt, "Origem = Destino"). Sem escolha: a forma "de descuido" que já estiver na
+    /// linha (Numemon, SkullGreymon...) ou, com 2+ opções, a última delas. null = não tem (vai pela linha principal).
+    /// </summary>
+    public static string DescuidoDe(DigimonBase ficha)
+    {
+        if (ficha == null) return null;
+        if (!Arvore.TryGetValue(CatalogoDigimon.Normalizar(ficha.name), out var linha) || linha == null) return null;
+        var validos = linha.Where(n => CatalogoDigimon.Disponivel(n) && !Dna.SoPorDna(n) && OvoDaArmadura(n) == null).ToList();
+        if (validos.Count == 0) return null;
+        if (_descuido == null)
+        {
+            _descuido = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var texto = Resources.Load<TextAsset>("Digivolucao/descuido");
+            if (texto != null)
+                foreach (var bruta in texto.text.Split('\n'))
+                {
+                    var l = bruta.Trim();
+                    if (l.Length == 0 || l.StartsWith("#")) continue;
+                    var i = l.IndexOf('=');
+                    if (i > 0) _descuido[CatalogoDigimon.Normalizar(l.Substring(0, i))] = l.Substring(i + 1).Trim();
+                }
+        }
+        if (_descuido.TryGetValue(CatalogoDigimon.Normalizar(ficha.name), out var escolhido))
+        {
+            if (escolhido == "-") return null; // "nenhuma": mau cuidado segue a linha principal
+            var achado = validos.FirstOrDefault(n => CatalogoDigimon.Normalizar(n) == CatalogoDigimon.Normalizar(escolhido));
+            if (achado != null) return achado;
+        }
+        var ruimNaLinha = validos.FirstOrDefault(n => Ruins.Contains(n.Replace(" ", "")));
+        if (ruimNaLinha != null) return ruimNaLinha;
+        return validos.Count >= 2 ? validos[validos.Count - 1] : null;
     }
 
     // ------------------------------------------------------------ Armadura (Digi-Eggs)
@@ -293,6 +334,7 @@ public static class Digivolucao
     public static void Recarregar()
     {
         _arvore = null;
+        _descuido = null;
         _ovoDaArmadura = null;
         _armadurasDaBase = null;
         _ts = null;
@@ -303,7 +345,7 @@ public static class Digivolucao
         _regras = null;
     }
 
-    /// <summary>Sem cumprir nenhum caminho de Champion, vira Numemon/Sukamon depois de 1,5x o tempo do estágio.</summary>
+    /// <summary>Rookie sem cumprir nenhum caminho: vira a forma de mau cuidado da linha dele depois de 1,5x o tempo do estágio.</summary>
     private const float TempoParaFalhar = 1.5f;
 
     /// <summary>Horas desde que chocou ou digivolveu.</summary>
@@ -414,11 +456,18 @@ public static class Digivolucao
                 if (CatalogoDigimon.Disponivel(f) && Serve(ficha, f.Stage, alvo.Value)) return f;
             }
 
-        // Sem caminho cumprido: espera mais um pouco; depois disso, Champion vira Numemon (ou Sukamon).
+        // Rookie sem caminho cumprido: espera mais um pouco; depois disso, vira a forma de mau cuidado DA LINHA DELE
+        // (escolhida na ferramenta da árvore) ou, se ele não tiver uma, segue a linha principal.
         if (alvo == DigimonStage.Champion && HorasNoEstagioAtual(d) >= HorasNoEstagio(ficha) * TempoParaFalhar)
         {
-            var falha = d.errosCuidado >= 8 ? CatalogoDigimon.Buscar("Sukamon") : CatalogoDigimon.Buscar("Numemon");
-            if (falha != null) return falha;
+            var descuido = CatalogoDigimon.Buscar(DescuidoDe(ficha));
+            if (descuido != null && CatalogoDigimon.Disponivel(descuido) && Serve(ficha, descuido.Stage, alvo.Value)) return descuido;
+            foreach (var c in Caminhos(ficha, alvo.Value))
+            {
+                if (c.Tipo == Tipo.Armadura) continue;
+                var f = CatalogoDigimon.Buscar(c.Para);
+                if (CatalogoDigimon.Disponivel(f) && Serve(ficha, f.Stage, alvo.Value)) return f;
+            }
         }
         motivo = Falta(d, alvo.Value);
         return null;
@@ -454,7 +503,7 @@ public static class Digivolucao
                 if (!TemOvo(c.Ovo) || d.errosCuidado > ErrosMax(destino) + 2) return 0f;
                 return d.amizade >= AmizadeMin(destino) || d.errosCuidado <= ErrosMax(destino) ? 3f + desempate : 0f;
             default:
-                // Maltratado demais: nenhum caminho "bom" (vira a forma de descuido ou Numemon/Sukamon).
+                // Maltratado demais: nenhum caminho "bom" (vira a forma de mau cuidado da linha dele).
                 if (d.errosCuidado > ErrosMax(destino) + 2) return 0f;
                 var ok = 0;
                 if (d.amizade >= AmizadeMin(destino)) ok++;
@@ -510,10 +559,12 @@ public static class Digivolucao
             // para que treinar qualquer status leve a algum desvio da linha principal.
             var usados = new HashSet<StatusTreino>();
             var caminhos = new List<Caminho>();
+            var descuido = bebe ? null : DescuidoDe(ficha);
             for (var i = 0; i < lista.Count; i++)
             {
                 var nome = lista[i];
-                var ruim = Ruins.Contains(nome.Replace(" ", "")) && !bebe;
+                // A forma de mau cuidado é a escolhida para esta espécie (sempre da linha dela).
+                var ruim = descuido != null && CatalogoDigimon.Normalizar(nome) == CatalogoDigimon.Normalizar(descuido);
                 StatusTreino? foco = null;
                 if (!ruim)
                 {
@@ -720,7 +771,7 @@ public static class Digivolucao
                         : $"Specialize: {Pede(BebeDesvioMin)}+ and your most trained stat by a clear margin.";
                     break;
                 case Tipo.Ruim:
-                    req = $"Bad care: {ErrosParaRuim}+ care mistakes.";
+                    req = $"Bad care: {ErrosParaRuim}+ care mistakes{(alvo == DigimonStage.Champion ? $", or no other path met by {TempoParaFalhar}x the stage time" : "")}.";
                     break;
                 case Tipo.Armadura:
                     req = c.Ovo == "?" ? "Armor Digivolution (no Digi-Egg set for it yet)."
@@ -734,16 +785,7 @@ public static class Digivolucao
             }
             lista.Add(new InfoCaminho { Destino = destino, Requisito = req, Principal = c.Ordem == 0, Ruim = c.Tipo == Tipo.Ruim });
         }
-        // Rookie sem nenhum caminho cumprido a tempo vira Numemon (ou Sukamon com muitos erros).
-        if (alvo == DigimonStage.Champion)
-        {
-            foreach (var (nome, req) in new[] { ("Numemon", "If no path is met by 1.5x the stage time."), ("Sukamon", "Same as Numemon, with 8+ care mistakes.") })
-            {
-                var f = CatalogoDigimon.Buscar(nome);
-                if (CatalogoDigimon.Disponivel(f) && !lista.Exists(i => i.Destino == f))
-                    lista.Add(new InfoCaminho { Destino = f, Requisito = req, Ruim = true });
-            }
-        }
+        // (Não há mais Numemon/Sukamon para todo mundo: o mau cuidado vai para a forma escolhida da própria linha.)
         return lista;
     }
 

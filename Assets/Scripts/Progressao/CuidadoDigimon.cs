@@ -29,11 +29,11 @@ public static class CuidadoDigimon
     public const float HpPorHora = 1f; // HP que volta sozinho fora de combate: cheio em 1 h
     // Ferimento ("Wound"): fica ferido depois de 3 derrotas (cada vitória desconta 1).
     public const int DerrotasParaFerir = 3;
-    public const float HorasPorErroFerido = 12f;  // ferido por 12 h = 1 erro de cuidado
+    public const float HorasPorErroFerido = 24f;  // ferido por 24 h = 1 erro de cuidado
     // Prazos dos outros erros de cuidado (horas "valendo"; a noite anda mais devagar).
-    private const float HorasPorErroFome = 12f;   // com fome zerada
-    private const float HorasPorErroTriste = 12f; // com humor abaixo de 10
-    private const float HorasPorErroSujeira = 12f; // com a sujeira no máximo
+    private const float HorasPorErroFome = 24f;   // com fome zerada
+    private const float HorasPorErroTriste = 24f; // com humor abaixo de 10
+    private const float HorasPorErroSujeira = 24f; // com a sujeira no máximo
     private const float HumorPorHoraFerido = 3f;   // dói: o humor cai mais rápido
     // À noite (23h às 8h) o Digimon dorme: fome, tristeza e os erros de cuidado andam bem mais devagar,
     // para o Tamer não ser punido por dormir.
@@ -80,14 +80,14 @@ public static class CuidadoDigimon
         }
         if (d.proximoCoco <= agora) d.proximoCoco = agora + SegundosEntreCocos;
 
-        // Erros de cuidado (como no Digimon World): cada 12 h passadas com fome zerada, triste demais
+        // Erros de cuidado (como no Digimon World): cada 24 h passadas com fome zerada, triste demais
         // ou com a sujeira acumulada no máximo contam um erro. Mudam o caminho da digivolução.
         var horasComFome = Mathf.Max(0f, horas - d.fome / FomePorHora);
         var horasTriste = d.humor < 10f ? horas : 0f;
         d.errosCuidado += Mathf.FloorToInt(horasComFome / HorasPorErroFome) + Mathf.FloorToInt(horasTriste / HorasPorErroTriste) +
                           (d.cocos >= MaxCocos ? Mathf.FloorToInt(horas / HorasPorErroSujeira) : 0);
 
-        // Ferido: a cada 12 h sem cuidar do ferimento, mais um erro de cuidado.
+        // Ferido: a cada 24 h sem cuidar do ferimento, mais um erro de cuidado.
         if (d.ferido)
         {
             var devidos = Mathf.FloorToInt(HorasEfetivas(d.feridoDesde, agora) / HorasPorErroFerido);

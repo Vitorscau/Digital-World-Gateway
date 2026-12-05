@@ -41,6 +41,67 @@ public class TelaDuelo : TelaFigma
         t.Botao("Decline", () => { t._respondeu = true; Duelos.Recusar(c); t.Fechar(); }, true);
     }
 
+    // ------------------------------------------------------------ Duelo por NFC
+
+    private bool _nfc, _pareado;
+
+    /// <summary>
+    /// Duelo por NFC: os dois Tamers abrem esta tela e encostam as costas dos celulares. Ao se acharem, o de menor uid
+    /// manda o convite e o outro aceita sozinho (o resto é o duelo ao vivo normal, pela internet).
+    /// </summary>
+    public static void Nfc()
+    {
+        if (!Rede.Online) { AvisoNaTela.Mostrar("Sign in with Google (Settings) to duel."); return; }
+        if (PerfilJogador.Atual.Parceiro?.Ficha == null) { AvisoNaTela.Mostrar("You need a partner to duel."); return; }
+        var estado = DueloNfc.Situacao();
+        if (estado == DueloNfc.Estado.SemNfc) { AvisoNaTela.Mostrar("This phone doesn't have NFC."); return; }
+        if (estado == DueloNfc.Estado.Desligado) { AvisoNaTela.Mostrar("Turn on NFC in your phone settings to duel."); return; }
+        var t = Abrir<TelaDuelo>();
+        t._nfc = true;
+        t.Montar("NFC Duel", PerfilJogador.Atual.Parceiro.Ficha, "Touch the back of your phone to another Tamer's");
+        t._status.text = "Both Tamers open NFC Duel and hold the phones back to back...";
+        t.Botao("Cancel", () => { t._cancelado = true; t.Fechar(); }, true);
+        DueloNfc.Ligar();
+    }
+
+    /// <summary>Achou o outro celular: o anfitrião desafia; o convidado espera o convite dele e aceita sozinho.</summary>
+    private void Pareou(DueloNfc.Par par)
+    {
+        _pareado = true;
+        DueloNfc.Desligar();
+#if UNITY_ANDROID || UNITY_IOS
+        Handheld.Vibrate();
+#endif
+        _status.text = $"Found {par.Nome}! Connecting...";
+        var t = this;
+        if (par.SouAnfitriao)
+        {
+            var amigo = new Amigos.Ficha { Uid = par.Uid, Nome = par.Nome };
+            Rede.Rodar(Duelos.Desafiar(amigo, s => { if (t != null && t._status != null) t._status.text = s; }, () => t == null || t._cancelado,
+                (id, oponente) => { if (t != null) t._respondeu = true; Duelos.Comecar(id, oponente, true); }));
+        }
+        else StartCoroutine(AceitarDoNfc(par));
+    }
+
+    private System.Collections.IEnumerator AceitarDoNfc(DueloNfc.Par par)
+    {
+        var limite = Time.realtimeSinceStartup + 40f;
+        while (!_cancelado && Time.realtimeSinceStartup < limite)
+        {
+            Duelos.Convite achado = null;
+            yield return Duelos.Recebidos(lista => achado = lista.Find(c => c.De == par.Uid));
+            if (achado != null)
+            {
+                _convite = achado;
+                Aceitar();
+                yield break;
+            }
+            _status.text = $"Found {par.Nome}! Waiting for the challenge... {Mathf.CeilToInt(limite - Time.realtimeSinceStartup)}s";
+            yield return new WaitForSecondsRealtime(1.5f);
+        }
+        if (!_cancelado) { AvisoNaTela.Mostrar($"Couldn't connect with {par.Nome}. Check the internet and try again."); Fechar(); }
+    }
+
     protected override void Construir()
     {
         var veu = FigmaUI.Ret(Raiz, "Veu", 0, 0, 1, 1);
@@ -94,6 +155,11 @@ public class TelaDuelo : TelaFigma
 
     private void Update()
     {
+        if (_nfc)
+        {
+            if (!_pareado && DueloNfc.Pegar() is DueloNfc.Par par) Pareou(par);
+            return;
+        }
         // Convite recebido: some sozinho quando o tempo do desafio acaba.
         if (_convite == null || _respondeu || _status == null) return;
         var resta = Mathf.CeilToInt(_expiraEm - Time.realtimeSinceStartup);
@@ -107,6 +173,7 @@ public class TelaDuelo : TelaFigma
     {
         base.OnDestroy();
         _cancelado = !_respondeu; // fechou a tela esperando: cancela o desafio
+        if (_nfc) DueloNfc.Desligar();
         if (_retrato != null) Destroy(_retrato.gameObject);
     }
 }

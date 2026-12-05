@@ -73,6 +73,8 @@ public class TelaAmigos : TelaFigma
         v.childForceExpandHeight = false;
 
         FigmaUI.BotaoBack(Raiz, (FigmaUI.Largura - 395f) / 2f, 2061.5f, Voltar);
+        // Duelo por NFC: encostar o celular no de outro Tamer (não precisa ser amigo).
+        FigmaUI.BotaoBack(Raiz, 30f, 2061.5f + 15f, TelaDuelo.Nfc, "NFC Duel", 0.7f);
         Rede.Rodar(Amigos.Publicar());
         Recarregar();
     }
